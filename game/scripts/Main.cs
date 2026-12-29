@@ -7,6 +7,7 @@ using Godot;
 using Weltgleis.Api;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
 using Weltgleis.Core.Vehicles;
@@ -29,6 +30,9 @@ public partial class Main : Node3D
 
     private const string Route = "de-moenchengladbach-rheydt";
     private static bool? _useTestTrack;
+    // Read once; restarting the scene reuses them.
+    private static TrackGraph? _graph;
+    private static TerrainGrid? _terrain;
 
     private TrackLayout? _testTrack;
     private RouteLine? _route;
@@ -59,7 +63,9 @@ public partial class Main : Node3D
         }
         else
         {
-            line = _route = RouteLine.Between(new TrackGraph(LoadNetwork()));
+            _graph ??= new TrackGraph(LoadNetwork());
+            _terrain ??= LoadTerrain();
+            line = _route = RouteLine.Between(_graph);
             // Centred at the start station.
             _train = new TrainSimulation(consist, line, Math.Max(_route.Origin + length / 2, length + 10));
         }
@@ -76,7 +82,7 @@ public partial class Main : Node3D
         else
         {
             RouteVariables.Register(_registry, _route!, _train);
-            AddChild(new NetworkView(_route!, _train));
+            AddChild(new NetworkView(_route!, _train, _terrain!));
         }
 
         AddChild(_trainView = new TrainView(_train, line));
@@ -143,6 +149,13 @@ public partial class Main : Node3D
 
     private static VehicleDefinition Load(string name) =>
         VehicleDefinition.FromJson(Resource($"vehicles.{name}.json") ?? throw new FileNotFoundException(name));
+
+    private static TerrainGrid LoadTerrain()
+    {
+        using var stream = typeof(Main).Assembly.GetManifestResourceStream($"terrain.{Route}")
+            ?? throw new FileNotFoundException(Route);
+        return TerrainGrid.Read(stream);
+    }
 
     /// <summary>The generated network, then the community corrections, then those on this computer.</summary>
     private static NetworkData LoadNetwork()

@@ -10,7 +10,8 @@ internal static class TrackMesh
 {
     public const float Ground = -0.9f;
 
-    public static void AddScenery(Node3D parent)
+    /// <summary>Sky and sun, and a flat ground for lines without terrain.</summary>
+    public static void AddScenery(Node3D parent, bool flatGround)
     {
         parent.AddChild(new WorldEnvironment
         {
@@ -19,14 +20,19 @@ internal static class TrackMesh
                 BackgroundMode = Godot.Environment.BGMode.Sky,
                 Sky = new Sky { SkyMaterial = new ProceduralSkyMaterial() },
                 TonemapMode = Godot.Environment.ToneMapper.Filmic,
+                FogEnabled = true,
+                FogDensity = 0.00025f,
+                FogLightColor = new Color(0.66f, 0.68f, 0.72f),
+                FogSkyAffect = 0,
             },
         });
         parent.AddChild(new DirectionalLight3D
         {
             RotationDegrees = new Vector3(-50, 35, 0),
             ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 200,
+            DirectionalShadowMaxDistance = 300,
         });
+        if (!flatGround) return;
         parent.AddChild(new MeshInstance3D
         {
             Mesh = new PlaneMesh { Size = new Vector2(12000, 12000), Material = Draw.Material(new Color(0.24f, 0.36f, 0.16f)) },
@@ -34,8 +40,11 @@ internal static class TrackMesh
         });
     }
 
-    /// <summary>Adds one stretch of track running through the poses.</summary>
-    public static void AddPath(Node3D parent, IReadOnlyList<TrackPose> poses)
+    /// <summary>
+    /// Adds one stretch of track running through the poses. Without terrain the ballast reaches down to the flat
+    /// ground as an embankment, otherwise it is a low bed that the terrain carries.
+    /// </summary>
+    public static void AddPath(Node3D parent, IReadOnlyList<TrackPose> poses, bool toFlatGround)
     {
         var bed = new SurfaceTool();
         var rails = new SurfaceTool();
@@ -48,16 +57,21 @@ internal static class TrackMesh
         {
             var (from, to) = (Draw.ToTransform(poses[i]), Draw.ToTransform(poses[i + 1]));
             // Ballast and embankment down to the ground.
-            var toeA = 2.6f + 1.5f * (from.Origin.Y - Ground);
-            var toeB = 2.6f + 1.5f * (to.Origin.Y - Ground);
-            Quad(bed, from * new Vector3(-2.6f, -0.35f, 0), to * new Vector3(-2.6f, -0.35f, 0),
-                to * new Vector3(2.6f, -0.35f, 0), from * new Vector3(2.6f, -0.35f, 0));
+            var (top, toeA, toeB) = (toFlatGround ? 2.6f : 1.9f, 3.0f, 3.0f);
+            if (toFlatGround) toeA = 2.6f + 1.5f * (from.Origin.Y - Ground);
+            if (toFlatGround) toeB = 2.6f + 1.5f * (to.Origin.Y - Ground);
+            Quad(bed, from * new Vector3(-top, -0.35f, 0), to * new Vector3(-top, -0.35f, 0),
+                to * new Vector3(top, -0.35f, 0), from * new Vector3(top, -0.35f, 0));
             foreach (var side in new[] { -1f, 1f })
             {
-                var topA = from * new Vector3(side * 2.6f, -0.35f, 0);
-                var topB = to * new Vector3(side * 2.6f, -0.35f, 0);
-                var footA = from * new Vector3(side * toeA, 0, 0) with { Y = Ground };
-                var footB = to * new Vector3(side * toeB, 0, 0) with { Y = Ground };
+                var topA = from * new Vector3(side * top, -0.35f, 0);
+                var topB = to * new Vector3(side * top, -0.35f, 0);
+                var footA = toFlatGround
+                    ? from * new Vector3(side * toeA, 0, 0) with { Y = Ground }
+                    : from * new Vector3(side * toeA, -1.0f, 0);
+                var footB = toFlatGround
+                    ? to * new Vector3(side * toeB, 0, 0) with { Y = Ground }
+                    : to * new Vector3(side * toeB, -1.0f, 0);
                 if (side > 0) Quad(bed, topA, topB, footB, footA);
                 else Quad(bed, footA, footB, topB, topA);
             }

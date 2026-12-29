@@ -16,8 +16,15 @@ public class HeightProfileTests
 
         return new TrackGraph(new NetworkData
         {
-            Format = 1, Name = "Test", Attribution = "none", OriginLatitude = 0, OriginLongitude = 0,
-            From = "A", To = "B", OriginHeight = 50, Stations = [],
+            Format = 1,
+            Name = "Test",
+            Attribution = "none",
+            OriginLatitude = 0,
+            OriginLongitude = 0,
+            From = "A",
+            To = "B",
+            OriginHeight = 50,
+            Stations = [],
             Nodes = [new(1, 0, 0), new(2, 500, 0), new(3, 600, 0), new(4, 1200, 0)],
             Ways =
             [

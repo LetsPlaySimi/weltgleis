@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Track;
 
 namespace Weltgleis.Game;
@@ -11,18 +12,21 @@ namespace Weltgleis.Game;
 /// <summary>Picture of an imported network: all its track, station names and the stop board at the destination.</summary>
 public partial class NetworkView : Node3D
 {
-    public NetworkView(RouteLine line, TrainSimulation train)
+    public NetworkView(RouteLine line, TrainSimulation train, TerrainGrid terrain)
     {
-        TrackMesh.AddScenery(this);
+        TrackMesh.AddScenery(this, flatGround: false);
+        var shaper = new TerrainShaper(terrain, line.Graph);
+        AddChild(new TerrainView(terrain, shaper, line.Graph));
+        AddChild(new BridgeView(line.Graph, shaper));
         foreach (var chain in line.Graph.Chains())
-            TrackMesh.AddPath(this, Poses(line.Graph, chain));
+            TrackMesh.AddPath(this, Poses(line.Graph, chain), toFlatGround: false);
         AddChild(new CatenaryView(Catenary.Build(line.Graph)));
 
         foreach (var station in line.Graph.Data.Stations)
             AddChild(new Label3D
             {
                 Text = station.Name,
-                Position = new Vector3((float)station.X, 14, (float)station.Z),
+                Position = new Vector3((float)station.X, (float)shaper.Height(station.X, station.Z) + 14, (float)station.Z),
                 FontSize = 96,
                 PixelSize = 0.04f,
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
@@ -37,6 +41,8 @@ public partial class NetworkView : Node3D
     private static List<TrackPose> Poses(TrackGraph graph, List<int> chain) => chain.Select((point, i) =>
     {
         var d = graph[chain[Math.Min(i + 1, chain.Count - 1)]] - graph[chain[Math.Max(i - 1, 0)]];
-        return new TrackPose(graph[point].X, 0, graph[point].Z, Math.Atan2(-d.X, -d.Z), 0);
+        var (before, after) = (chain[Math.Max(i - 1, 0)], chain[Math.Min(i + 1, chain.Count - 1)]);
+        var gradient = (graph.Height(after) - graph.Height(before)) / Math.Max(d.Length, 1e-9);
+        return new TrackPose(graph[point].X, graph.Height(point), graph[point].Z, Math.Atan2(-d.X, -d.Z), gradient);
     }).ToList();
 }

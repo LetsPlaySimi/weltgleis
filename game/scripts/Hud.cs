@@ -77,7 +77,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
             Traction    {V("loco.traction_force") / 1000,6:0} kN      E-brake {V("loco.dynamic_brake_force") / 1000:0} kN
             Train brake {brake}
             Pipe        {V("loco.brake.pipe_pressure"),6:0.00} bar     Cylinder {V("loco.brake.cylinder_pressure"):0.00} bar
-            Gradient    {V("track.gradient_permille"),6:0} ‰
+            Gradient    {V("track.gradient_permille"),6:0;-0;0} ‰
             Next stop   {V("track.stop.distance"),6:0.0} m
             {LineText(V)}
             Rail        {train.RailCondition.ToString().ToLowerInvariant()}{(controls.ParkingBrake ? "   PARKING BRAKE" : "")}{(controls.Sander ? "   SAND" : "")}{(train.Leader.IsSlipping ? "   WHEEL SLIP" : "")}

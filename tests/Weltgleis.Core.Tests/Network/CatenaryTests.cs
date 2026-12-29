@@ -11,8 +11,16 @@ public class CatenaryTests
         var ways = offsets.Select((_, i) => new WayData { Id = i + 1, Nodes = [2 * i + 1, 2 * i + 2], Electrified = electrified });
         return Catenary.Build(new TrackGraph(new NetworkData
         {
-            Format = 1, Name = "Test", Attribution = "none", OriginLatitude = 0, OriginLongitude = 0,
-            From = "A", To = "B", Nodes = nodes.ToArray(), Ways = ways.ToArray(), Stations = [],
+            Format = 1,
+            Name = "Test",
+            Attribution = "none",
+            OriginLatitude = 0,
+            OriginLongitude = 0,
+            From = "A",
+            To = "B",
+            Nodes = nodes.ToArray(),
+            Ways = ways.ToArray(),
+            Stations = [],
         }));
     }
 
