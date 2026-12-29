@@ -9,7 +9,8 @@ using Weltgleis.Core.Terrain;
 namespace Weltgleis.Game;
 
 /// <summary>
-/// The landscape in tiles of 200 m: a fine mesh for tiles with track, a coarser one without, and a much coarser
+/// The landscape in tiles of 200 m: a fine mesh for tiles with track (finer still where there are walls), a
+/// coarser one without, and a much coarser
 /// one for everything far away. Around the measured area a flat plain reaches to the horizon.
 /// </summary>
 public partial class TerrainView : Node3D
@@ -50,6 +51,12 @@ public partial class TerrainView : Node3D
             foreach (var dx in new[] { -15, 15 })
                 foreach (var dz in new[] { -15, 15 })
                     withTrack.Add(((int)((graph[i].X + dx - grid.MinX) / Tile), (int)((graph[i].Z + dz - grid.MinZ) / Tile)));
+        var withWalls = new HashSet<(int, int)>();
+        foreach (var wall in graph.Data.Walls ?? [])
+            foreach (var point in wall.Points)
+                foreach (var dx in new[] { -10, 10 })
+                    foreach (var dz in new[] { -10, 10 })
+                        withWalls.Add(((int)((point[0] + dx - grid.MinX) / Tile), (int)((point[1] + dz - grid.MinZ) / Tile)));
 
         var columns = (int)Math.Ceiling((grid.MaxX - grid.MinX) / Tile);
         var rows = (int)Math.Ceiling((grid.MaxZ - grid.MinZ) / Tile);
@@ -61,7 +68,7 @@ public partial class TerrainView : Node3D
         {
             var (column, row) = tiles[i];
             var (x, z) = (grid.MinX + column * Tile, grid.MinZ + row * Tile);
-            var near = withTrack.Contains(tiles[i]) ? 80 : 20;
+            var near = withWalls.Contains(tiles[i]) ? 160 : withTrack.Contains(tiles[i]) ? 80 : 20;
             const int far = 10;
             // One ring of extra points, so that the shading matches across tile edges.
             float[] Sample(int steps) =>
@@ -69,7 +76,7 @@ public partial class TerrainView : Node3D
             heights[i] = (Sample(near), near, Sample(far), far);
         });
 
-        var material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, Roughness = 1 };
+        var material = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1 };
         return tiles.Select((tile, i) =>
         {
             var centre = new Vector3((float)(grid.MinX + (tile.column + 0.5) * Tile), 0,

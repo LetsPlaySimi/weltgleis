@@ -47,6 +47,8 @@ public sealed class HeightImporter(DemTiles tiles)
             OriginHeight = origin,
             Attribution = "© OpenStreetMap contributors (ODbL), heights: Geobasis NRW (dl-de/zero-2.0)",
         };
+        // The walls are found along the track as the game will lay it, with the detailed heights.
+        network = network with { Walls = WallDetector.Detect(new TrackGraph(network), Height) };
         return (network, terrain);
     }
 

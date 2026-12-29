@@ -18,6 +18,7 @@ public partial class NetworkView : Node3D
         var shaper = new TerrainShaper(terrain, line.Graph);
         AddChild(new TerrainView(terrain, shaper, line.Graph));
         AddChild(new BridgeView(line.Graph, shaper));
+        AddChild(new WallView(line.Graph.Data.Walls ?? [], line.Graph.Data.OriginHeight));
         foreach (var chain in line.Graph.Chains())
             TrackMesh.AddPath(this, Poses(line.Graph, chain), toFlatGround: false);
         AddChild(new CatenaryView(Catenary.Build(line.Graph)));

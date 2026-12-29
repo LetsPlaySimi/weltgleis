@@ -38,6 +38,10 @@ The heights come from DGM1, the 1 m terrain model of Geobasis NRW
   `WGTG`, then `minX`, `minZ`, `cell` (float64, metres, x east and z south), `columns`, `rows` (int32), `base`
   (float32, metres above sea level), then one int16 per cell corner, row by row from north to south: decimetres
   above `base`, each stored as the difference to the value before it. -32768 means no data.
+- `walls` in the route file lists retaining walls. The import finds them in the terrain model: where the ground
+  next to the line drops or rises faster than 1:1, too steep for an earth bank, a wall holds it. Each point is
+  x, z, height of the foot and height of the top (metres above sea level). Seen along the points, the track is
+  on the left. With `cut` the wall holds back higher ground beside the track, otherwise it holds up the track.
 
 ## Corrections
 
