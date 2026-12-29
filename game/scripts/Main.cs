@@ -31,6 +31,9 @@ public partial class Main : Node3D
     // Chosen with the number keys, kept when the scene restarts.
     private static int? _coachCount;
 
+    // Chosen with V; null takes the electric locomotive wherever there is an overhead line all the way.
+    private static bool? _diesel;
+
     // Chosen with F3 or --route; kept when the scene restarts.
     private static string? _routeId;
     private static bool? _useTestTrack;
@@ -64,23 +67,22 @@ public partial class Main : Node3D
             Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 
         var coaches = _coachCount ??= int.TryParse(Option("--coaches"), out var n) ? Math.Clamp(n, 0, 8) : 0;
-        var consist = new[] { Load("test-locomotive") }.Concat(Enumerable.Repeat(Load("test-coach"), coaches)).ToArray();
-        var length = consist.Sum(v => v.Length);
-
         ILine line;
         if (_useTestTrack ??= args.Contains("--test-track"))
-        {
             line = _testTrack = TrackLayout.TestTrack();
-            _train = new TrainSimulation(consist, line, length + 10);
-        }
         else
         {
             _routeId ??= Option("--route") is { } wanted && Routes().Contains(wanted) ? wanted : FirstRoute;
             if (_graph is null || _terrain is null) Open(_routeId);
             line = _route = RouteLine.Between(_graph!);
-            // Centred at the start station.
-            _train = new TrainSimulation(consist, line, Math.Max(_route.Origin + length / 2, length + 10));
         }
+
+        var diesel = _diesel ?? _route?.HasCatenary() == false;
+        var consist = new[] { Load(diesel ? "test-diesel" : "test-locomotive") }
+            .Concat(Enumerable.Repeat(Load("test-coach"), coaches)).ToArray();
+        var length = consist.Sum(v => v.Length);
+        // Centred at the start station.
+        _train = new TrainSimulation(consist, line, Math.Max((_route?.Origin ?? 0) + length / 2, length + 10));
         _train.Controls.Reverser = 1;
 
         TrainVariables.Register(_registry, _train);
@@ -114,6 +116,11 @@ public partial class Main : Node3D
             SetCoaches: count =>
             {
                 _coachCount = count;
+                GetTree().ReloadCurrentScene();
+            },
+            ChangeLocomotive: () =>
+            {
+                _diesel = !diesel;
                 GetTree().ReloadCurrentScene();
             },
             ToggleLine: () =>

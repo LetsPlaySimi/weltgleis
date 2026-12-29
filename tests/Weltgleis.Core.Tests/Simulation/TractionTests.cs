@@ -166,4 +166,55 @@ public class TractionTests
         train.Advance(8);
         Assert.Equal(train.Speed, train.Leader.WheelSpeed, tolerance: 0.05);
     }
+
+    private sealed class NoWire : ITrackProfile
+    {
+        public double GradientAt(double distance) => 0;
+        public double CurveRadiusAt(double distance) => double.PositiveInfinity;
+        public bool IsElectrifiedAt(double distance) => false;
+    }
+
+    [Fact]
+    public void WithoutCatenaryOnlyTheDieselPulls()
+    {
+        TrainSimulation Start(VehicleDefinition locomotive)
+        {
+            var train = TestTrains.Train(new NoWire(), locomotive);
+            train.Controls.Reverser = 1;
+            train.Controls.CombinedLever = 1;
+            train.Advance(10);
+            return train;
+        }
+        var (electric, diesel) = (Start(TestTrains.Locomotive), Start(TestTrains.Diesel));
+        Assert.Equal((0.0, TractionLock.NoCatenary), (electric.Speed, electric.TractionLock));
+        Assert.Equal(TractionLock.None, diesel.TractionLock);
+        Assert.True(diesel.Speed > 10);
+    }
+
+    [Fact]
+    public void TheDieselReachesItsKneeWhereForceMeetsPower()
+    {
+        // 1900 kW / 300 kN = 6.33 m/s; at 160 km/h 42.8 kN are left.
+        foreach (var (kmh, expected) in new[] { (10.0, 300_000.0), (22.7, 300_000), (159, 1_900_000 / (159 / 3.6)) })
+        {
+            var train = Driving(TestTrains.Diesel);
+            for (var i = 0; i < 700; i++) { train.SetSpeed(kmh / 3.6); train.Advance(0.01); }
+            Assert.Equal(expected, train.Leader.TractiveForce, tolerance: expected * 0.01);
+        }
+    }
+
+    [Fact]
+    public void TellsWhatLocksTheTraction()
+    {
+        var train = Driving();
+        train.Advance(1);
+        Assert.Equal(TractionLock.None, train.TractionLock);
+        train.Controls.Reverser = 0;
+        Assert.Equal(TractionLock.NeutralDirection, train.TractionLock);
+        train.Controls.BrakeValve = Weltgleis.Core.Braking.BrakeValvePosition.Emergency;
+        train.Advance(3);
+        Assert.Equal(TractionLock.TrainBrake, train.TractionLock);
+        train.Controls.ParkingBrake = true;
+        Assert.Equal(TractionLock.ParkingBrake, train.TractionLock);
+    }
 }

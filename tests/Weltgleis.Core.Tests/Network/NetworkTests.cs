@@ -75,4 +75,18 @@ public class NetworkTests
     [Fact]
     public void RouteFileSurvivesARoundTrip() =>
         Assert.Equal(Fork().ToJson(), NetworkData.FromJson(Fork().ToJson()).ToJson());
+
+    [Theory]
+    [InlineData(0, 0, true)]
+    [InlineData(400, 500, true)]    // a short gap, mostly a mistake in the map
+    [InlineData(400, 700, false)]
+    [InlineData(0, 100, false)]     // the train could not even start
+    public void AnElectricTrainNeedsCatenaryAllTheWay(double from, double to, bool possible)
+    {
+        double[] places = [0, from, to, 1000];
+        var nodes = places.Distinct().Select(x => new NodeData((long)x + 1, x, 0)).ToArray();
+        var ways = nodes.Zip(nodes.Skip(1), (a, b) => Way(a.Id, a.Id, b.Id) with { Electrified = a.X < from || a.X >= to }).ToArray();
+        var data = Network(nodes, ways) with { Stations = [new(1, "A", 0, 0), new(2, "B", 1000, 0)] };
+        Assert.Equal(possible, RouteLine.Between(new TrackGraph(data)).HasCatenary());
+    }
 }

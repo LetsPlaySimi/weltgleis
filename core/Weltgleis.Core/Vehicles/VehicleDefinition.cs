@@ -8,6 +8,8 @@ public sealed record RunningResistance(double A, double B, double C);
 /// <summary>Electric drive and electric (dynamic) brake of a powered vehicle.</summary>
 public sealed record Drive
 {
+    /// <summary>False if the vehicle makes its own power, for example with a diesel engine.</summary>
+    public bool NeedsCatenary { get; init; } = true;
     public required double MaxTractiveForce { get; init; }      // N
     public required double MaxPower { get; init; }              // W at the wheel
     public required double MaxDynamicBrakeForce { get; init; }  // N

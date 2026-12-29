@@ -10,6 +10,7 @@ static class TestTrains
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "vehicles", name + ".json")));
 
     public static VehicleDefinition Locomotive => Load("test-locomotive");
+    public static VehicleDefinition Diesel => Load("test-diesel");
     public static VehicleDefinition Coach => Load("test-coach");
     public static VehicleDefinition Wagon => Load("test-freight-wagon");
 

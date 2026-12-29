@@ -24,6 +24,14 @@ The drive is limited by the maximum tractive effort at low speed and by power ab
 (`F = P / v`). The test locomotive (90 t, 6400 kW, 320 kN, 240 kN electric brake, 200 km/h) follows typical
 data of modern four-axle multi-system locomotives. The force builds up at 80 kN/s (estimate).
 
+The test diesel (83 t, 300 kN, four engines with 2252 kW together, 160 km/h, wheels and dimensions) follows a German
+passenger locomotive that also runs on the line to Sylt [5]. At the wheel it has 1900 kW: 84 % of the engine power,
+an estimate for generator, motors and auxiliaries. Its electric brake (150 kN, 1500 kW), force ramp, resistance and
+braked weights are estimates too; the last two are those of the electric locomotive scaled with the mass.
+
+There is no traction without an overhead line (except for the diesel), with the parking brake or the train brake
+applied, or with the direction in neutral. `loco.traction_lock` says which of these it is.
+
 ## Adhesion
 
 | Value | Formula | Status |
@@ -121,3 +129,4 @@ vehicle data sheets) is still open.
 3. UIC leaflets 540 and 543, known here only through secondary summaries, e.g.
    <https://www.scribd.com/document/723230276/UIC-543-Brake-Regulations-Governing-the-Equipment-of-Trailing-Stock>
 4. <https://de.wikipedia.org/wiki/Bremsgewicht>
+5. <https://de.wikipedia.org/wiki/Bombardier_Traxx>, section on the class 245

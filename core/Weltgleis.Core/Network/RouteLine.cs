@@ -10,6 +10,7 @@ public sealed class RouteLine : ILine
 {
     private const double BehindStart = 300, BeyondDestination = 400; // m of track kept at both ends
     private const double CurveWindow = 10;                           // m, to each side for the radius
+    private const double LongestGap = 200, AtStart = 20;            // m without catenary, see HasCatenary
     private const double SwitchMargin = 10;                          // m, switches closer than this stay
 
     private readonly RoutePlanner _planner;
@@ -106,6 +107,22 @@ public sealed class RouteLine : ILine
     }
 
     public bool IsElectrifiedAt(double distance) => WayAt(distance).Way.Electrified;
+
+    /// <summary>
+    /// Whether an electric train can run from the start to the destination. Short gaps do not count: the train
+    /// rolls through them, and often only the map has them.
+    /// </summary>
+    public bool HasCatenary()
+    {
+        var gap = 0.0;
+        for (var i = 1; i < _points.Count; i++)
+        {
+            if (_distances[i] <= Origin || _distances[i - 1] >= Destination) continue;
+            gap = Graph.Way(_points[i - 1], _points[i]).Electrified ? 0 : gap + _distances[i] - _distances[i - 1];
+            if (gap > LongestGap || gap > 0 && _distances[i] - Origin < AtStart) return false;
+        }
+        return true;
+    }
 
     /// <summary>The track at a distance, and whether the route runs in its node order there.</summary>
     public (Core.Network.WayData Way, bool Forward) WayAt(double distance)
