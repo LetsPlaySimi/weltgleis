@@ -8,6 +8,10 @@ public interface ITrackProfile
 
     /// <summary>Curve radius in metres, infinite on straight track.</summary>
     double CurveRadiusAt(double distance);
+
+    /// <summary>Where the line begins and ends.</summary>
+    double Start => double.NegativeInfinity;
+    double End => double.PositiveInfinity;
 }
 
 /// <summary>A line with the same gradient and curvature everywhere.</summary>

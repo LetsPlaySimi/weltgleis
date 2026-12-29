@@ -1,0 +1,26 @@
+# Local API, version 1
+
+The game serves the variable registry over HTTP and WebSocket on port 8470 (`--port N` changes it).
+Cab controls, keyboard, gamepad and the API all use the same variables, so interlocks apply to all of them.
+
+## Access
+
+- By default only this computer can connect: <http://localhost:8470/> shows a simple remote cab.
+- `--lan` also allows other devices, for example a tablet. They must add `?code=NNNNNN`; the game shows the
+  full address. After 20 wrong codes, remote access is blocked until the game is closed.
+- The connection is not encrypted. Use `--lan` only in a network you trust.
+- A firewall may block the port. On NixOS `sudo nixos-firewall-tool open tcp 8470` opens it until the next
+  firewall restart.
+- Requests from web pages of other origins are refused.
+
+## Endpoints
+
+| Request | Result |
+| --- | --- |
+| `GET /api/v1/variables` | All variables: `name`, `kind`, `unit`, `writable`, `value`, `min`, `max` |
+| `POST /api/v1/variables/{name}` with `{"value": 0.5}` | 204 done, 409 read-only or locked, 404 unknown |
+| `GET /api/v1/ws` (WebSocket) | Server sends `{"values": {name: value}}` ten times a second; client sends `{"set": name, "value": number}` |
+
+Switches are 0 or 1. Values outside the range are limited to it.
+`cab.brake_valve.position`: 0 release, 1 running, 2 service, 3 lap, 4 emergency.
+`world.rail_condition`: 0 dry, 1 wet, 2 leaves.

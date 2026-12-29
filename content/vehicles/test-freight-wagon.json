@@ -1,6 +1,8 @@
 // Loaded four-axle freight wagon. Values are estimates, see docs/physics.md.
 {
+  "format": 1,
   "name": "Test freight wagon",
+  "runningGear": { "bogieSpacing": 11, "axleSpacing": 1.8, "wheelDiameter": 0.92 },
   "mass": 80000,
   "length": 16,
   "rotatingMassFactor": 1.04,

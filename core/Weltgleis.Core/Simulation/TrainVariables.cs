@@ -30,7 +30,10 @@ public static class TrainVariables
         Flag("cab.parking_brake", () => controls.ParkingBrake, v => controls.ParkingBrake = v);
         Flag("cab.sander", () => controls.Sander, v => controls.Sander = v);
         registry.Add(new Variable("cab.reverser", VariableKind.Integer, "", () => controls.Reverser,
-            v => controls.Reverser = (int)v, -1, 1));
+            v => controls.Reverser = (int)v, -1, 1, () => train.Speed == 0));
+        registry.Add(new Variable("cab.afb.speed_kmh", VariableKind.Number, "km/h",
+            () => SpeedConversion.ToKilometresPerHour(controls.AfbSpeed),
+            v => controls.AfbSpeed = SpeedConversion.ToMetresPerSecond(v), 0, 230));
         registry.Add(new Variable("world.rail_condition", VariableKind.Integer, "", () => (int)train.RailCondition,
             v => train.RailCondition = (RailCondition)(int)v, 0, (int)RailCondition.Leaves));
 

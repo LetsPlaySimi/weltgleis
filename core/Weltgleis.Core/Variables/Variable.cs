@@ -10,11 +10,14 @@ public sealed class Variable
 {
     private readonly Func<double> _read;
     private readonly Action<double>? _write;
+    private readonly Func<bool>? _unlocked;
 
     public Variable(string name, VariableKind kind, string unit, Func<double> read,
-        Action<double>? write = null, double minimum = double.MinValue, double maximum = double.MaxValue)
+        Action<double>? write = null, double minimum = double.MinValue, double maximum = double.MaxValue,
+        Func<bool>? unlocked = null)
     {
         (Name, Kind, Unit, _read, _write, Minimum, Maximum) = (name, kind, unit, read, write, minimum, maximum);
+        _unlocked = unlocked;
     }
 
     public string Name { get; }
@@ -25,10 +28,10 @@ public sealed class Variable
     public bool IsWritable => _write is not null;
     public double Value => _read();
 
-    /// <summary>Writes a value, limited to the valid range. Returns false if it cannot be written.</summary>
+    /// <summary>Writes a value, limited to the valid range. Returns false if it cannot be written or is locked.</summary>
     public bool TryWrite(double value)
     {
-        if (_write is null || !double.IsFinite(value)) return false;
+        if (_write is null || !double.IsFinite(value) || _unlocked?.Invoke() == false) return false;
         value = Math.Clamp(value, Minimum, Maximum);
         if (Kind != VariableKind.Number) value = Math.Round(value);
         _write(value);

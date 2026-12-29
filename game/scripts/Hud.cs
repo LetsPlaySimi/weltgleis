@@ -1,0 +1,66 @@
+using System;
+using Godot;
+using Weltgleis.Core.Braking;
+using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Variables;
+
+namespace Weltgleis.Game;
+
+/// <summary>Plain text display of the most important values.</summary>
+public partial class Hud(VariableRegistry registry, TrainSimulation train) : CanvasLayer
+{
+    private const string Help = """
+        Up / Down      combined lever (traction / electric brake), X = zero
+        D / A          train brake more / less, S (hold) = fill, Space = emergency
+        E / Q          direct brake more / less
+        R / F          AFB target speed +/- 10 km/h (0 = off)
+        PageUp / Down  direction (only at standstill)
+        P parking brake   G sand   L rail condition   T switch
+        C camera (right mouse button looks around, wheel zooms)
+        Backspace restart   H hide help   Esc quit
+        """;
+
+    private readonly Label _values = new() { Position = new Vector2(16, 12) };
+    private readonly Label _help = new() { Text = Help };
+
+    public string Address { get; set; } = "";
+
+    public override void _Ready()
+    {
+        var font = new SystemFont { FontNames = ["monospace"] };
+        foreach (var label in new[] { _values, _help })
+        {
+            label.AddThemeFontOverride("font", font);
+            label.AddThemeFontSizeOverride("font_size", 17);
+            label.AddThemeColorOverride("font_outline_color", Colors.Black);
+            label.AddThemeConstantOverride("outline_size", 5);
+            AddChild(label);
+        }
+        _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
+    }
+
+    public void ToggleHelp() => _help.Visible = !_help.Visible;
+
+    public void Update()
+    {
+        double V(string name) => registry[name].Value;
+        var controls = train.Controls;
+        var brake = controls.BrakeValve == BrakeValvePosition.Service
+            ? $"service {controls.ServiceBrake:P0}" : controls.BrakeValve.ToString().ToLowerInvariant();
+        var direction = controls.Reverser switch { 1 => "forwards", -1 => "backwards", _ => "neutral" };
+        var afb = controls.AfbSpeed > 0 ? $"{V("cab.afb.speed_kmh"):0} km/h" : "off";
+
+        _values.Text = $"""
+            Speed       {V("loco.speed_kmh"),6:0.0} km/h    AFB {afb}
+            Lever       {controls.CombinedLever,6:+0.00;-0.00;0.00}         {direction}
+            Traction    {V("loco.traction_force") / 1000,6:0} kN      E-brake {V("loco.dynamic_brake_force") / 1000:0} kN
+            Train brake {brake}
+            Pipe        {V("loco.brake.pipe_pressure"),6:0.00} bar     Cylinder {V("loco.brake.cylinder_pressure"):0.00} bar
+            Gradient    {V("track.gradient_permille"),6:0} ‰
+            Next stop   {V("track.stop.distance"),6:0.0} m
+            Switch      {(V("track.switch.diverging") == 0 ? "straight" : "diverging")} in {Math.Max(0, V("track.switch.distance")):0} m
+            Rail        {train.RailCondition.ToString().ToLowerInvariant()}{(controls.ParkingBrake ? "   PARKING BRAKE" : "")}{(controls.Sander ? "   SAND" : "")}{(train.Leader.IsSlipping ? "   WHEEL SLIP" : "")}
+            Remote cab  {Address}
+            """;
+    }
+}

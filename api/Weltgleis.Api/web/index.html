@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weltgleis remote cab</title>
+<style>
+  body { margin: 0; padding: 16px; background: #14171a; color: #e8e8e8; font: 18px system-ui, sans-serif; touch-action: manipulation }
+  #speed { font-size: 96px; font-weight: 700; text-align: center; line-height: 1 }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px 0 }
+  .box { background: #22272c; border-radius: 8px; padding: 8px 12px }
+  .box b { display: block; font-size: 26px }
+  label { display: block; margin: 18px 0 4px }
+  input[type=range] { width: 100%; height: 44px }
+  button { font: inherit; min-height: 56px; border: 0; border-radius: 8px; background: #3a434b; color: inherit }
+  button.on { background: #c98a14 }
+  button.red { background: #a82a20 }
+</style>
+<div id="speed">–</div>
+<div style="text-align:center">km/h <span id="link"></span></div>
+<div class="grid" id="values"></div>
+<label>Combined lever (traction / electric brake) <span id="v-cab.combined_lever"></span></label>
+<input type="range" min="-1" max="1" step="0.05" data-set="cab.combined_lever">
+<label>AFB target speed, 0 = off: <span id="v-cab.afb.speed_kmh"></span></label>
+<input type="range" min="0" max="200" step="5" data-set="cab.afb.speed_kmh">
+<label>Direct brake <span id="v-cab.direct_brake"></span></label>
+<input type="range" min="0" max="1" step="0.05" data-set="cab.direct_brake">
+<label>Train brake</label>
+<div class="grid">
+  <button id="more">Brake more</button><button id="less">Brake less</button>
+  <button id="fill">Fill (hold)</button><button id="emergency" class="red">Emergency</button>
+</div>
+<div class="grid">
+  <button data-value="cab.reverser=1">Forwards</button><button data-value="cab.reverser=0">Neutral</button>
+  <button data-value="cab.reverser=-1">Backwards</button>
+  <button data-toggle="cab.parking_brake">Parking brake</button><button data-toggle="cab.sander">Sand</button>
+  <button data-toggle="track.switch.diverging">Switch diverging</button>
+</div>
+<script>
+const code = new URLSearchParams(location.search).get("code");
+let values = {}, socket, touched = null;
+const set = (name, value) => socket?.readyState === 1 && socket.send(JSON.stringify({ set: name, value }));
+const tiles = [["Brake pipe", "loco.brake.pipe_pressure", 1, "bar"], ["Brake cylinder", "loco.brake.cylinder_pressure", 1, "bar"],
+  ["Traction", "loco.traction_force", 0.001, "kN"], ["Electric brake", "loco.dynamic_brake_force", 0.001, "kN"],
+  ["Gradient", "track.gradient_permille", 1, "‰"], ["Next stop", "track.stop.distance", 1, "m"]];
+document.getElementById("values").innerHTML = tiles.map((t, i) => `<div class="box">${t[0]}<b id="t${i}">–</b></div>`).join("");
+
+function connect() {
+  socket = new WebSocket(`ws://${location.host}/api/v1/ws${code ? "?code=" + encodeURIComponent(code) : ""}`);
+  socket.onopen = () => document.getElementById("link").textContent = "";
+  socket.onclose = () => { document.getElementById("link").textContent = "(not connected)"; setTimeout(connect, 1000); };
+  socket.onmessage = e => { values = JSON.parse(e.data).values; show(); };
+}
+function show() {
+  document.getElementById("speed").textContent = values["loco.speed_kmh"].toFixed(0);
+  tiles.forEach((t, i) => document.getElementById("t" + i).textContent = `${(values[t[1]] * t[2]).toFixed(1)} ${t[3]}`);
+  for (const input of document.querySelectorAll("[data-set]")) {
+    const name = input.dataset.set;
+    if (input !== touched) input.value = values[name];
+    document.getElementById("v-" + name).textContent = (+values[name]).toFixed(name.includes("speed") ? 0 : 2);
+  }
+  for (const b of document.querySelectorAll("[data-toggle]")) b.classList.toggle("on", values[b.dataset.toggle] === 1);
+  for (const b of document.querySelectorAll("[data-value]")) {
+    const [name, v] = b.dataset.value.split("=");
+    b.classList.toggle("on", values[name] === +v);
+  }
+}
+for (const input of document.querySelectorAll("[data-set]")) {
+  input.oninput = () => { touched = input; set(input.dataset.set, +input.value); };
+  input.onchange = () => setTimeout(() => touched = null, 300);
+}
+for (const b of document.querySelectorAll("[data-value]")) b.onclick = () => { const [n, v] = b.dataset.value.split("="); set(n, +v); };
+for (const b of document.querySelectorAll("[data-toggle]")) b.onclick = () => set(b.dataset.toggle, values[b.dataset.toggle] ? 0 : 1);
+// Brake valve positions: 0 release, 1 running, 2 service, 3 lap, 4 emergency.
+const brake = step => {
+  const service = values["cab.brake_valve.position"] === 2 ? values["cab.brake_valve.service"] : 0;
+  const next = step > 0 && values["cab.brake_valve.position"] !== 2 ? 0.01 : Math.max(0, Math.min(1, service + step));
+  set("cab.brake_valve.service", next);
+  set("cab.brake_valve.position", next > 0 ? 2 : 1);
+};
+document.getElementById("more").onclick = () => brake(0.15);
+document.getElementById("less").onclick = () => brake(-0.15);
+document.getElementById("emergency").onclick = () => set("cab.brake_valve.position", 4);
+const fill = document.getElementById("fill");
+fill.onpointerdown = () => set("cab.brake_valve.position", 0);
+fill.onpointerup = fill.onpointercancel = fill.onpointerleave = () => {
+  if (values["cab.brake_valve.position"] === 0) set("cab.brake_valve.position", 1);
+};
+connect();
+</script>
+</html>

@@ -1,0 +1,20 @@
+# Vehicle file format, version 1
+
+One JSON file per vehicle in `content/vehicles/`. Comments are allowed, unknown fields are rejected.
+All values are SI units (kg, m, N, W, m/s).
+
+| Field | Meaning |
+| --- | --- |
+| `format` | Always 1 |
+| `name` | Display name |
+| `mass`, `length` | Length over buffers |
+| `runningGear` | `bogieSpacing`, `axleSpacing`, `wheelDiameter` (two bogies, two axles each) |
+| `rotatingMassFactor` | At least 1 |
+| `resistance` | `a`, `b`, `c` of `F = a + b v + c v²` |
+| `brakeWeight` | Braked weight in kg for the positions `g`, `p`, `r` |
+| `parkingBrakeForce` | Optional |
+| `hasWheelSlideProtection`, `hasWheelSlipProtection` | Optional, default false |
+| `adhesionUtilisation` | Optional, default 1 |
+| `drive` | Only for powered vehicles: `maxTractiveForce`, `maxPower`, `maxDynamicBrakeForce`, `maxDynamicBrakePower`, `forceRampRate`, `maxSpeed` |
+
+See `test-locomotive.json` for a complete example and [physics.md](physics.md) for how the values act.

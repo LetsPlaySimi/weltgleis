@@ -1,6 +1,8 @@
 // Modern four-axle multi-system electric locomotive. See docs/physics.md for sources.
 {
+  "format": 1,
   "name": "Test locomotive",
+  "runningGear": { "bogieSpacing": 9.9, "axleSpacing": 3.0, "wheelDiameter": 1.25 },
   "mass": 90000,
   "length": 19,
   "rotatingMassFactor": 1.2,

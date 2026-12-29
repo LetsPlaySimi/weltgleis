@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/api/">
+    <Project Path="api/Weltgleis.Api/Weltgleis.Api.csproj" />
+  </Folder>
   <Folder Name="/core/">
     <Project Path="core/Weltgleis.Core/Weltgleis.Core.csproj" />
   </Folder>

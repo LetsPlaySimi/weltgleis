@@ -1,6 +1,8 @@
 // Passenger coach with disc brakes. Values are estimates, see docs/physics.md.
 {
+  "format": 1,
   "name": "Test coach",
+  "runningGear": { "bogieSpacing": 19, "axleSpacing": 2.5, "wheelDiameter": 0.92 },
   "mass": 50000,
   "length": 26.4,
   "rotatingMassFactor": 1.05,

@@ -17,6 +17,8 @@ public sealed class TrainSimulation
     private const double ProtectedAdhesionShare = 0.95;  // slip and slide protection keep just below the limit
     private const double SlidingAdhesionShare = 0.7;     // spinning or locked wheels transmit less (estimate)
     private const double WheelInertiaShare = 0.2;        // rotating mass as share of vehicle mass
+    private const double AfbGain = 0.2;                  // lever travel per m/s of speed error (estimate)
+    private const double AfbIntegralGain = 0.03;         // lever travel per m of accumulated error (estimate)
 
     private readonly Vehicle[] _vehicles;
     private readonly ITrackProfile _track;
@@ -24,6 +26,7 @@ public sealed class TrainSimulation
     private double _pending;
     private double _force; // drive force requested from the motors, ramped, N
     private double _directPressure;
+    private double _afbIntegral; // lever travel the AFB has learnt it needs on this gradient
 
     public TrainSimulation(IEnumerable<VehicleDefinition> consist, ITrackProfile track, double position = 0)
     {
@@ -145,6 +148,16 @@ public sealed class TrainSimulation
         }
 
         Integrate(driving, opposing, inertia);
+        StopAtTrackEnds();
+    }
+
+    /// <summary>Buffer stops: the train cannot leave the line.</summary>
+    private void StopAtTrackEnds()
+    {
+        var limited = Math.Max(Math.Min(Position, _track.End), _track.Start + Length);
+        if (limited == Position) return;
+        Position = limited;
+        SetSpeed(0);
     }
 
     /// <summary>Follows the combined lever with the ramp rate and the force and power limits of the drive.</summary>
@@ -153,6 +166,18 @@ public sealed class TrainSimulation
         var drive = Leader.Definition.Drive;
         if (drive is null) return;
         var lever = Math.Clamp(Controls.CombinedLever, -1, 1);
+        // With the AFB on, the lever only limits the traction; the AFB may also use the electric brake.
+        if (Controls.AfbSpeed > 0 && lever >= 0)
+        {
+            var error = Controls.AfbSpeed - Math.Abs(Speed);
+            var wanted = error * AfbGain + _afbIntegral;
+            // Only learn near the target and while the output is not at a limit, to avoid overshoot.
+            if (Math.Abs(error) < 2 && wanted > -1 && wanted < lever)
+                _afbIntegral += error * AfbIntegralGain * TimeStep;
+            lever = Math.Clamp(wanted, -1, lever);
+        }
+        else
+            _afbIntegral = 0;
         var v = Math.Abs(Speed);
         var target = 0.0;
         var lockedOut = Controls.ParkingBrake || Leader.PipePressure < TractionLockoutPressure;
@@ -185,7 +210,8 @@ public sealed class TrainSimulation
         }
         else
         {
-            vehicle.WheelSpeed += (Speed - vehicle.WheelSpeed) * Math.Min(1, 5 * TimeStep);
+            // Gripping wheels follow the train; after a slip they need a moment to get back.
+            vehicle.WheelSpeed += Math.Clamp(Speed - vehicle.WheelSpeed, -8 * TimeStep, 8 * TimeStep);
         }
     }
 
