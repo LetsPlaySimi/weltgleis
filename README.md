@@ -35,9 +35,9 @@ See [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUT
 
 ## Test drive
 
-The game starts at Mönchengladbach Hbf with Rheydt Hbf as destination (real track from OpenStreetMap, still
-flat and without scenery). M opens the map, where a click sets another destination; F2 switches to a small
-test track with a switch and a gradient.
+The game starts at Mönchengladbach Hbf with Rheydt Hbf as destination (real track from OpenStreetMap on real
+terrain, with catenary; no buildings yet). M opens the map, where a click sets another destination; F2 switches
+to a small test track with a switch and a gradient.
 
 Build once (and after changes), then start. On NixOS prefix both commands with `nix develop -c`.
 After a fresh clone, run `godot-mono --headless --path game --import` first.
