@@ -1,0 +1,92 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.8-stable"
+  GODOT_TEMPLATE_DIR: "4.8.stable.mono"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet test Weltgleis.slnx
+      - if: matrix.os == 'ubuntu-latest'
+        run: dotnet format Weltgleis.slnx --verify-no-changes
+
+  export:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        id: godot
+        with:
+          path: ~/godot-download
+          key: godot-mono-${{ env.GODOT_VERSION }}
+      - name: Download Godot and export templates
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-download && cd ~/godot-download
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          editor="Godot_v${GODOT_VERSION}_mono_linux_x86_64.zip"
+          templates="Godot_v${GODOT_VERSION}_mono_export_templates.tpz"
+          curl -sSfLO "$base/$editor"
+          curl -sSfLO "$base/$templates"
+          curl -sSfLO "$base/SHA512-SUMS.txt"
+          grep -E " ($editor|$templates)\$" SHA512-SUMS.txt | sha512sum --check
+      - name: Install Godot
+        run: |
+          unzip -q ~/godot-download/*linux_x86_64.zip -d ~/godot
+          mkdir -p ~/.local/share/godot/export_templates
+          unzip -q ~/godot-download/*export_templates.tpz -d /tmp/templates
+          mv /tmp/templates/templates ~/.local/share/godot/export_templates/$GODOT_TEMPLATE_DIR
+          echo "GODOT=$(find ~/godot -type f -name '*mono_linux.x86_64')" >> "$GITHUB_ENV"
+      - name: Import project
+        run: |
+          dotnet build game/Weltgleis.csproj
+          "$GODOT" --headless --path game --import
+      - name: Export
+        run: |
+          mkdir -p build/windows build/linux build/macos
+          for preset in Windows Linux macOS; do
+            "$GODOT" --headless --path game --export-release "$preset"
+          done
+          test -s build/windows/Weltgleis.exe
+          test -s build/linux/Weltgleis.x86_64
+          test -s build/macos/Weltgleis.zip
+      - name: Start the Linux build
+        run: |
+          timeout 60 build/linux/Weltgleis.x86_64 --headless --quit-after 3 | tee run.log
+          grep -q "Weltgleis started" run.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weltgleis-windows
+          path: build/windows/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weltgleis-linux
+          path: build/linux/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weltgleis-macos
+          path: build/macos/

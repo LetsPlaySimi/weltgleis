@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && if command -v dotnet >/dev/null 2>&1; then dotnet format whitespace Weltgleis.slnx; elif command -v nix >/dev/null 2>&1; then nix develop -c dotnet format whitespace Weltgleis.slnx; fi"
+          }
+        ]
+      }
+    ]
+  }
+}

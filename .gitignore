@@ -1,0 +1,23 @@
+# .NET
+bin/
+obj/
+TestResults/
+
+# Godot
+.godot/
+build/
+*.translation
+export_credentials.cfg
+
+# Editors and OS
+.vs/
+.idea/
+*.user
+.DS_Store
+Thumbs.db
+
+# Downloaded map data
+data/
+
+# Personal Claude Code settings
+.claude/settings.local.json

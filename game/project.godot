@@ -1,0 +1,17 @@
+config_version=5
+
+[application]
+
+config/name="Weltgleis"
+config/description="Open source train simulator"
+run/main_scene="res://scenes/Main.tscn"
+config/features=PackedStringArray("4.8", "C#", "Forward Plus")
+
+[dotnet]
+
+project/assembly_name="Weltgleis"
+project/solution_directory=".."
+
+[rendering]
+
+textures/vram_compression/import_etc2_astc=true

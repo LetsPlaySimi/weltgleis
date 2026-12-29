@@ -1,0 +1,25 @@
+# Architecture
+
+## Layout
+
+| Path | Purpose | Status |
+|------|---------|--------|
+| `core/` | Physics, track network, signalling, variable registry. Plain C#, no Godot. | started |
+| `tests/` | Automated tests. | started |
+| `game/` | Godot project: rendering, sound, input, menus, editor. | placeholder |
+| `content/` | Vehicle definitions and assets. | empty |
+| `geo/` | Import of map, elevation and land cover data. | planned |
+| `api/` | Local HTTP and WebSocket server. | planned |
+| `tools/` | Command line tools. | planned |
+
+## Principles
+
+1. **The train is not an engine physics body.** It moves along the track curve, computed in `core/`
+   with double precision. Godot only draws the result.
+2. **Vehicles are data.** Mass, traction, brakes, sounds, models and displays are described in files.
+3. **One variable registry.** Cab controls, displays, input devices and the API all read and write the
+   same named values. What is not registered does not exist.
+4. **The world is layered:** generated data, then community packs, then local changes.
+5. **Country rules are modules.** Signalling and train protection for one country are never hard-coded
+   into the core.
+6. **Floating origin** keeps large worlds precise without a custom engine build.
