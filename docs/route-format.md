@@ -6,10 +6,12 @@ layers of corrections on top: `content/overrides/<route>.json` (shared by everyo
 
 ## Importing
 
+The easiest way is the [world map](world.md) in the game. The steps below make the built-in routes, with more control.
+
 1. Download the area from the Overpass API (south, west, north, east):
 
 ```sh
-curl -o area.json -A weltgleis-import https://overpass-api.de/api/interpreter --data-urlencode \
+curl -o area.json -A weltgleis-import https://overpass.private.coffee/api/interpreter --data-urlencode \
   'data=[out:json][timeout:90];(way["railway"="rail"](51.155,6.425,51.200,6.460);node["railway"~"signal|station|halt|switch|milestone"](51.155,6.425,51.200,6.460););out body geom;'
 ```
 
@@ -27,7 +29,7 @@ Without `--dem` the route is flat. `--margin` sets how far the landscape reaches
 `--water` adds rivers and lakes from a second Overpass answer:
 
 ```sh
-curl -o water.json -A weltgleis-import https://overpass-api.de/api/interpreter --data-urlencode \
+curl -o water.json -A weltgleis-import https://overpass.private.coffee/api/interpreter --data-urlencode \
   'data=[out:json][timeout:90];(way["natural"="water"](50.045,7.70,50.165,7.80);relation["natural"="water"](50.045,7.70,50.165,7.80););out geom;'
 ```
 
@@ -45,8 +47,9 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
 
 - In the route file every way has `ground`: heights above sea level in metres, evenly spaced from its first to
   its last node, about every 5 m. `originHeight` is the height that is zero in the scene. The game derives the
-  height of the rails from these (see [physics.md](physics.md#height-of-the-track)).
-- `<route>.terrain` next to it holds the landscape around the track, in cells of 5 m (10 m for areas over 40 km²): gzip, little endian, the bytes
+  height of the rails from these (see [physics.md](physics.md#height-of-the-track)). `heightSpacing` is there if the
+  heights come from a coarse model: metres between its heights.
+- `<route>.terrain` next to it holds the landscape around the track, in cells of 5 m (10 m for areas over 40 km², 20 m over 600 km²): gzip, little endian, the bytes
   `WGTG`, then `minX`, `minZ`, `cell` (float64, metres, x east and z south), `columns`, `rows` (int32), `base`
   (float32, metres above sea level), then one int16 per cell corner, row by row from north to south: decimetres
   above `base`, each stored as the difference to the value before it. -32768 means no data. If there is water,
@@ -77,7 +80,7 @@ Objects keep their OpenStreetMap id, so corrections survive a new import as long
 
 ## What the import does not have yet
 
-- Heights outside North Rhine-Westphalia and Rhineland-Palatinate, land use, buildings, streams drawn only as
+- Detailed heights outside North Rhine-Westphalia and Rhineland-Palatinate, land use, buildings, streams drawn only as
   lines. Bridges are plain decks on piers, all portals look the same.
 - Platforms and level crossings. Signals without `railway:signal:direction` or off the tracks are left out.
 - Where OpenStreetMap has no speed limit, the game shows "unknown".

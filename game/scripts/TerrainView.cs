@@ -30,8 +30,10 @@ public partial class TerrainView : Node3D
 
     private sealed record Plan(int Column, int Row, int NearSteps);
 
-    private sealed record Computed(Plan Plan, float[] Near, Func<Vector3, Vector3, Vector3, bool>? InTunnel, float[] Far,
-        List<Vector3> Wet);
+    /// <summary>The content of a mesh. Made in the background; only handing it to the graphics card is not.</summary>
+    private sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, int[] Indices);
+
+    private sealed record Computed(Plan Plan, Shape Near, Shape Far, List<Vector3> Wet);
 
     private sealed record TileMeshes(Vector3 Centre, ArrayMesh Near, ArrayMesh Far, ArrayMesh? Water);
 
@@ -127,8 +129,6 @@ public partial class TerrainView : Node3D
         // One ring of extra points, so that the shading matches across tile edges.
         float[] Sample(int steps) =>
             shaper.Heights(x - Tile / steps, z - Tile / steps, Tile / steps, steps + 3, steps + 3);
-        var near = Sample(plan.NearSteps);
-
 
         // Water as flat squares of 10 m, reaching one square into the land: the shore is where the ground rises
         // out of the water. One ring of squares around the tile is looked at too.
@@ -160,7 +160,7 @@ public partial class TerrainView : Node3D
             inTunnel = (a, b, c) => shaper.BlocksTunnel((cx + a.X, cz + a.Z, a.Y), (cx + b.X, cz + b.Z, b.Y),
                 (cx + c.X, cz + c.Z, c.Y));
         }
-        return new Computed(plan, near, inTunnel, Sample(10), wet);
+        return new Computed(plan, Square(Sample(plan.NearSteps), plan.NearSteps, inTunnel), Square(Sample(10), 10, null), wet);
     }
 
     private static TileMeshes Meshes(TerrainGrid grid, Computed c)
@@ -181,14 +181,14 @@ public partial class TerrainView : Node3D
             }
             water = surface.Commit();
         }
-        return new TileMeshes(centre, Square(c.Near, c.Plan.NearSteps, c.InTunnel), Square(c.Far, 10, null), water);
+        return new TileMeshes(centre, Mesh(c.Near), Mesh(c.Far), water);
     }
 
     /// <summary>
     /// A square of steps x steps cells around the origin, with a skirt that hides gaps between tiles. Triangles
     /// that would stand inside a tunnel are left out.
     /// </summary>
-    private static ArrayMesh Square(float[] heights, int steps, Func<Vector3, Vector3, Vector3, bool>? inTunnel)
+    private static Shape Square(float[] heights, int steps, Func<Vector3, Vector3, Vector3, bool>? inTunnel)
     {
         var cell = (float)(Tile / steps);
         var side = steps + 1;
@@ -238,17 +238,17 @@ public partial class TerrainView : Node3D
                 Triangle(top, below - 1, below);
             }
 
-        return Mesh(vertices, normals, colours, indices);
+        return new Shape([.. vertices], [.. normals], [.. colours], [.. indices]);
     }
 
-    private static ArrayMesh Mesh(List<Vector3> vertices, List<Vector3> normals, List<Color> colours, List<int> indices)
+    private static ArrayMesh Mesh(Shape shape)
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-        arrays[(int)Godot.Mesh.ArrayType.Vertex] = vertices.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Color] = colours.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Index] = indices.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Vertex] = shape.Vertices;
+        arrays[(int)Godot.Mesh.ArrayType.Normal] = shape.Normals;
+        arrays[(int)Godot.Mesh.ArrayType.Color] = shape.Colours;
+        arrays[(int)Godot.Mesh.ArrayType.Index] = shape.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         mesh.SurfaceSetMaterial(0, Ground);
@@ -286,6 +286,6 @@ public partial class TerrainView : Node3D
                 var a = row * columns + column;
                 indices.AddRange([a, a + 1, a + columns, a + 1, a + columns + 1, a + columns]);
             }
-        return Mesh(vertices, normals, colours, indices);
+        return Mesh(new Shape([.. vertices], [.. normals], [.. colours], [.. indices]));
     }
 }

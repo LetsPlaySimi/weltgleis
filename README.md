@@ -3,7 +3,8 @@
 An open source train simulator that aims to let you drive real railway lines anywhere in the world,
 generated on your own computer from open map data.
 
-**Status: early groundwork.** Two real lines can be driven with a box-shaped test train.
+**Status: early groundwork.** Real lines up to 30 km can be made from a map of the world and driven with a box-shaped
+test train.
 
 ## Goals
 
@@ -32,6 +33,7 @@ See [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUT
 - Code: [GNU GPL, version 3 only](LICENSE).
 - Models, textures and sounds in `content/`: [CC BY-SA 4.0](content/LICENSE),
   unless [content/CREDITS.md](content/CREDITS.md) states a different license.
+- Libraries: [licenses/](licenses/README.md).
 
 ## Test drive
 
@@ -39,6 +41,9 @@ The game starts at Mönchengladbach Hbf with Rheydt Hbf as destination. F3 switc
 Bacharach to St. Goar. Both are real track from OpenStreetMap on real terrain, with catenary, bridges, walls,
 tunnels, water and signals; there are no buildings yet. M opens the map, where a click sets another destination; F2
 switches to a small test track with a switch and a gradient.
+
+F4 opens the world map: click two stations, and the game downloads the data and builds the line between them.
+How that works and where it is rough is described in [docs/world.md](docs/world.md).
 
 The signals (German H/V and Ks) work with a simple [block system](docs/signals.md): they clear for your route, go
 back to stop behind you and announce each other. N holds the next one at stop.

@@ -50,7 +50,7 @@ public static class OsmImporter
             Ways = ways.Select(ReadWay).ToArray(),
             Signals = ReadSignals(elements, ways, positions, Project),
             Stations = elements
-                .Where(e => Type(e) == "node" && Tag(e, "railway") is "station" or "halt" && Tag(e, "name") is not null)
+                .Where(e => Type(e) == "node" && Tag(e, "railway") is "station" or "halt" && Tag(e, "name") is not null && ForTrains(e))
                 .Select(e =>
                 {
                     var (x, z) = Project(Number(e, "lat"), Number(e, "lon"));
@@ -58,6 +58,10 @@ public static class OsmImporter
                 }).ToArray(),
         };
     }
+
+    /// <summary>Whether real trains stop there. Large stations are often tagged for the underground as well.</summary>
+    private static bool ForTrains(JsonElement station) => Tag(station, "train") == "yes"
+        || Tag(station, "station") is not ("subway" or "light_rail" or "monorail" or "funicular");
 
     private const string SignalPrefix = "railway:signal:";
 

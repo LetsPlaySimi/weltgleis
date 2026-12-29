@@ -46,20 +46,10 @@ public sealed class RouteLine : ILine
         var planner = new RoutePlanner(graph);
         var targets = Near(graph, to).ToDictionary(c => c.Point, c => 5 * c.Distance);
 
-        List<int>? best = null;
-        var bestCost = double.MaxValue;
-        foreach (var (start, offset) in Near(graph, from))
-        {
-            foreach (var next in graph.Neighbours(start))
-            {
-                if (graph.Way(start, next).Service) continue;
-                var path = planner.Find(start, next, p => targets.TryGetValue(p, out var c) ? c : null);
-                if (path is null) continue;
-                var cost = 5 * offset + targets[path[^1]];
-                for (var i = 1; i < path.Count; i++) cost += planner.Cost(path[i - 1], path[i]);
-                if (cost < bestCost) (best, bestCost) = (path, cost);
-            }
-        }
+        var starts = Near(graph, from).SelectMany(s => graph.Neighbours(s.Point)
+            .Where(next => !graph.Way(s.Point, next).Service)
+            .Select(next => (s.Point, next, 5 * s.Distance + planner.Cost(s.Point, next))));
+        var best = planner.Find(starts, p => targets.TryGetValue(p, out var c) ? c : null);
         if (best is null) throw new InvalidOperationException($"No route from {from.Name} to {to.Name}.");
 
         var behind = new List<int> { best[1], best[0] };

@@ -78,6 +78,11 @@ that tracks agree at switches):
 - Points more than 0.3 m off the curve count less, the further off the less (iteratively reweighted).
 - Bridges and tunnels, and 30 m on both sides, are ignored.
 
+Outside the detailed models only heights 30 m apart are known, and they include trees, roofs and the slopes beside the
+line. There, ups and downs shorter than 2 km are removed, points more than 1 m off count less, and points above the
+curve count a tenth. These values were fitted so that the track comes closest to the detailed one on both test lines;
+see [world.md](world.md#heights) for what remains.
+
 The values were chosen on the lines Mönchengladbach – Rheydt and along the middle Rhine by looking at the
 resulting profiles; they are not an engineering standard. On the first line the steepest gradient over 100 m is
 about 9 ‰. Real gradient tables are not freely available, so there is nothing to compare with exactly.
@@ -100,7 +105,7 @@ vehicle data sheets) is still open.
 
 - The AFB (speed control) is a simple controller with lever and electric brake only; its gains are estimates.
 - Track gradient and curvature change abruptly; buffer stops just halt the train.
-- Imported routes are flat for now. Curve radius comes from the smoothed map geometry and is approximate.
+- Curve radius comes from the smoothed map geometry and is approximate.
 - The train is rigid: no play or springs in the couplers.
 - Only the first vehicle is powered.
 - Brake reservoirs never run empty, so repeated braking cannot exhaust the brake.

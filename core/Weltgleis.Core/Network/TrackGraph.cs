@@ -35,7 +35,8 @@ public sealed class TrackGraph
         Data = data;
         Build(data);
         Smooth();
-        _heights = HeightProfile.Solve(_points, Passages(), _neighbours, _ground, _structure, data.OriginHeight);
+        _heights = HeightProfile.Solve(_points, Passages(), _neighbours, _ground, _structure, data.OriginHeight,
+            data.HeightSpacing is not null);
     }
 
     public NetworkData Data { get; }

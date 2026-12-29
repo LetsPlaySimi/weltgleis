@@ -75,6 +75,9 @@ public sealed record NetworkData
     /// <summary>Height above sea level that is zero in the scene.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double OriginHeight { get; init; }
+    /// <summary>Metres between the heights of the terrain model if it was a coarse one, otherwise null.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double? HeightSpacing { get; init; }
     /// <summary>Names of the stations where a run starts and ends by default.</summary>
     public required string From { get; init; }
     public required string To { get; init; }

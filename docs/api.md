@@ -31,3 +31,6 @@ track point number moves the destination there if it can be reached without reve
 
 Real lines have signals: `track.signal.next.*` and, for every main signal, `world.signal.<id>.state` and the
 writable `world.signal.<id>.hold`. See [signals.md](signals.md#variables).
+
+`world.download.active` is 1 while a [route from the world map](world.md) is being made, `world.download.progress`
+goes from 0 to 1.

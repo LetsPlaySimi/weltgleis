@@ -7,8 +7,15 @@ namespace Weltgleis.Core.Network;
 /// </summary>
 internal static class HeightProfile
 {
-    private const double SmoothingLength = 300; // m, shorter ups and downs are removed (chosen on two lines)
-    private const double OutlierScale = 0.3;    // m, further off than this counts less and less
+    /// <param name="Length">m, shorter ups and downs are removed.</param>
+    /// <param name="OutlierScale">m, further off than this counts less and less.</param>
+    /// <param name="Above">How much ground above the rails counts compared to ground below them.</param>
+    private sealed record Smoothing(double Length, double OutlierScale, double Above);
+
+    // Both chosen on two lines. The coarse one was fitted to the result of the fine one: a surface model with 30 m
+    // between its heights shows trees, roofs and the slopes beside the line, which are nearly always too high.
+    private static readonly Smoothing Fine = new(300, 0.3, 1), Coarse = new(2000, 1, 0.1);
+
     private const int StructureMargin = 6;      // points (30 m) around bridges that are not trusted either
     private const int Reweightings = 8;
 
@@ -16,9 +23,10 @@ internal static class HeightProfile
 
     /// <summary>Height per point above the origin, or an empty array if the data has no heights.</summary>
     public static double[] Solve(List<Point> points, List<(int A, int B, int C)> passages, List<List<int>> neighbours,
-        List<(double Sum, int Count)> ground, List<bool> structure, double originHeight)
+        List<(double Sum, int Count)> ground, List<bool> structure, double originHeight, bool coarse)
     {
         var n = points.Count;
+        var smoothing = coarse ? Coarse : Fine;
         if (ground.All(g => g.Count == 0)) return [];
 
         var distrusted = structure.ToArray();
@@ -37,7 +45,7 @@ internal static class HeightProfile
 
         // The bending of a passage with unequal spacing, scaled so that it is a - 2b + c for equal spacing.
         const double s = TrackGraph.Spacing;
-        var lambda = Math.Pow(SmoothingLength / (2 * Math.PI * s), 4);
+        var lambda = Math.Pow(smoothing.Length / (2 * Math.PI * s), 4);
         var terms = passages.Select(p =>
         {
             var before = Math.Max((points[p.B] - points[p.A]).Length, 0.5);
@@ -72,7 +80,11 @@ internal static class HeightProfile
             }
             height = matrix.Solve(right);
             for (var i = 0; i < n; i++)
-                weight[i] = trust[i] * Math.Min(1, OutlierScale / Math.Max(Math.Abs(target[i] - height[i]), 1e-9));
+            {
+                var off = target[i] - height[i];
+                weight[i] = trust[i] * Math.Min(1, smoothing.OutlierScale / Math.Max(Math.Abs(off), 1e-9))
+                    * (off > 0 ? smoothing.Above : 1);
+            }
         }
         return height;
     }

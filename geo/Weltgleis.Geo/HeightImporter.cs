@@ -4,20 +4,19 @@ using Weltgleis.Core.Terrain;
 namespace Weltgleis.Geo;
 
 /// <summary>Adds heights from the terrain model to a network and cuts out the landscape along it.</summary>
-public sealed class HeightImporter(DemTiles tiles)
+public sealed class HeightImporter(IElevation elevation)
 {
     public const double GroundSpacing = 5;           // m between height samples along a way
     private const double Block = 100;                // m, resolution of "near the track"
-    private const double LargeArea = 40_000_000;     // m2, beyond this the landscape is stored more coarsely
-    private const double EarthRadius = 6_371_000;
+    private const double LargeArea = 40_000_000, HugeArea = 600_000_000; // m2, stored more and more coarsely
+    private const double DetailedSpacing = 2;        // m, coarser models do not show walls
 
-    /// <summary>The tiles within the margin of the tracks.</summary>
-    public static IEnumerable<(int, int)> TilesFor(NetworkData data, double margin) =>
-        Corridor(data, margin).SelectMany(block => new[] { (0, 0), (1, 0), (0, 1), (1, 1) }.Select(corner =>
-        {
-            var (east, north) = ToUtm(data, (block.X + corner.Item1) * Block, (block.Z + corner.Item2) * Block);
-            return DemTiles.TileOf(east, north);
-        })).Distinct();
+    /// <summary>Places all over the area within the margin of the tracks, 100 m apart.</summary>
+    public static IEnumerable<GeoPoint> Area(NetworkData data, double margin) =>
+        Corridor(data, margin)
+            .SelectMany(b => new[] { (b.X, b.Z), (b.X + 1, b.Z), (b.X, b.Z + 1), (b.X + 1, b.Z + 1) })
+            .Distinct()
+            .Select(corner => ToGeo(data, corner.Item1 * Block, corner.Item2 * Block));
 
     /// <param name="data">The network without heights.</param>
     /// <param name="water">Rivers and lakes, if known.</param>
@@ -26,8 +25,8 @@ public sealed class HeightImporter(DemTiles tiles)
     {
         double? Height(double x, double z)
         {
-            var (east, north) = ToUtm(data, x, z);
-            return tiles.Height(east, north);
+            var place = ToGeo(data, x, z);
+            return elevation.Height(place.Latitude, place.Longitude);
         }
 
         var nodes = data.Nodes.ToDictionary(n => n.Id);
@@ -36,7 +35,8 @@ public sealed class HeightImporter(DemTiles tiles)
         var near = Corridor(data, margin).ToHashSet();
         var (minX, minZ) = (near.Min(b => b.X) * Block, near.Min(b => b.Z) * Block);
         var (maxX, maxZ) = ((near.Max(b => b.X) + 1) * Block, (near.Max(b => b.Z) + 1) * Block);
-        var cell = (maxX - minX) * (maxZ - minZ) > LargeArea ? 10.0 : 5.0;
+        var size = (maxX - minX) * (maxZ - minZ);
+        var cell = size > HugeArea ? 20.0 : size > LargeArea || elevation.Spacing > DetailedSpacing ? 10.0 : 5.0;
         var (columns, rows) = ((int)Math.Ceiling((maxX - minX) / cell) + 1, (int)Math.Ceiling((maxZ - minZ) / cell) + 1);
 
         var centre = Height(0, 0) ?? ways.SelectMany(w => w.Ground!).FirstOrDefault(h => h is not null) ?? 0;
@@ -55,10 +55,12 @@ public sealed class HeightImporter(DemTiles tiles)
         {
             Ways = ways,
             OriginHeight = origin,
-            Attribution = $"© OpenStreetMap contributors (ODbL), heights: {tiles.Source.Attribution}",
+            HeightSpacing = elevation.Spacing > DetailedSpacing ? elevation.Spacing : null,
+            Attribution = $"© OpenStreetMap contributors (ODbL), heights: {elevation.Attribution}",
         };
         // The walls are found along the track as the game will lay it, with the detailed heights.
-        network = network with { Walls = WallDetector.Detect(new TrackGraph(network), Height) };
+        if (elevation.Spacing <= DetailedSpacing)
+            network = network with { Walls = WallDetector.Detect(new TrackGraph(network), Height) };
         return (network, terrain);
     }
 
@@ -104,12 +106,6 @@ public sealed class HeightImporter(DemTiles tiles)
         return result;
     }
 
-    /// <summary>Undoes the flat projection of <see cref="OsmImporter"/> and projects to UTM.</summary>
-    private static (double, double) ToUtm(NetworkData data, double x, double z)
-    {
-        var latitude = data.OriginLatitude - z / EarthRadius * 180 / Math.PI;
-        var longitude = data.OriginLongitude
-            + x / (EarthRadius * Math.Cos(data.OriginLatitude * Math.PI / 180)) * 180 / Math.PI;
-        return Utm.FromLatLon(latitude, longitude);
-    }
+    private static GeoPoint ToGeo(NetworkData data, double x, double z) =>
+        Projection.ToGeo(data.OriginLatitude, data.OriginLongitude, new Point(x, z));
 }

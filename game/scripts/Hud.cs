@@ -20,6 +20,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         PageUp / Down  direction (only at standstill)
         P parking brake   G sand   L rail condition   N next signal stop / clear
         M map and destination   T switch (test track)   F2 real line / test track   F3 next route
+        F4 world map: make and choose routes
         C camera (right mouse button looks around, wheel zooms)
         0 ... 8        number of coaches (restarts)
         Backspace restart   H hide help   Esc quit
@@ -61,7 +62,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         text += $"\nSignal      {SignalText(value)}";
         var way = route.WayAt(train.Position).Way;
         var here = way.Tunnel ? "tunnel" : way.Bridge ? "bridge" : "open line";
-        return $"{text}\nLine        {route.Graph.Data.Name}, {here}\nMap data    {route.Graph.Data.Attribution.Replace(", heights:", ",\n            heights:").Replace(", https", ",\n            https")}";
+        return $"{text}\nLine        {route.Graph.Data.Name}, {here}{(route.Graph.Data.HeightSpacing is { } m ? $"\nHeights     rough, from a model with {m:0} m spacing" : "")}\nMap data    {route.Graph.Data.Attribution.Replace(", heights:", ",\n            heights:").Replace(" and © Airbus", "\n            and © Airbus").Replace(" provided under", "\n            provided under").Replace(", https", ",\n            https")}";
     }
 
     private string SignalText(Func<string, double> value)

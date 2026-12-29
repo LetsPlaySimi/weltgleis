@@ -10,7 +10,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
 {
     /// <summary>Things outside the train that keys can do.</summary>
     public sealed record Actions(Action<int> SetCoaches, Action ToggleLine, Action ToggleMap, Action HoldNextSignal,
-        Action NextRoute);
+        Action NextRoute, Action ToggleWorld);
 
     private const double LeverRate = 0.6; // of full travel per second
     private const double BrakeStep = 0.15;
@@ -79,6 +79,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case Key.N: actions.HoldNextSignal(); break;
                     case Key.F2: actions.ToggleLine(); break;
                     case Key.F3: actions.NextRoute(); break;
+                    case Key.F4: actions.ToggleWorld(); break;
                     case Key.H: hud.ToggleHelp(); break;
                     case Key.Backspace: GetTree().ReloadCurrentScene(); break;
                     case Key.Escape: GetTree().Quit(); break;

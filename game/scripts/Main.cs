@@ -12,13 +12,15 @@ using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
 using Weltgleis.Core.Vehicles;
+using Weltgleis.Geo;
 
 namespace Weltgleis.Game;
 
 /// <summary>
 /// Test drive: builds the line and the box train, runs the simulation and connects input, cameras,
 /// displays and the API to it. Options after "--": --coaches N, --test-track, --lan, --port N,
-/// --screenshots DIR, --route ID. F2 switches between the real line and the test track, F3 to the next route.
+/// --screenshots DIR, --route ID. F2 switches between the real line and the test track, F3 to the next route,
+/// F4 opens the world map.
 /// The number keys restart with that many coaches.
 /// </summary>
 public partial class Main : Node3D
@@ -32,14 +34,21 @@ public partial class Main : Node3D
     // Chosen with F3 or --route; kept when the scene restarts.
     private static string? _routeId;
     private static bool? _useTestTrack;
+    private static bool _worldSeen;
     // Read once per route; restarting the scene reuses them.
     private static TrackGraph? _graph;
     private static TerrainGrid? _terrain;
+
+    // Routes made on this computer, and what was downloaded for them.
+    private static readonly RouteStore Made = new(ProjectSettings.GlobalizePath("user://routes"));
+    private static readonly string Cache = ProjectSettings.GlobalizePath("user://cache");
+    private const string FirstRoute = "de-moenchengladbach-rheydt";
 
     private TrackLayout? _testTrack;
     private RouteLine? _route;
     private Interlocking? _signals;
     private MapView? _map;
+    private WorldMap _world = null!;
     private readonly VariableRegistry _registry = new();
     private TrainSimulation _train = null!;
     private TrainView _trainView = null!;
@@ -66,10 +75,9 @@ public partial class Main : Node3D
         }
         else
         {
-            _routeId ??= Option("--route") is { } wanted && Routes().Contains(wanted) ? wanted : "de-moenchengladbach-rheydt";
-            _graph ??= new TrackGraph(LoadNetwork());
-            _terrain ??= LoadTerrain();
-            line = _route = RouteLine.Between(_graph);
+            _routeId ??= Option("--route") is { } wanted && Routes().Contains(wanted) ? wanted : FirstRoute;
+            if (_graph is null || _terrain is null) Open(_routeId);
+            line = _route = RouteLine.Between(_graph!);
             // Centred at the start station.
             _train = new TrainSimulation(consist, line, Math.Max(_route.Origin + length / 2, length + 10));
         }
@@ -98,6 +106,10 @@ public partial class Main : Node3D
         AddChild(_cameras = new CameraRig(_trainView));
         AddChild(_hud = new Hud(_registry, _train, _route, _signals));
         if (_route is not null) _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals!));
+        _hud.AddChild(_world = new WorldMap(Made, Cache, LoadAddresses(),
+            BuiltInRoutes().Select(id => new WorldMap.BuiltIn(id, RouteName(id))).ToList(), _testTrack is null ? _routeId! : "",
+            id => _ = Drive(id)));
+        RegisterDownload();
         AddChild(_controls = new Controls(_registry, _cameras, _hud, new Controls.Actions(
             SetCoaches: count =>
             {
@@ -122,6 +134,12 @@ public partial class Main : Node3D
                 _routeId = routes[(Array.IndexOf(routes, _routeId) + 1) % routes.Length];
                 (_graph, _terrain, _useTestTrack) = (null, null, false);
                 GetTree().ReloadCurrentScene();
+            },
+            ToggleWorld: () =>
+            {
+                if (_route?.Graph.Data is { } data && !_worldSeen) WorldMap.LookAt(new(data.OriginLatitude, data.OriginLongitude), 11);
+                _worldSeen = true;
+                _world.Toggle();
             })));
 
         var lan = args.Contains("--lan");
@@ -150,9 +168,14 @@ public partial class Main : Node3D
 
     public override void _Process(double delta)
     {
-        _controls.Update(delta);
-        // A stalled frame must not make the train jump.
-        _train.Advance(Math.Min(delta, 0.1));
+        // The train waits while the player looks at the world map.
+        if (!_world.Visible)
+        {
+            _controls.Update(delta);
+            // A stalled frame must not make the train jump.
+            _train.Advance(Math.Min(delta, 0.1));
+        }
+
         UpdateSignals();
         _api?.Pump();
         _trainView.Update(delta);
@@ -181,28 +204,93 @@ public partial class Main : Node3D
     private static VehicleDefinition Load(string name) =>
         VehicleDefinition.FromJson(Resource($"vehicles.{name}.json") ?? throw new FileNotFoundException(name));
 
-    /// <summary>The ids of the built-in routes, in alphabetical order.</summary>
-    private static string[] Routes() => typeof(Main).Assembly.GetManifestResourceNames()
+    /// <summary>The ids of the routes in the game, in alphabetical order.</summary>
+    private static string[] BuiltInRoutes() => typeof(Main).Assembly.GetManifestResourceNames()
         .Where(n => n.StartsWith("routes.") && n.EndsWith(".json"))
         .Select(n => n["routes.".Length..^".json".Length])
         .Order(StringComparer.Ordinal)
         .ToArray();
 
-    private static TerrainGrid LoadTerrain()
+    private static string[] Routes() => [.. BuiltInRoutes(), .. Made.List().Select(r => r.Id)];
+
+    private static string RouteName(string id)
     {
-        using var stream = typeof(Main).Assembly.GetManifestResourceStream($"terrain.{_routeId}")
-            ?? throw new FileNotFoundException(_routeId);
-        return TerrainGrid.Read(stream);
+        using var stream = typeof(Main).Assembly.GetManifestResourceStream($"routes.{id}.json")!;
+        using var document = System.Text.Json.JsonDocument.Parse(stream);
+        return document.RootElement.GetProperty("name").GetString()!;
+    }
+
+    /// <summary>Reads a route. If a downloaded one is broken, the first built-in one takes its place.</summary>
+    private static void Open(string id)
+    {
+        try
+        {
+            (_graph, _terrain) = Read(id);
+            _routeId = id;
+        }
+        catch (Exception e) when (id != FirstRoute)
+        {
+            GD.PushWarning($"Cannot open {id}: {e.Message}");
+            Open(FirstRoute);
+        }
+    }
+
+    private static (TrackGraph, TerrainGrid) Read(string id)
+    {
+        var graph = new TrackGraph(LoadNetwork(id));
+        if (Made.Contains(id)) return (graph, Made.LoadTerrain(id));
+        using var stream = typeof(Main).Assembly.GetManifestResourceStream($"terrain.{id}") ?? throw new FileNotFoundException(id);
+        return (graph, TerrainGrid.Read(stream));
+    }
+
+    /// <summary>Changes to another route. Large ones take seconds to read, so that happens in the background.</summary>
+    private async Task Drive(string id)
+    {
+        try
+        {
+            var (graph, terrain) = await Task.Run(() => Read(id));
+            (_graph, _terrain, _routeId, _useTestTrack) = (graph, terrain, id, false);
+            GetTree().ReloadCurrentScene();
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"Cannot open {id}: {e.Message}");
+        }
+    }
+
+    /// <summary>The servers for map data; user://services.json replaces them.</summary>
+    private static ServiceAddresses LoadAddresses()
+    {
+        var file = ProjectSettings.GlobalizePath("user://services.json");
+        if (!File.Exists(file)) return new();
+        try
+        {
+            return ServiceAddresses.FromJson(File.ReadAllText(file));
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or IOException)
+        {
+            GD.PushWarning($"Ignoring {file}: {e.Message}");
+            return new();
+        }
+    }
+
+    private void RegisterDownload()
+    {
+        _registry.Add(new Variable("world.download.active", VariableKind.Switch, "",
+            () => RouteJob.Current is { IsRunning: true } ? 1 : 0));
+        _registry.Add(new Variable("world.download.progress", VariableKind.Number, "",
+            () => RouteJob.Current?.Progress.Fraction ?? 0));
     }
 
     /// <summary>The generated network, then the community corrections, then those on this computer.</summary>
-    private static NetworkData LoadNetwork()
+    private static NetworkData LoadNetwork(string id)
     {
-        var data = NetworkData.FromJson(Resource($"routes.{_routeId}.json") ?? throw new FileNotFoundException(_routeId));
-        if (Resource($"overrides.{_routeId}.json") is { } community)
+        var data = Made.Contains(id) ? Made.LoadNetwork(id)
+            : NetworkData.FromJson(Resource($"routes.{id}.json") ?? throw new FileNotFoundException(id));
+        if (Resource($"overrides.{id}.json") is { } community)
             data = data.Apply(NetworkOverrides.FromJson(community));
 
-        var local = ProjectSettings.GlobalizePath($"user://overrides/{_routeId}.json");
+        var local = ProjectSettings.GlobalizePath($"user://overrides/{id}.json");
         if (!File.Exists(local)) return data;
         try
         {

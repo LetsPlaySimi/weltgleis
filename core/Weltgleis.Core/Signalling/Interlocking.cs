@@ -110,6 +110,7 @@ public sealed class Interlocking
         // A display whose figures the map does not list.
         return limit > 0 ? Math.Floor(limit / _rules.DigitUnitKmh + 0.01) * _rules.DigitUnitKmh : _rules.SlowSpeedKmh;
     }
+
     private static Indication? Other(Indication? indication) => indication switch
     {
         Indication.Slow => Indication.Proceed,
@@ -143,7 +144,8 @@ public sealed class Interlocking
 
         signal.ShownSpeed = signal.HasOwnSpeed && signal.HasSpeedLight
             ? signal.State == Indication.Slow ? signal.SlowSpeedKmh : null
-            : signal.Speeds.Count > 0 ? signal.Speeds[0] : null; var lightAhead = states.GetValueOrDefault("speed_limit_distant:form") == "light";
+            : signal.Speeds.Count > 0 ? signal.Speeds[0] : null;
+        var lightAhead = states.GetValueOrDefault("speed_limit_distant:form") == "light";
         var slowAhead = signal.State != Indication.Stop && announced == Indication.Slow;
         signal.ShownDistantSpeed = !lightAhead ? signal.SpeedsDistant.Count > 0 ? signal.SpeedsDistant[0] : null
             : slowAhead ? next!.SlowSpeedKmh : null;
@@ -158,6 +160,7 @@ public sealed class Interlocking
     private static AspectRule? Choose(SignalType type, string? states, Indication? own, Indication? next) =>
         Pick(type, states, own, next) ?? Pick(type, states, own, Other(next))
         ?? Pick(type, states, Other(own), next) ?? Pick(type, states, Other(own), Other(next));
+
     /// <summary>The map lists states such as "DE-ESO:hp0;DE-ESO:hp2"; "?" means there may be more.</summary>
     private static bool Possible(string? states, string aspect)
     {
@@ -233,7 +236,8 @@ public sealed class Interlocking
 
             // Facing a switch its legs lie ahead, trailing it they lie behind.
             if (i > 0 && Diverges(points[i - 1], points[i], points[i + 1])) diverging.Add((distance, Limit(points[i], points[i + 1])));
-            if (i > 0 && Diverges(points[i + 1], points[i], points[i - 1])) diverging.Add((distance, Limit(points[i - 1], points[i]))); distance += length;
+            if (i > 0 && Diverges(points[i + 1], points[i], points[i - 1])) diverging.Add((distance, Limit(points[i - 1], points[i])));
+            distance += length;
         }
 
         foreach (var signal in Signals)

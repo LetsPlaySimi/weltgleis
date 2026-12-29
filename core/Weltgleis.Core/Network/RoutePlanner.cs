@@ -9,13 +9,20 @@ public sealed class RoutePlanner(TrackGraph graph)
     /// The cheapest way that starts by running from <paramref name="from"/> to <paramref name="next"/> and
     /// reaches a target point. Returns null if there is none.
     /// </summary>
-    public List<int>? Find(int from, int next, Func<int, double?> targetCost)
+    public List<int>? Find(int from, int next, Func<int, double?> targetCost) => Find([(from, next, 0)], targetCost);
+
+    /// <summary>The same with a choice of beginnings, each with a cost of its own.</summary>
+    public List<int>? Find(IEnumerable<(int From, int Next, double Cost)> starts, Func<int, double?> targetCost)
     {
-        var start = (from, next);
-        var best = new Dictionary<(int, int), double> { [start] = 0 };
+        var best = new Dictionary<(int, int), double>();
         var previous = new Dictionary<(int, int), (int, int)>();
         var queue = new PriorityQueue<(int From, int At), double>();
-        queue.Enqueue(start, 0);
+        foreach (var (from, next, cost) in starts)
+        {
+            best[(from, next)] = cost;
+            queue.Enqueue((from, next), cost);
+        }
+
         ((int, int) State, double Cost)? found = null;
 
         while (queue.TryDequeue(out var state, out var cost))
@@ -38,13 +45,13 @@ public sealed class RoutePlanner(TrackGraph graph)
         if (found is not { } goal) return null;
         var path = new List<int> { goal.State.Item2 };
         var current = goal.State;
-        while (current != start)
+        while (previous.TryGetValue(current, out var before))
         {
             path.Add(current.Item1);
-            current = previous[current];
+            current = before;
         }
-        path.Add(next);
-        path.Add(from);
+        path.Add(current.Item2);
+        path.Add(current.Item1);
         path.Reverse();
         // The loop adds the second point twice when the goal is not the start itself.
         return path.Where((p, i) => i == 0 || p != path[i - 1]).ToList();
