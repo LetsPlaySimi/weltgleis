@@ -1,13 +1,14 @@
 using System;
 using Godot;
 using Weltgleis.Core.Braking;
+using Weltgleis.Core.Network;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Variables;
 
 namespace Weltgleis.Game;
 
 /// <summary>Plain text display of the most important values.</summary>
-public partial class Hud(VariableRegistry registry, TrainSimulation train) : CanvasLayer
+public partial class Hud(VariableRegistry registry, TrainSimulation train, RouteLine? route) : CanvasLayer
 {
     private const string Help = """
         Up / Down      combined lever (traction / electric brake), X = zero
@@ -15,7 +16,8 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train) : Can
         E / Q          direct brake more / less
         R / F          AFB target speed +/- 10 km/h (0 = off)
         PageUp / Down  direction (only at standstill)
-        P parking brake   G sand   L rail condition   T switch
+        P parking brake   G sand   L rail condition
+        M map and destination   T switch (test track)   F2 real line / test track
         C camera (right mouse button looks around, wheel zooms)
         0 ... 8        number of coaches (restarts)
         Backspace restart   H hide help   Esc quit
@@ -42,6 +44,23 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train) : Can
 
     public void ToggleHelp() => _help.Visible = !_help.Visible;
 
+    private string LineText(Func<string, double> value)
+    {
+        if (route is null)
+        {
+            var side = value("track.switch.diverging") == 0 ? "straight" : "diverging";
+            return $"Switch      {side} in {Math.Max(0, value("track.switch.distance")):0} m";
+        }
+        var limit = value("track.speed_limit_kmh");
+        var text = $"Speed limit {(limit > 0 ? $"{limit,6:0} km/h" : "  unknown")}";
+        if (value("loco.speed_kmh") > limit + 3 && limit > 0) text += "   TOO FAST";
+        if (route.NextSpeedDrop(train.Position) is var (distance, speed) && distance - train.Position < 1500)
+            text += $"   then {speed * 3.6:0} in {distance - train.Position:0} m";
+        var way = route.WayAt(train.Position).Way;
+        var here = way.Tunnel ? "tunnel" : way.Bridge ? "bridge" : "open line";
+        return $"{text}\nLine        {route.Graph.Data.Name}, {here}\nMap data    {route.Graph.Data.Attribution}";
+    }
+
     public void Update()
     {
         double V(string name) => registry[name].Value;
@@ -60,7 +79,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train) : Can
             Pipe        {V("loco.brake.pipe_pressure"),6:0.00} bar     Cylinder {V("loco.brake.cylinder_pressure"):0.00} bar
             Gradient    {V("track.gradient_permille"),6:0} ‰
             Next stop   {V("track.stop.distance"),6:0.0} m
-            Switch      {(V("track.switch.diverging") == 0 ? "straight" : "diverging")} in {Math.Max(0, V("track.switch.distance")):0} m
+            {LineText(V)}
             Rail        {train.RailCondition.ToString().ToLowerInvariant()}{(controls.ParkingBrake ? "   PARKING BRAKE" : "")}{(controls.Sander ? "   SAND" : "")}{(train.Leader.IsSlipping ? "   WHEEL SLIP" : "")}
             Remote cab  {Address}
             """;

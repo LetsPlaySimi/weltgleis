@@ -63,7 +63,7 @@ public sealed class TrackPath
 }
 
 /// <summary>A line with one switch: a common path, then a straight-on and a diverging path.</summary>
-public sealed class TrackLayout : ITrackProfile
+public sealed class TrackLayout : ILine
 {
     private const double SwitchLockDistance = 5;
 

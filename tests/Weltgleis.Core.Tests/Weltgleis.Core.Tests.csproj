@@ -21,10 +21,12 @@
   <ItemGroup>
     <ProjectReference Include="..\..\core\Weltgleis.Core\Weltgleis.Core.csproj" />
     <ProjectReference Include="..\..\api\Weltgleis.Api\Weltgleis.Api.csproj" />
+    <ProjectReference Include="..\..\geo\Weltgleis.Geo\Weltgleis.Geo.csproj" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="..\..\content\vehicles\*.json" Link="vehicles\%(Filename).json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\content\routes\*.json" Link="routes\%(Filename).json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

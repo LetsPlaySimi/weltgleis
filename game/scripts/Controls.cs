@@ -6,8 +6,11 @@ using Weltgleis.Core.Variables;
 namespace Weltgleis.Game;
 
 /// <summary>Keyboard and gamepad. Like every input, it operates the train only through the registry.</summary>
-public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, Action<int> setCoaches) : Node
+public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, Controls.Actions actions) : Node
 {
+    /// <summary>Things outside the train that keys can do.</summary>
+    public sealed record Actions(Action<int> SetCoaches, Action ToggleLine, Action ToggleMap);
+
     private const double LeverRate = 0.6; // of full travel per second
     private const double BrakeStep = 0.15;
     private const float DeadZone = 0.2f;
@@ -15,7 +18,11 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
     private double Get(string name) => registry[name].Value;
     private void Set(string name, double value) => registry[name].TryWrite(value);
     private void Add(string name, double change) => Set(name, Get(name) + change);
-    private void Toggle(string name) => Set(name, Get(name) == 0 ? 1 : 0);
+    private void Toggle(string name)
+    {
+        // Not every line has every variable, for example the switch of the test track.
+        if (registry.TryGet(name, out _)) Set(name, Get(name) == 0 ? 1 : 0);
+    }
     private void Valve(BrakeValvePosition position) => Set("cab.brake_valve.position", (int)position);
 
     /// <summary>Levers that move while a key or stick is held.</summary>
@@ -67,11 +74,13 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case Key.L: Set("world.rail_condition", (Get("world.rail_condition") + 1) % 3); break;
                     case Key.T: Toggle("track.switch.diverging"); break;
                     case Key.C: cameras.Toggle(); break;
+                    case Key.M: actions.ToggleMap(); break;
+                    case Key.F2: actions.ToggleLine(); break;
                     case Key.H: hud.ToggleHelp(); break;
                     case Key.Backspace: GetTree().ReloadCurrentScene(); break;
                     case Key.Escape: GetTree().Quit(); break;
-                    case >= Key.Key0 and <= Key.Key8: setCoaches((int)(key.Keycode - Key.Key0)); break;
-                    case >= Key.Kp0 and <= Key.Kp8: setCoaches((int)(key.Keycode - Key.Kp0)); break;
+                    case >= Key.Key0 and <= Key.Key8: actions.SetCoaches((int)(key.Keycode - Key.Key0)); break;
+                    case >= Key.Kp0 and <= Key.Kp8: actions.SetCoaches((int)(key.Keycode - Key.Kp0)); break;
                 }
                 break;
             case InputEventJoypadButton { Pressed: true } button:

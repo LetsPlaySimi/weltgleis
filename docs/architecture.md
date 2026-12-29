@@ -6,11 +6,11 @@
 |------|---------|--------|
 | `core/` | Physics, track network, signalling, variable registry. Plain C#, no Godot. | started |
 | `tests/` | Automated tests. | started |
-| `game/` | Godot project: rendering, sound, input, menus, editor. | placeholder |
-| `content/` | Vehicle definitions and assets. | empty |
-| `geo/` | Import of map, elevation and land cover data. | planned |
-| `api/` | Local HTTP and WebSocket server. | planned |
-| `tools/` | Command line tools. | planned |
+| `game/` | Godot project: rendering, sound, input, menus, editor. | test drive |
+| `content/` | Vehicles, routes, corrections and assets. | started |
+| `geo/` | Import of map, elevation and land cover data. | OSM import |
+| `api/` | Local HTTP and WebSocket server. | version 1 |
+| `tools/` | Command line tools. | importer |
 
 ## Principles
 

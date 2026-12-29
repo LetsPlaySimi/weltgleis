@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Api;
+using Weltgleis.Core.Network;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
@@ -13,8 +14,9 @@ using Weltgleis.Core.Vehicles;
 namespace Weltgleis.Game;
 
 /// <summary>
-/// Test drive: builds the test track and the box train, runs the simulation and connects input, cameras,
-/// displays and the API to it. Options after "--": --coaches N, --lan, --port N, --screenshots DIR.
+/// Test drive: builds the line and the box train, runs the simulation and connects input, cameras,
+/// displays and the API to it. Options after "--": --coaches N, --test-track, --lan, --port N,
+/// --screenshots DIR. F2 switches between the real line and the test track.
 /// The number keys restart with that many coaches.
 /// </summary>
 public partial class Main : Node3D
@@ -25,7 +27,12 @@ public partial class Main : Node3D
     // Chosen with the number keys, kept when the scene restarts.
     private static int? _coachCount;
 
-    private readonly TrackLayout _track = TrackLayout.TestTrack();
+    private const string Route = "de-moenchengladbach-rheydt";
+    private static bool? _useTestTrack;
+
+    private TrackLayout? _testTrack;
+    private RouteLine? _route;
+    private MapView? _map;
     private readonly VariableRegistry _registry = new();
     private TrainSimulation _train = null!;
     private TrainView _trainView = null!;
@@ -42,23 +49,52 @@ public partial class Main : Node3D
 
         var coaches = _coachCount ??= int.TryParse(Option("--coaches"), out var n) ? Math.Clamp(n, 0, 8) : 0;
         var consist = new[] { Load("test-locomotive") }.Concat(Enumerable.Repeat(Load("test-coach"), coaches)).ToArray();
-        _train = new TrainSimulation(consist, _track, consist.Sum(v => v.Length) + 10);
+        var length = consist.Sum(v => v.Length);
+
+        ILine line;
+        if (_useTestTrack ??= args.Contains("--test-track"))
+        {
+            line = _testTrack = TrackLayout.TestTrack();
+            _train = new TrainSimulation(consist, line, length + 10);
+        }
+        else
+        {
+            line = _route = RouteLine.Between(new TrackGraph(LoadNetwork()));
+            // Centred at the start station.
+            _train = new TrainSimulation(consist, line, Math.Max(_route.Origin + length / 2, length + 10));
+        }
         _train.Controls.Reverser = 1;
 
         TrainVariables.Register(_registry, _train);
-        TrackVariables.Register(_registry, _track, _train);
-        _registry.Add(new Variable("track.stop.distance", VariableKind.Number, "m",
-            () => TrackView.NextStop(_track, _train.Position) - _train.Position));
-
-        AddChild(new TrackView(_track));
-        AddChild(_trainView = new TrainView(_train, _track));
-        AddChild(_cameras = new CameraRig(_trainView));
-        AddChild(_hud = new Hud(_registry, _train));
-        AddChild(_controls = new Controls(_registry, _cameras, _hud, count =>
+        if (_testTrack is not null)
         {
-            _coachCount = count;
-            GetTree().ReloadCurrentScene();
-        }));
+            TrackVariables.Register(_registry, _testTrack, _train);
+            _registry.Add(new Variable("track.stop.distance", VariableKind.Number, "m",
+                () => TrackView.NextStop(_testTrack, _train.Position) - _train.Position));
+            AddChild(new TrackView(_testTrack));
+        }
+        else
+        {
+            RouteVariables.Register(_registry, _route!, _train);
+            AddChild(new NetworkView(_route!, _train));
+        }
+
+        AddChild(_trainView = new TrainView(_train, line));
+        AddChild(_cameras = new CameraRig(_trainView));
+        AddChild(_hud = new Hud(_registry, _train, _route));
+        if (_route is not null) _hud.AddChild(_map = new MapView(_route, _train, _registry));
+        AddChild(_controls = new Controls(_registry, _cameras, _hud, new Controls.Actions(
+            SetCoaches: count =>
+            {
+                _coachCount = count;
+                GetTree().ReloadCurrentScene();
+            },
+            ToggleLine: () =>
+            {
+                _useTestTrack = _testTrack is null;
+                GetTree().ReloadCurrentScene();
+            },
+            ToggleMap: () => _map?.Toggle())));
 
         var lan = args.Contains("--lan");
         try
@@ -79,6 +115,8 @@ public partial class Main : Node3D
             GD.PushWarning($"The API could not start: {e.Message}");
         }
 
+        GD.Print("Weltgleis started."); // the export check in CI looks for this line
+
         if (Option("--screenshots") is { } directory) _ = TakeScreenshots(directory);
     }
 
@@ -95,12 +133,35 @@ public partial class Main : Node3D
 
     public override void _ExitTree() => _api?.Dispose();
 
-    private static VehicleDefinition Load(string name)
+    private static string? Resource(string name)
     {
-        using var stream = typeof(Main).Assembly.GetManifestResourceStream($"vehicles.{name}.json")
-            ?? throw new FileNotFoundException(name);
+        using var stream = typeof(Main).Assembly.GetManifestResourceStream(name);
+        if (stream is null) return null;
         using var reader = new StreamReader(stream);
-        return VehicleDefinition.FromJson(reader.ReadToEnd());
+        return reader.ReadToEnd();
+    }
+
+    private static VehicleDefinition Load(string name) =>
+        VehicleDefinition.FromJson(Resource($"vehicles.{name}.json") ?? throw new FileNotFoundException(name));
+
+    /// <summary>The generated network, then the community corrections, then those on this computer.</summary>
+    private static NetworkData LoadNetwork()
+    {
+        var data = NetworkData.FromJson(Resource($"routes.{Route}.json") ?? throw new FileNotFoundException(Route));
+        if (Resource($"overrides.{Route}.json") is { } community)
+            data = data.Apply(NetworkOverrides.FromJson(community));
+
+        var local = ProjectSettings.GlobalizePath($"user://overrides/{Route}.json");
+        if (!File.Exists(local)) return data;
+        try
+        {
+            return data.Apply(NetworkOverrides.FromJson(File.ReadAllText(local)));
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or IOException)
+        {
+            GD.PushWarning($"Ignoring {local}: {e.Message}");
+            return data;
+        }
     }
 
     /// <summary>Drives a little and saves pictures of both cameras, for checking without playing.</summary>
@@ -122,18 +183,19 @@ public partial class Main : Node3D
         _cameras.Toggle();
         await Wait(0.5);
         await Save("3-cab-driving");
-        // Jump to the switch, set to diverging, to check the geometry there.
-        _track.TrySetSwitch(true, _train.Position);
+        // Run on quickly to the switch of the test track, or to the middle of the real line.
+        _testTrack?.TrySetSwitch(true, _train.Position);
+        var target = _testTrack is null ? (_route!.Origin + _route.Destination) / 2 : _testTrack.SwitchPosition - 60;
         _train.Controls.CombinedLever = 0;
-        _train.SetSpeed(0);
-        _train.Controls.AfbSpeed = 0;
-        await Wait(0.2);
         _train.SetSpeed(60);
-        await Wait((_track.SwitchPosition - 60 - _train.Position) / 60);
-        await Save("4-cab-switch");
+        await Wait((target - _train.Position) / 60);
+        await Save("4-cab-on-the-way");
         _cameras.Toggle();
         await Wait(0.3);
-        await Save("5-chase-switch");
+        await Save("5-chase-on-the-way");
+        _map?.Toggle();
+        await Wait(0.3);
+        await Save("6-map");
         GetTree().Quit();
     }
 }
