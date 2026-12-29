@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\core\Weltgleis.Core\Weltgleis.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\content\vehicles\*.json" Link="vehicles\%(Filename).json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

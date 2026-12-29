@@ -1,0 +1,35 @@
+using Weltgleis.Core.Braking;
+using Weltgleis.Core.Vehicles;
+
+namespace Weltgleis.Core.Simulation;
+
+/// <summary>One vehicle of a train and its current state.</summary>
+public sealed class Vehicle(VehicleDefinition definition)
+{
+    /// <summary>
+    /// Retarding force per kilogram of braked weight at full cylinder pressure, in N/kg. Calibrated so that a
+    /// vehicle braked to 80 % stops from 120 km/h in about 1000 m. See docs/physics.md.
+    /// </summary>
+    public const double BrakeForcePerBrakedKilogram = 0.78;
+
+    public VehicleDefinition Definition { get; } = definition;
+    public BrakeMode Mode { get; set; } = BrakeMode.P;
+    public Distributor Distributor { get; } = new();
+
+    /// <summary>Distance from the front of the train to the middle of this vehicle.</summary>
+    public double Offset { get; internal set; }
+    public double PipePressure { get; internal set; } = BrakePipe.RunningPressure;
+    public double CylinderPressure { get; internal set; }
+    public double TractiveForce { get; internal set; }     // N, positive towards increasing distance
+    public double DynamicBrakeForce { get; internal set; } // N, always positive
+    /// <summary>Circumferential speed of the wheels in m/s. Differs from the train speed when slipping or sliding.</summary>
+    public double WheelSpeed { get; internal set; }
+    public bool IsSlipping { get; internal set; }
+
+    public double FullBrakeForce => BrakeForcePerBrakedKilogram * (Mode switch
+    {
+        BrakeMode.G => Definition.BrakeWeight.G,
+        BrakeMode.R => Definition.BrakeWeight.R,
+        _ => Definition.BrakeWeight.P,
+    });
+}

@@ -1,0 +1,49 @@
+using Weltgleis.Core.Braking;
+using Weltgleis.Core.Physics;
+using Weltgleis.Core.Units;
+using Weltgleis.Core.Variables;
+
+namespace Weltgleis.Core.Simulation;
+
+/// <summary>Publishes a train in the variable registry. New controls and values are added here.</summary>
+public static class TrainVariables
+{
+    public static void Register(VariableRegistry registry, TrainSimulation train)
+    {
+        var controls = train.Controls;
+        var loco = train.Leader;
+
+        void Read(string name, string unit, Func<double> read) =>
+            registry.Add(new Variable(name, VariableKind.Number, unit, read));
+        void Flag(string name, Func<bool> read, Action<bool>? write = null) =>
+            registry.Add(new Variable(name, VariableKind.Switch, "", () => read() ? 1 : 0,
+                write is null ? null : v => write(v != 0), 0, 1));
+
+        registry.Add(new Variable("cab.combined_lever", VariableKind.Number, "", () => controls.CombinedLever,
+            v => controls.CombinedLever = v, -1, 1));
+        registry.Add(new Variable("cab.brake_valve.position", VariableKind.Integer, "", () => (int)controls.BrakeValve,
+            v => controls.BrakeValve = (BrakeValvePosition)(int)v, 0, (int)BrakeValvePosition.Emergency));
+        registry.Add(new Variable("cab.brake_valve.service", VariableKind.Number, "", () => controls.ServiceBrake,
+            v => controls.ServiceBrake = v, 0, 1));
+        registry.Add(new Variable("cab.direct_brake", VariableKind.Number, "", () => controls.DirectBrake,
+            v => controls.DirectBrake = v, 0, 1));
+        Flag("cab.parking_brake", () => controls.ParkingBrake, v => controls.ParkingBrake = v);
+        Flag("cab.sander", () => controls.Sander, v => controls.Sander = v);
+        registry.Add(new Variable("cab.reverser", VariableKind.Integer, "", () => controls.Reverser,
+            v => controls.Reverser = (int)v, -1, 1));
+        registry.Add(new Variable("world.rail_condition", VariableKind.Integer, "", () => (int)train.RailCondition,
+            v => train.RailCondition = (RailCondition)(int)v, 0, (int)RailCondition.Leaves));
+
+        Read("train.position", "m", () => train.Position);
+        Read("train.acceleration", "m/s2", () => train.Acceleration);
+        Read("train.mass", "kg", () => train.Mass);
+        Read("train.length", "m", () => train.Length);
+        Read("loco.speed_kmh", "km/h", () => Math.Abs(SpeedConversion.ToKilometresPerHour(train.Speed)));
+        Read("loco.wheel_speed_kmh", "km/h", () => Math.Abs(SpeedConversion.ToKilometresPerHour(loco.WheelSpeed)));
+        Read("loco.traction_force", "N", () => Math.Abs(loco.TractiveForce));
+        Read("loco.dynamic_brake_force", "N", () => loco.DynamicBrakeForce);
+        Read("loco.brake.pipe_pressure", "bar", () => loco.PipePressure);
+        Read("loco.brake.cylinder_pressure", "bar", () => loco.CylinderPressure);
+        Flag("loco.wheel_slip", () => loco.IsSlipping);
+    }
+}
