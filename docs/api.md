@@ -28,3 +28,6 @@ Switches are 0 or 1. Values outside the range are limited to it.
 On a real line there are also `track.speed_limit_kmh` (0 = unknown) and `route.destination.point`: writing a
 track point number moves the destination there if it can be reached without reversing. The test track has
 `track.switch.diverging` and `track.switch.distance` instead.
+
+Real lines have signals: `track.signal.next.*` and, for every main signal, `world.signal.<id>.state` and the
+writable `world.signal.<id>.hold`. See [signals.md](signals.md#variables).

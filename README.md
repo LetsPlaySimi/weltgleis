@@ -37,8 +37,11 @@ See [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUT
 
 The game starts at Mönchengladbach Hbf with Rheydt Hbf as destination. F3 switches to the Middle Rhine from
 Bacharach to St. Goar. Both are real track from OpenStreetMap on real terrain, with catenary, bridges, walls,
-tunnels and water; there are no buildings yet. M opens the map, where a click sets another destination; F2
+tunnels, water and signals; there are no buildings yet. M opens the map, where a click sets another destination; F2
 switches to a small test track with a switch and a gradient.
+
+The signals (German H/V and Ks) work with a simple [block system](docs/signals.md): they clear for your route, go
+back to stop behind you and announce each other. N holds the next one at stop.
 
 Build once (and after changes), then start. On NixOS prefix both commands with `nix develop -c`.
 After a fresh clone, run `godot-mono --headless --path game --import` first.

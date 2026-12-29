@@ -45,6 +45,23 @@ public sealed record WallData
     public required double[][] Points { get; init; }
 }
 
+/// <summary>
+/// A signal or signal board. X and Z are where it belongs on the track, Dx and Dz the unit direction of travel
+/// it is meant for. Tags are the OpenStreetMap keys after "railway:signal:"; a signal rule set gives them meaning.
+/// </summary>
+public sealed record SignalData
+{
+    public required long Id { get; init; }
+    public required double X { get; init; }
+    public required double Z { get; init; }
+    public required double Dx { get; init; }
+    public required double Dz { get; init; }
+    /// <summary>The name on the signal, for example "N1".</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Ref { get; init; }
+    public required Dictionary<string, string> Tags { get; init; }
+}
+
 /// <summary>A track network as stored in a route file. See docs/route-format.md.</summary>
 public sealed record NetworkData
 {
@@ -55,10 +72,10 @@ public sealed record NetworkData
     public required string Attribution { get; init; }
     public required double OriginLatitude { get; init; }
     public required double OriginLongitude { get; init; }
-    /// <summary>Names of the stations where a run starts and ends by default.</summary>
     /// <summary>Height above sea level that is zero in the scene.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public double OriginHeight { get; init; }
+    /// <summary>Names of the stations where a run starts and ends by default.</summary>
     public required string From { get; init; }
     public required string To { get; init; }
     public required NodeData[] Nodes { get; init; }
@@ -67,6 +84,8 @@ public sealed record NetworkData
     /// <summary>Retaining walls found in the terrain model.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public WallData[]? Walls { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SignalData[]? Signals { get; init; }
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -90,6 +109,10 @@ public sealed record NetworkData
         Nodes = Nodes.Select(n => overrides.Nodes.TryGetValue($"osm:node/{n.Id}", out var o)
             ? n with { X = n.X + o.East, Z = n.Z - o.North }
             : n).ToArray(),
+        Signals = Signals?
+            .Where(s => !(overrides.Signals.TryGetValue($"osm:node/{s.Id}", out var o) && o.Remove))
+            .Select(s => overrides.Signals.TryGetValue($"osm:node/{s.Id}", out var o) ? o.ApplyTo(s) : s)
+            .ToArray(),
     };
 }
 
@@ -113,11 +136,28 @@ public sealed record WayOverride
 /// <summary>Moves a node, in metres.</summary>
 public sealed record NodeOverride(double East = 0, double North = 0);
 
+/// <summary>Corrects or removes a signal. A tag set to null is removed.</summary>
+public sealed record SignalOverride
+{
+    public bool Remove { get; init; }
+    public Dictionary<string, string?>? Tags { get; init; }
+
+    public SignalData ApplyTo(SignalData signal)
+    {
+        var tags = new Dictionary<string, string>(signal.Tags);
+        foreach (var (key, value) in Tags ?? [])
+            if (value is null) tags.Remove(key);
+            else tags[key] = value;
+        return signal with { Tags = tags };
+    }
+}
+
 /// <summary>Hand-made corrections, keyed by stable object ids such as "osm:way/123".</summary>
 public sealed record NetworkOverrides
 {
     public Dictionary<string, WayOverride> Ways { get; init; } = [];
     public Dictionary<string, NodeOverride> Nodes { get; init; } = [];
+    public Dictionary<string, SignalOverride> Signals { get; init; } = [];
 
     private static readonly JsonSerializerOptions Options = new()
     {

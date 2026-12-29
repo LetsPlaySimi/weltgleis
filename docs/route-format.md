@@ -56,6 +56,8 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
   next to the line drops or rises faster than 1:1, too steep for an earth bank, a wall holds it. Each point is
   x, z, height of the foot and height of the top (metres above sea level). Seen along the points, the track is
   on the left. With `cut` the wall holds back higher ground beside the track, otherwise it holds up the track.
+- `signals` lists the signals on the tracks: OpenStreetMap node id, `x`, `z`, the direction of travel they are
+  meant for (`dx`, `dz`), `ref` and `tags`, the OSM keys after `railway:signal:`. See [signals.md](signals.md).
 - Ways with `tunnel` become vaults with a portal at each end; tracks up to 6.5 m apart share one bore. Where the
   measured hill is too thin to hide a tunnel, the game puts earth over it.
 
@@ -70,13 +72,14 @@ Objects keep their OpenStreetMap id, so corrections survive a new import as long
 }
 ```
 
-`speed` is in m/s and applies to both directions. Node offsets are in metres.
+`speed` is in m/s and applies to both directions. Node offsets are in metres. Signals can be corrected too, see
+[signals.md](signals.md#correcting-signals).
 
 ## What the import does not have yet
 
 - Heights outside North Rhine-Westphalia and Rhineland-Palatinate, land use, buildings, streams drawn only as
   lines. Bridges are plain decks on piers, all portals look the same.
-- Signals, platforms and level crossings.
+- Platforms and level crossings. Signals without `railway:signal:direction` or off the tracks are left out.
 - Where OpenStreetMap has no speed limit, the game shows "unknown".
 
 ## Licence

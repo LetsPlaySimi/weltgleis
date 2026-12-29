@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Api;
 using Weltgleis.Core.Network;
+using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Track;
@@ -37,6 +38,7 @@ public partial class Main : Node3D
 
     private TrackLayout? _testTrack;
     private RouteLine? _route;
+    private Interlocking? _signals;
     private MapView? _map;
     private readonly VariableRegistry _registry = new();
     private TrainSimulation _train = null!;
@@ -84,13 +86,18 @@ public partial class Main : Node3D
         else
         {
             RouteVariables.Register(_registry, _route!, _train);
+            var rules = LoadSignalRules();
+            _signals = new Interlocking(_route!, rules);
+            SignalVariables.Register(_registry, _signals, _train);
+            UpdateSignals();
             AddChild(new NetworkView(_route!, _train, _terrain!));
+            AddChild(new SignalView(_signals, rules));
         }
 
         AddChild(_trainView = new TrainView(_train, line));
         AddChild(_cameras = new CameraRig(_trainView));
-        AddChild(_hud = new Hud(_registry, _train, _route));
-        if (_route is not null) _hud.AddChild(_map = new MapView(_route, _train, _registry));
+        AddChild(_hud = new Hud(_registry, _train, _route, _signals));
+        if (_route is not null) _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals!));
         AddChild(_controls = new Controls(_registry, _cameras, _hud, new Controls.Actions(
             SetCoaches: count =>
             {
@@ -103,6 +110,12 @@ public partial class Main : Node3D
                 GetTree().ReloadCurrentScene();
             },
             ToggleMap: () => _map?.Toggle(),
+            HoldNextSignal: () =>
+            {
+                if (_signals?.NextMain(_train.Position) is not { } signal) return;
+                var hold = _registry[$"world.signal.{signal.Data.Id}.hold"];
+                hold.TryWrite(1 - hold.Value);
+            },
             NextRoute: () =>
             {
                 var routes = Routes();
@@ -140,6 +153,7 @@ public partial class Main : Node3D
         _controls.Update(delta);
         // A stalled frame must not make the train jump.
         _train.Advance(Math.Min(delta, 0.1));
+        UpdateSignals();
         _api?.Pump();
         _trainView.Update(delta);
         _cameras.Update(delta);
@@ -147,6 +161,14 @@ public partial class Main : Node3D
     }
 
     public override void _ExitTree() => _api?.Dispose();
+
+    private void UpdateSignals() => _signals?.Update(_train.Position, _route!.Destination + _train.Length / 2);
+
+    private static SignalRules LoadSignalRules() => SignalRules.Combine(typeof(Main).Assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith("signals."))
+        .Order(StringComparer.Ordinal)
+        .Select(n => SignalRules.FromJson(Resource(n)!))
+        .ToArray());
 
     private static string? Resource(string name)
     {
