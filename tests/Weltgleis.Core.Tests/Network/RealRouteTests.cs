@@ -6,8 +6,10 @@ namespace Weltgleis.Core.Tests.Network;
 /// <summary>The Mönchengladbach - Rheydt route as shipped with the game.</summary>
 public class RealRouteTests
 {
-    private static RouteLine Line() => RouteLine.Between(new TrackGraph(NetworkData.FromJson(File.ReadAllText(
+    private static readonly Lazy<TrackGraph> Graph = new(() => new TrackGraph(NetworkData.FromJson(File.ReadAllText(
         Path.Combine(AppContext.BaseDirectory, "routes", "de-moenchengladbach-rheydt.json")))));
+
+    private static RouteLine Line() => RouteLine.Between(Graph.Value);
 
     [Fact]
     public void RouteHasAPlausibleLengthAndNoJumpsOrKinks()

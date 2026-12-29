@@ -12,13 +12,13 @@ public partial class TrackView : Node3D
 
     public TrackView(TrackLayout track)
     {
-        TrackMesh.AddScenery(this);
+        TrackMesh.AddScenery(this, flatGround: true);
         foreach (var path in new[] { track.Common, track.Main, track.Diverging })
         {
             var steps = (int)Math.Ceiling((path.To - path.From) / Step);
             TrackMesh.AddPath(this, Enumerable.Range(0, steps + 1)
                 .Select(i => path.PoseAt(Math.Min(path.From + i * (path.To - path.From) / steps, path.To - 1e-6)))
-                .ToList());
+                .ToList(), toFlatGround: true);
         }
         foreach (var (path, distance) in StopBoards(track))
             TrackMesh.StopBoard(this).Transform = Draw.ToTransform(path.PoseAt(distance));

@@ -16,10 +16,28 @@ curl -o area.json -A weltgleis-import https://overpass-api.de/api/interpreter --
 2. Convert it. The last two arguments are the station names where a run starts and ends, as written in OSM:
 
 ```sh
-dotnet run --project tools/Weltgleis.Import -- area.json content/routes/my-route.json "My route" "Station A" "Station B"
+dotnet run --project tools/Weltgleis.Import -- area.json content/routes/my-route.json "My route" "Station A" "Station B" \
+  --dem data/dem/nrw --download
 ```
 
+`--dem` adds heights and landscape from a folder with terrain model tiles. `--download` fetches the missing
+tiles (about 2 MB per square kilometre). Without `--dem` the route is flat.
+
 The game currently always loads the Mönchengladbach – Rheydt route; choosing among routes is still to come.
+
+## Heights and landscape
+
+The heights come from DGM1, the 1 m terrain model of Geobasis NRW
+([download](https://www.opengeodata.nrw.de/produkte/geobasis/hm/dgm1_tiff/dgm1_tiff/),
+[dl-de/zero-2.0](https://www.govdata.de/dl-de/zero-2-0)). Only North Rhine-Westphalia is supported so far.
+
+- In the route file every way has `ground`: heights above sea level in metres, evenly spaced from its first to
+  its last node, about every 5 m. `originHeight` is the height that is zero in the scene. The game derives the
+  height of the rails from these (see [physics.md](physics.md#height-of-the-track)).
+- `<route>.terrain` next to it holds the landscape up to 600 m from the track: gzip, little endian, the bytes
+  `WGTG`, then `minX`, `minZ`, `cell` (float64, metres, x east and z south), `columns`, `rows` (int32), `base`
+  (float32, metres above sea level), then one int16 per cell corner, row by row from north to south: decimetres
+  above `base`, each stored as the difference to the value before it. -32768 means no data.
 
 ## Corrections
 
@@ -36,7 +54,8 @@ Objects keep their OpenStreetMap id, so corrections survive a new import as long
 
 ## What the import does not have yet
 
-- Heights: every route is flat until terrain and elevation data are added.
+- Heights outside North Rhine-Westphalia, water, land use, buildings. Bridges are plain decks on piers, tunnels
+  have no portals yet.
 - Signals, platforms and level crossings.
 - Where OpenStreetMap has no speed limit, the game shows "unknown".
 

@@ -67,6 +67,21 @@ from 120 km/h in about 1000 m [4].
 - The direct brake acts on the locomotive only; the parking brake holds with a fixed force.
 - There is no traction while the brake pipe is below 4.5 bar or the parking brake is applied (estimate).
 
+## Height of the track
+
+The terrain model gives the height of the ground, not of the rails. It is noisy, it has holes where roads pass
+under the line, and on bridges it shows the valley. The height of the rails is therefore the curve that stays
+close to the ground while bending as little as possible (a Whittaker smoother over the whole track network, so
+that tracks agree at switches):
+
+- Ups and downs shorter than about 300 m are removed.
+- Points more than 0.3 m off the curve count less, the further off the less (iteratively reweighted).
+- Bridges and tunnels, and 30 m on both sides, are ignored.
+
+The values were chosen on the lines Mönchengladbach – Rheydt and along the middle Rhine by looking at the
+resulting profiles; they are not an engineering standard. On the first line the steepest gradient over 100 m is
+about 9 ‰. Real gradient tables are not freely available, so there is nothing to compare with exactly.
+
 ## How it is checked
 
 The tests in `tests/Weltgleis.Core.Tests/Simulation/` compare against:
