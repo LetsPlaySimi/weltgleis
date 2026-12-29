@@ -14,8 +14,9 @@ public partial class NetworkView : Node3D
     public NetworkView(RouteLine line, TrainSimulation train)
     {
         TrackMesh.AddScenery(this);
-        foreach (var chain in Chains(line.Graph))
+        foreach (var chain in line.Graph.Chains())
             TrackMesh.AddPath(this, Poses(line.Graph, chain));
+        AddChild(new CatenaryView(Catenary.Build(line.Graph)));
 
         foreach (var station in line.Graph.Data.Stations)
             AddChild(new Label3D
@@ -31,31 +32,6 @@ public partial class NetworkView : Node3D
         void Place() => board.Transform = Draw.ToTransform(line.PoseAt(line.Destination + train.Length / 2));
         Place();
         line.Changed += Place;
-    }
-
-    /// <summary>Covers every link once, with long stretches that run straight through switches.</summary>
-    private static IEnumerable<List<int>> Chains(TrackGraph graph)
-    {
-        var done = new HashSet<(int, int)>();
-        bool Take(int a, int b) => done.Add(a < b ? (a, b) : (b, a));
-
-        for (var start = 0; start < graph.Count; start++)
-        {
-            foreach (var second in graph.Neighbours(start))
-            {
-                if (!Take(start, second)) continue;
-                var chain = new List<int> { start, second };
-                while (graph.Continuations(chain[^2], chain[^1]).Cast<int?>().FirstOrDefault() is { } next
-                       && Take(chain[^1], next))
-                    chain.Add(next);
-                // And backwards from the start.
-                chain.Reverse();
-                while (graph.Continuations(chain[^2], chain[^1]).Cast<int?>().FirstOrDefault() is { } next
-                       && Take(chain[^1], next))
-                    chain.Add(next);
-                yield return chain;
-            }
-        }
     }
 
     private static List<TrackPose> Poses(TrackGraph graph, List<int> chain) => chain.Select((point, i) =>

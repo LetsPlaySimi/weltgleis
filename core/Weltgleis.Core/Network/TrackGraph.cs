@@ -41,12 +41,15 @@ public sealed class TrackGraph
     public int Count => _points.Count;
     public Point this[int point] => _points[point];
     public IReadOnlyList<int> Neighbours(int point) => _neighbours[point];
+    /// <summary>Height of the top of rail above the scene zero, in metres.</summary>
+    public double Height(int point) => _heights.Length == 0 ? 0 : _heights[point];
     /// <summary>The properties of the track between two neighbouring points.</summary>
     public WayData Way(int a, int b) => _ways[a < b ? (a, b) : (b, a)];
     /// <summary>Whether running from a to b follows the node order of the way.</summary>
     public bool IsForward(int a, int b) => _forward.Contains((a, b));
 
     private readonly HashSet<(int, int)> _forward = [];
+    private double[] _heights = [];
 
     /// <summary>Where a train coming from <paramref name="from"/> can go on from <paramref name="at"/>.</summary>
     public IEnumerable<int> Continuations(int from, int at)
@@ -60,6 +63,32 @@ public sealed class TrackGraph
             .Select(c => c.Point);
         // Only a switch offers a choice; where tracks merely cross, a train goes straight on.
         return _isSwitch[at] || _neighbours[at].Count <= 2 ? possible : possible.Take(1);
+    }
+
+    /// <summary>Covers every link once, in long stretches that run straight through switches.</summary>
+    public IEnumerable<List<int>> Chains()
+    {
+        var done = new HashSet<(int, int)>();
+        bool Take(int a, int b) => done.Add(a < b ? (a, b) : (b, a));
+
+        for (var start = 0; start < Count; start++)
+        {
+            foreach (var second in _neighbours[start])
+            {
+                if (!Take(start, second)) continue;
+                var chain = new List<int> { start, second };
+                void Grow()
+                {
+                    while (Continuations(chain[^2], chain[^1]).Cast<int?>().FirstOrDefault() is { } next
+                           && Take(chain[^1], next))
+                        chain.Add(next);
+                }
+                Grow();
+                chain.Reverse(); // and backwards from the start
+                Grow();
+                yield return chain;
+            }
+        }
     }
 
     private void Build(NetworkData data)

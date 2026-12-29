@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Godot;
 using Weltgleis.Core.Braking;
+using Weltgleis.Core.Network;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
 
@@ -67,6 +68,7 @@ public partial class TrainView : Node3D
                     }
                 }
             }
+            if (lead) AddPantograph(shell, length, steel);
             _units.Add(new Unit(vehicle, body, bogies, wheelsets));
         }
         BuildCab();
@@ -112,6 +114,23 @@ public partial class TrainView : Node3D
         }, 0, 0);
         _directLever.RotationDegrees = new Vector3(35 * (float)controls.DirectBrake, 0, 0);
         _cabSpeed.Text = $"{Math.Abs(_train.Speed) * 3.6:0} km/h";
+    }
+
+    private static void AddPantograph(Node3D shell, float length, Material steel)
+    {
+        const float roof = 4.1f, wire = (float)Catenary.ContactHeight;
+        var z = length / 2 - 4;
+        foreach (var (from, to) in new[]
+                 {
+                     (new Vector3(0, roof, z), new Vector3(0, (roof + wire) / 2, z + 0.9f)),
+                     (new Vector3(0, (roof + wire) / 2, z + 0.9f), new Vector3(0, wire - 0.05f, z)),
+                     (new Vector3(-0.8f, wire - 0.04f, z), new Vector3(0.8f, wire - 0.04f, z)),
+                 })
+            shell.AddChild(new MeshInstance3D
+            {
+                Mesh = new BoxMesh { Size = Vector3.One, Material = steel },
+                Transform = CatenaryView.Between(from, to, 0.07f),
+            });
     }
 
     private void BuildCab()
