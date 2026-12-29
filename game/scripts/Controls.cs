@@ -1,0 +1,95 @@
+using System;
+using Godot;
+using Weltgleis.Core.Braking;
+using Weltgleis.Core.Variables;
+
+namespace Weltgleis.Game;
+
+/// <summary>Keyboard and gamepad. Like every input, it operates the train only through the registry.</summary>
+public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, Action<int> setCoaches) : Node
+{
+    private const double LeverRate = 0.6; // of full travel per second
+    private const double BrakeStep = 0.15;
+    private const float DeadZone = 0.2f;
+
+    private double Get(string name) => registry[name].Value;
+    private void Set(string name, double value) => registry[name].TryWrite(value);
+    private void Add(string name, double change) => Set(name, Get(name) + change);
+    private void Toggle(string name) => Set(name, Get(name) == 0 ? 1 : 0);
+    private void Valve(BrakeValvePosition position) => Set("cab.brake_valve.position", (int)position);
+
+    /// <summary>Levers that move while a key or stick is held.</summary>
+    public void Update(double delta)
+    {
+        var lever = (Input.IsKeyPressed(Key.Up) ? 1.0 : 0) - (Input.IsKeyPressed(Key.Down) ? 1 : 0);
+        var stick = -Input.GetJoyAxis(0, JoyAxis.LeftY);
+        if (Math.Abs(stick) > DeadZone) lever += stick;
+        if (lever != 0)
+        {
+            var before = Get("cab.combined_lever");
+            var after = before + lever * LeverRate * delta;
+            // Coming back to zero, rounding leftovers must not remain. Leaving zero, small steps must count.
+            Set("cab.combined_lever", Math.Abs(after) < Math.Abs(before) && Math.Abs(after) < 0.005 ? 0 : after);
+        }
+        var direct = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0);
+        if (direct != 0) Add("cab.direct_brake", direct * LeverRate * delta);
+    }
+
+    private void TrainBrake(double change)
+    {
+        var service = Get("cab.brake_valve.position") == (int)BrakeValvePosition.Service;
+        var next = service ? Get("cab.brake_valve.service") + change : change > 0 ? 0.01 : 0;
+        Set("cab.brake_valve.service", next);
+        Valve(Get("cab.brake_valve.service") > 0 ? BrakeValvePosition.Service : BrakeValvePosition.Running);
+    }
+
+    public override void _UnhandledInput(InputEvent input)
+    {
+        switch (input)
+        {
+            case InputEventKey { Keycode: Key.S, Echo: false } fill:
+                if (fill.Pressed) Valve(BrakeValvePosition.Release);
+                else if (Get("cab.brake_valve.position") == (int)BrakeValvePosition.Release) Valve(BrakeValvePosition.Running);
+                break;
+            case InputEventKey { Pressed: true, Echo: false } key:
+                switch (key.Keycode)
+                {
+                    case Key.X: Set("cab.combined_lever", 0); break;
+                    case Key.D: TrainBrake(BrakeStep); break;
+                    case Key.A: TrainBrake(-BrakeStep); break;
+                    case Key.Space: Valve(BrakeValvePosition.Emergency); break;
+                    case Key.R: Add("cab.afb.speed_kmh", 10); break;
+                    case Key.F: Add("cab.afb.speed_kmh", -10); break;
+                    case Key.Pageup: Add("cab.reverser", 1); break;
+                    case Key.Pagedown: Add("cab.reverser", -1); break;
+                    case Key.P: Toggle("cab.parking_brake"); break;
+                    case Key.G: Toggle("cab.sander"); break;
+                    case Key.L: Set("world.rail_condition", (Get("world.rail_condition") + 1) % 3); break;
+                    case Key.T: Toggle("track.switch.diverging"); break;
+                    case Key.C: cameras.Toggle(); break;
+                    case Key.H: hud.ToggleHelp(); break;
+                    case Key.Backspace: GetTree().ReloadCurrentScene(); break;
+                    case Key.Escape: GetTree().Quit(); break;
+                    case >= Key.Key0 and <= Key.Key8: setCoaches((int)(key.Keycode - Key.Key0)); break;
+                    case >= Key.Kp0 and <= Key.Kp8: setCoaches((int)(key.Keycode - Key.Kp0)); break;
+                }
+                break;
+            case InputEventJoypadButton { Pressed: true } button:
+                switch (button.ButtonIndex)
+                {
+                    case JoyButton.RightShoulder: TrainBrake(BrakeStep); break;
+                    case JoyButton.LeftShoulder: TrainBrake(-BrakeStep); break;
+                    case JoyButton.B: Valve(BrakeValvePosition.Emergency); break;
+                    case JoyButton.A: Set("cab.combined_lever", 0); break;
+                    case JoyButton.Y: cameras.Toggle(); break;
+                    case JoyButton.X: Toggle("track.switch.diverging"); break;
+                    case JoyButton.DpadUp: Add("cab.afb.speed_kmh", 10); break;
+                    case JoyButton.DpadDown: Add("cab.afb.speed_kmh", -10); break;
+                    case JoyButton.DpadRight: Add("cab.reverser", 1); break;
+                    case JoyButton.DpadLeft: Add("cab.reverser", -1); break;
+                    case JoyButton.Back: GetTree().ReloadCurrentScene(); break;
+                }
+                break;
+        }
+    }
+}

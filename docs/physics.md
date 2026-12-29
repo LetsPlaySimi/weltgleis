@@ -83,6 +83,8 @@ vehicle data sheets) is still open.
 
 ## Simplifications
 
+- The AFB (speed control) is a simple controller with lever and electric brake only; its gains are estimates.
+- Track gradient and curvature change abruptly; buffer stops just halt the train.
 - The train is rigid: no play or springs in the couplers.
 - Only the first vehicle is powered.
 - Brake reservoirs never run empty, so repeated braking cannot exhaust the brake.

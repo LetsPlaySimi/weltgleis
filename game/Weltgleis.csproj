@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\core\Weltgleis.Core\Weltgleis.Core.csproj" />
+    <ProjectReference Include="..\api\Weltgleis.Api\Weltgleis.Api.csproj" />
+    <EmbeddedResource Include="..\content\vehicles\*.json" LogicalName="vehicles.%(Filename).json" />
   </ItemGroup>
 </Project>

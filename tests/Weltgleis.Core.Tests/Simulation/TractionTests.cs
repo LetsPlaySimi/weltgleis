@@ -158,4 +158,12 @@ public class TractionTests
         Assert.Equal(0, train.Leader.TractiveForce);
         Assert.InRange(train.Speed, -15, -5);
     }
+
+    [Fact]
+    public void GrippingWheelsTurnAsFastAsTheTrainMoves()
+    {
+        var train = Driving();
+        train.Advance(8);
+        Assert.Equal(train.Speed, train.Leader.WheelSpeed, tolerance: 0.05);
+    }
 }

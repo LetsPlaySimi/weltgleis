@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\core\Weltgleis.Core\Weltgleis.Core.csproj" />
+    <ProjectReference Include="..\..\api\Weltgleis.Api\Weltgleis.Api.csproj" />
   </ItemGroup>
 
   <ItemGroup>

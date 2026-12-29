@@ -19,9 +19,15 @@ public sealed record Drive
 /// <summary>Braked weight per brake position, in kilograms, as painted on real vehicles.</summary>
 public sealed record BrakeWeights(double G, double P, double R);
 
+/// <summary>Two bogies with two axles each. Lengths in metres.</summary>
+public sealed record RunningGear(double BogieSpacing, double AxleSpacing, double WheelDiameter);
+
 /// <summary>Everything the simulation knows about a vehicle. Loaded from JSON, all values in SI units.</summary>
 public sealed record VehicleDefinition
 {
+    public const int CurrentFormat = 1;
+
+    public required int Format { get; init; }
     public required string Name { get; init; }
     public required double Mass { get; init; }               // kg
     public required double Length { get; init; }             // m over buffers
@@ -34,6 +40,7 @@ public sealed record VehicleDefinition
     /// <summary>How well the vehicle uses the adhesion of Curtius and Kniffler (1 = exactly that).</summary>
     public double AdhesionUtilisation { get; init; } = 1;
     public Drive? Drive { get; init; }
+    public required RunningGear RunningGear { get; init; }
 
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -46,6 +53,8 @@ public sealed record VehicleDefinition
     {
         var vehicle = JsonSerializer.Deserialize<VehicleDefinition>(json, Options)
             ?? throw new JsonException("The vehicle file is empty.");
+        if (vehicle.Format != CurrentFormat)
+            throw new JsonException($"{vehicle.Name}: unsupported vehicle format {vehicle.Format}.");
         if (vehicle.Mass <= 0 || vehicle.Length <= 0 || vehicle.RotatingMassFactor < 1)
             throw new JsonException($"{vehicle.Name}: mass and length must be positive, rotatingMassFactor at least 1.");
         return vehicle;

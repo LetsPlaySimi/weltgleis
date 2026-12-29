@@ -7,6 +7,8 @@ public sealed class DriverControls
 {
     /// <summary>+1 full traction, 0 off, -1 full electric brake.</summary>
     public double CombinedLever { get; set; }
+    /// <summary>Target of the automatic drive and brake control in m/s, 0 = off.</summary>
+    public double AfbSpeed { get; set; }
     public BrakeValvePosition BrakeValve { get; set; } = BrakeValvePosition.Running;
     /// <summary>Strength of service braking on the driver's brake valve, 0 to 1.</summary>
     public double ServiceBrake { get; set; }

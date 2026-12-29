@@ -1,0 +1,70 @@
+using Godot;
+
+namespace Weltgleis.Game;
+
+/// <summary>Chase camera behind the leading vehicle (right mouse button turns, wheel zooms) and cab view.</summary>
+public partial class CameraRig : Node3D
+{
+    private readonly TrainView _train;
+    private readonly Camera3D _camera = new() { Far = 5000, Current = true };
+    private float _yaw = 0.35f, _pitch = 0.3f, _distance = 28;
+    private Vector2 _look;
+
+    public CameraRig(TrainView train)
+    {
+        _train = train;
+        AddChild(_camera);
+    }
+
+    public bool InCab { get; private set; }
+
+    public void Toggle()
+    {
+        InCab = !InCab;
+        _look = Vector2.Zero;
+        _train.ShowCab(InCab);
+    }
+
+    public override void _UnhandledInput(InputEvent input)
+    {
+        if (input is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Right))
+        {
+            if (InCab)
+            {
+                _look = (_look - motion.Relative * 0.004f).Clamp(new Vector2(-2, -0.7f), new Vector2(2, 0.7f));
+            }
+            else
+            {
+                _yaw -= motion.Relative.X * 0.005f;
+                _pitch = Mathf.Clamp(_pitch + motion.Relative.Y * 0.005f, 0.02f, 1.4f);
+            }
+        }
+        else if (input is InputEventMouseButton { Pressed: true } button)
+        {
+            if (button.ButtonIndex == MouseButton.WheelUp) _distance = Mathf.Max(10, _distance * 0.9f);
+            if (button.ButtonIndex == MouseButton.WheelDown) _distance = Mathf.Min(300, _distance * 1.1f);
+        }
+    }
+
+    public void Update(double delta)
+    {
+        var body = _train.LeadBody.GlobalTransform;
+        if (InCab)
+        {
+            _camera.Fov = 70;
+            _camera.Near = 0.05f;
+            _camera.GlobalTransform = body * new Transform3D(
+                Basis.FromEuler(new Vector3(-0.1f + _look.Y, _look.X, 0)), _train.DriverEye);
+            return;
+        }
+        _camera.Fov = 60;
+        _camera.Near = 0.5f;
+        // Follows the heading of the train; yaw and pitch are relative to it.
+        var back = body.Basis.Z with { Y = 0 };
+        var direction = back.Normalized().Rotated(Vector3.Up, _yaw);
+        var target = body.Origin + new Vector3(0, 2.5f, 0);
+        var position = target + direction * _distance * Mathf.Cos(_pitch)
+            + Vector3.Up * _distance * Mathf.Sin(_pitch);
+        _camera.LookAtFromPosition(position, target, Vector3.Up);
+    }
+}

@@ -32,3 +32,17 @@ See [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUT
 - Code: [GNU GPL, version 3 only](LICENSE).
 - Models, textures and sounds in `content/`: [CC BY-SA 4.0](content/LICENSE),
   unless [content/CREDITS.md](content/CREDITS.md) states a different license.
+
+## Test drive
+
+Build once (and after changes), then start. On NixOS prefix both commands with `nix develop -c`.
+After a fresh clone, run `godot-mono --headless --path game --import` first.
+
+```sh
+dotnet build game/Weltgleis.csproj
+godot-mono --path game
+```
+
+The number keys 0 to 8 choose the number of coaches. Option after `--`: `--lan` allows a tablet to connect (see [docs/api.md](docs/api.md)).
+The keys are shown on screen. A gamepad works too: left stick for the combined lever, shoulder buttons for the
+train brake, D-pad for AFB and direction, Y camera, X switch, A lever to zero, B emergency brake.
