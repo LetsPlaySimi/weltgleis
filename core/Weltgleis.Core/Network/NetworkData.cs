@@ -1,0 +1,108 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Weltgleis.Core.Network;
+
+/// <summary>A point of the track geometry. X is metres east, Z metres south of the origin.</summary>
+public sealed record NodeData(long Id, double X, double Z,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Switch = false);
+
+/// <summary>A piece of track with the same properties everywhere. Speeds in m/s, 0 = unknown.</summary>
+public sealed record WayData
+{
+    public required long Id { get; init; }
+    public required long[] Nodes { get; init; }
+    /// <summary>Limit when running in the order of the nodes.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double SpeedForward { get; init; }
+    public double SpeedBackward { get; init; }
+    public bool Electrified { get; init; }
+    public bool Bridge { get; init; }
+    public bool Tunnel { get; init; }
+    /// <summary>Yard, siding and spur tracks, which routes avoid.</summary>
+    public bool Service { get; init; }
+    /// <summary>The usual running direction relative to the node order: 1, -1 or 0 for both.</summary>
+    public int Direction { get; init; }
+}
+
+public sealed record StationData(long Id, string Name, double X, double Z);
+
+/// <summary>A track network as stored in a route file. See docs/route-format.md.</summary>
+public sealed record NetworkData
+{
+    public const int CurrentFormat = 1;
+
+    public required int Format { get; init; }
+    public required string Name { get; init; }
+    public required string Attribution { get; init; }
+    public required double OriginLatitude { get; init; }
+    public required double OriginLongitude { get; init; }
+    /// <summary>Names of the stations where a run starts and ends by default.</summary>
+    public required string From { get; init; }
+    public required string To { get; init; }
+    public required NodeData[] Nodes { get; init; }
+    public required WayData[] Ways { get; init; }
+    public required StationData[] Stations { get; init; }
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+
+    public static NetworkData FromJson(string json)
+    {
+        var data = JsonSerializer.Deserialize<NetworkData>(json, Options) ?? throw new JsonException("Empty route file.");
+        return data.Format == CurrentFormat ? data : throw new JsonException($"Unsupported route format {data.Format}.");
+    }
+
+    public string ToJson() => JsonSerializer.Serialize(this, Options);
+
+    /// <summary>Applies a layer of corrections on top. Later layers win.</summary>
+    public NetworkData Apply(NetworkOverrides overrides) => this with
+    {
+        Ways = Ways.Select(w => overrides.Ways.TryGetValue($"osm:way/{w.Id}", out var o) ? o.ApplyTo(w) : w).ToArray(),
+        Nodes = Nodes.Select(n => overrides.Nodes.TryGetValue($"osm:node/{n.Id}", out var o)
+            ? n with { X = n.X + o.East, Z = n.Z - o.North }
+            : n).ToArray(),
+    };
+}
+
+public sealed record WayOverride
+{
+    public double? Speed { get; init; } // m/s, both directions
+    public bool? Electrified { get; init; }
+    public bool? Bridge { get; init; }
+    public bool? Tunnel { get; init; }
+
+    public WayData ApplyTo(WayData way) => way with
+    {
+        SpeedForward = Speed ?? way.SpeedForward,
+        SpeedBackward = Speed ?? way.SpeedBackward,
+        Electrified = Electrified ?? way.Electrified,
+        Bridge = Bridge ?? way.Bridge,
+        Tunnel = Tunnel ?? way.Tunnel,
+    };
+}
+
+/// <summary>Moves a node, in metres.</summary>
+public sealed record NodeOverride(double East = 0, double North = 0);
+
+/// <summary>Hand-made corrections, keyed by stable object ids such as "osm:way/123".</summary>
+public sealed record NetworkOverrides
+{
+    public Dictionary<string, WayOverride> Ways { get; init; } = [];
+    public Dictionary<string, NodeOverride> Nodes { get; init; } = [];
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+
+    public static NetworkOverrides FromJson(string json) =>
+        JsonSerializer.Deserialize<NetworkOverrides>(json, Options) ?? new();
+}

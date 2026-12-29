@@ -180,7 +180,8 @@ public sealed class TrainSimulation
             _afbIntegral = 0;
         var v = Math.Abs(Speed);
         var target = 0.0;
-        var lockedOut = Controls.ParkingBrake || Leader.PipePressure < TractionLockoutPressure;
+        var lockedOut = Controls.ParkingBrake || Leader.PipePressure < TractionLockoutPressure
+            || !_track.IsElectrifiedAt(Position - Leader.Offset);
         if (lever > 0 && Controls.Reverser != 0 && !lockedOut && v < drive.MaxSpeed)
             target = lever * drive.MaxTractiveForce;
         else if (lever < 0)

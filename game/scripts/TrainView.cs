@@ -13,12 +13,12 @@ public partial class TrainView : Node3D
     private sealed record Unit(Vehicle Vehicle, Node3D Body, Node3D[] Bogies, List<Node3D> Wheelsets);
 
     private readonly TrainSimulation _train;
-    private readonly TrackLayout _track;
+    private readonly ILine _track;
     private readonly List<Unit> _units = [];
     private Node3D _combinedLever = null!, _brakeLever = null!, _directLever = null!;
     private Label3D _cabSpeed = null!;
 
-    public TrainView(TrainSimulation train, TrackLayout track)
+    public TrainView(TrainSimulation train, ILine track)
     {
         _train = train;
         _track = track;

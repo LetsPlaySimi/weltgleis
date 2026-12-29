@@ -41,7 +41,8 @@ let values = {}, socket, touched = null;
 const set = (name, value) => socket?.readyState === 1 && socket.send(JSON.stringify({ set: name, value }));
 const tiles = [["Brake pipe", "loco.brake.pipe_pressure", 1, "bar"], ["Brake cylinder", "loco.brake.cylinder_pressure", 1, "bar"],
   ["Traction", "loco.traction_force", 0.001, "kN"], ["Electric brake", "loco.dynamic_brake_force", 0.001, "kN"],
-  ["Gradient", "track.gradient_permille", 1, "‰"], ["Next stop", "track.stop.distance", 1, "m"]];
+  ["Gradient", "track.gradient_permille", 1, "‰"], ["Next stop", "track.stop.distance", 1, "m"],
+  ["Speed limit", "track.speed_limit_kmh", 1, "km/h"]];
 document.getElementById("values").innerHTML = tiles.map((t, i) => `<div class="box">${t[0]}<b id="t${i}">–</b></div>`).join("");
 
 function connect() {
@@ -52,13 +53,16 @@ function connect() {
 }
 function show() {
   document.getElementById("speed").textContent = values["loco.speed_kmh"].toFixed(0);
-  tiles.forEach((t, i) => document.getElementById("t" + i).textContent = `${(values[t[1]] * t[2]).toFixed(1)} ${t[3]}`);
+  tiles.forEach((t, i) => document.getElementById("t" + i).textContent = t[1] in values ? `${(values[t[1]] * t[2]).toFixed(1)} ${t[3]}` : "–");
   for (const input of document.querySelectorAll("[data-set]")) {
     const name = input.dataset.set;
     if (input !== touched) input.value = values[name];
     document.getElementById("v-" + name).textContent = (+values[name]).toFixed(name.includes("speed") ? 0 : 2);
   }
-  for (const b of document.querySelectorAll("[data-toggle]")) b.classList.toggle("on", values[b.dataset.toggle] === 1);
+  for (const b of document.querySelectorAll("[data-toggle]")) {
+    b.hidden = !(b.dataset.toggle in values);
+    b.classList.toggle("on", values[b.dataset.toggle] === 1);
+  }
   for (const b of document.querySelectorAll("[data-value]")) {
     const [name, v] = b.dataset.value.split("=");
     b.classList.toggle("on", values[name] === +v);

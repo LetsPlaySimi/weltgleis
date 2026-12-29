@@ -9,6 +9,9 @@ public interface ITrackProfile
     /// <summary>Curve radius in metres, infinite on straight track.</summary>
     double CurveRadiusAt(double distance);
 
+    /// <summary>Whether there is a contact line for electric traction.</summary>
+    bool IsElectrifiedAt(double distance) => true;
+
     /// <summary>Where the line begins and ends.</summary>
     double Start => double.NegativeInfinity;
     double End => double.PositiveInfinity;
