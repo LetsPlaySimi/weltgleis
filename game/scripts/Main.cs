@@ -15,11 +15,15 @@ namespace Weltgleis.Game;
 /// <summary>
 /// Test drive: builds the test track and the box train, runs the simulation and connects input, cameras,
 /// displays and the API to it. Options after "--": --coaches N, --lan, --port N, --screenshots DIR.
+/// The number keys restart with that many coaches.
 /// </summary>
 public partial class Main : Node3D
 {
     // Stays the same when the scene restarts, so a paired device can reconnect.
     private static readonly string PairingCode = ApiServer.NewPairingCode();
+
+    // Chosen with the number keys, kept when the scene restarts.
+    private static int? _coachCount;
 
     private readonly TrackLayout _track = TrackLayout.TestTrack();
     private readonly VariableRegistry _registry = new();
@@ -36,7 +40,7 @@ public partial class Main : Node3D
         string? Option(string name) =>
             Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 
-        var coaches = int.TryParse(Option("--coaches"), out var n) ? Math.Clamp(n, 0, 8) : 0;
+        var coaches = _coachCount ??= int.TryParse(Option("--coaches"), out var n) ? Math.Clamp(n, 0, 8) : 0;
         var consist = new[] { Load("test-locomotive") }.Concat(Enumerable.Repeat(Load("test-coach"), coaches)).ToArray();
         _train = new TrainSimulation(consist, _track, consist.Sum(v => v.Length) + 10);
         _train.Controls.Reverser = 1;
@@ -50,7 +54,11 @@ public partial class Main : Node3D
         AddChild(_trainView = new TrainView(_train, _track));
         AddChild(_cameras = new CameraRig(_trainView));
         AddChild(_hud = new Hud(_registry, _train));
-        AddChild(_controls = new Controls(_registry, _cameras, _hud));
+        AddChild(_controls = new Controls(_registry, _cameras, _hud, count =>
+        {
+            _coachCount = count;
+            GetTree().ReloadCurrentScene();
+        }));
 
         var lan = args.Contains("--lan");
         try

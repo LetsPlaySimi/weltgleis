@@ -17,6 +17,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train) : Can
         PageUp / Down  direction (only at standstill)
         P parking brake   G sand   L rail condition   T switch
         C camera (right mouse button looks around, wheel zooms)
+        0 ... 8        number of coaches (restarts)
         Backspace restart   H hide help   Esc quit
         """;
 
@@ -51,6 +52,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train) : Can
         var afb = controls.AfbSpeed > 0 ? $"{V("cab.afb.speed_kmh"):0} km/h" : "off";
 
         _values.Text = $"""
+            Train       loco + {train.Vehicles.Count - 1} coaches, {train.Mass / 1000:0} t, {train.Length:0} m
             Speed       {V("loco.speed_kmh"),6:0.0} km/h    AFB {afb}
             Lever       {controls.CombinedLever,6:+0.00;-0.00;0.00}         {direction}
             Traction    {V("loco.traction_force") / 1000,6:0} kN      E-brake {V("loco.dynamic_brake_force") / 1000:0} kN

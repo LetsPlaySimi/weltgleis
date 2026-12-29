@@ -6,7 +6,7 @@ using Weltgleis.Core.Variables;
 namespace Weltgleis.Game;
 
 /// <summary>Keyboard and gamepad. Like every input, it operates the train only through the registry.</summary>
-public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud) : Node
+public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, Action<int> setCoaches) : Node
 {
     private const double LeverRate = 0.6; // of full travel per second
     private const double BrakeStep = 0.15;
@@ -70,6 +70,8 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case Key.H: hud.ToggleHelp(); break;
                     case Key.Backspace: GetTree().ReloadCurrentScene(); break;
                     case Key.Escape: GetTree().Quit(); break;
+                    case >= Key.Key0 and <= Key.Key8: setCoaches((int)(key.Keycode - Key.Key0)); break;
+                    case >= Key.Kp0 and <= Key.Kp8: setCoaches((int)(key.Keycode - Key.Kp0)); break;
                 }
                 break;
             case InputEventJoypadButton { Pressed: true } button:

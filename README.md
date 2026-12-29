@@ -43,6 +43,6 @@ dotnet build game/Weltgleis.csproj
 godot-mono --path game
 ```
 
-Options after `--`: `--coaches 3` adds coaches, `--lan` allows a tablet to connect (see [docs/api.md](docs/api.md)).
+The number keys 0 to 8 choose the number of coaches. Option after `--`: `--lan` allows a tablet to connect (see [docs/api.md](docs/api.md)).
 The keys are shown on screen. A gamepad works too: left stick for the combined lever, shoulder buttons for the
 train brake, D-pad for AFB and direction, Y camera, X switch, A lever to zero, B emergency brake.
