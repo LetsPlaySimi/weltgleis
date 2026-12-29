@@ -35,6 +35,7 @@ public sealed class TrackGraph
         Data = data;
         Build(data);
         Smooth();
+        _heights = HeightProfile.Solve(_points, Passages(), _neighbours, _ground, _structure, data.OriginHeight);
     }
 
     public NetworkData Data { get; }
@@ -50,6 +51,10 @@ public sealed class TrackGraph
 
     private readonly HashSet<(int, int)> _forward = [];
     private double[] _heights = [];
+    private readonly List<(double Sum, int Count)> _ground = [];
+    private readonly List<bool> _structure = [];
+
+    private readonly record struct Edge(long From, long To, WayData Way, bool Forward, double FromShare, double ToShare);
 
     /// <summary>Where a train coming from <paramref name="from"/> can go on from <paramref name="at"/>.</summary>
     public IEnumerable<int> Continuations(int from, int at)
@@ -94,9 +99,18 @@ public sealed class TrackGraph
     private void Build(NetworkData data)
     {
         var nodes = data.Nodes.ToDictionary(n => n.Id);
-        var adjacent = new Dictionary<long, List<(long To, WayData Way, bool Forward)>>();
+        var adjacent = new Dictionary<long, List<Edge>>();
         foreach (var way in data.Ways)
         {
+            // How far along the way each node is, as a share of its length; the ground heights refer to it.
+            var share = new double[way.Nodes.Length];
+            for (var i = 1; i < way.Nodes.Length; i++)
+            {
+                var (p, q) = (nodes[way.Nodes[i - 1]], nodes[way.Nodes[i]]);
+                share[i] = share[i - 1] + Math.Sqrt((q.X - p.X) * (q.X - p.X) + (q.Z - p.Z) * (q.Z - p.Z));
+            }
+            for (var i = 1; i < share.Length && share[^1] > 0; i++) share[i] /= share[^1];
+
             for (var i = 1; i < way.Nodes.Length; i++)
             {
                 var (a, b) = (way.Nodes[i - 1], way.Nodes[i]);
@@ -104,8 +118,8 @@ public sealed class TrackGraph
                 adjacent.TryAdd(a, []);
                 adjacent.TryAdd(b, []);
                 if (adjacent[a].Any(e => e.To == b)) continue;
-                adjacent[a].Add((b, way, true));
-                adjacent[b].Add((a, way, false));
+                adjacent[a].Add(new(a, b, way, true, share[i - 1], share[i]));
+                adjacent[b].Add(new(b, a, way, false, share[i], share[i - 1]));
             }
         }
 
@@ -124,30 +138,29 @@ public sealed class TrackGraph
             foreach (var first in adjacent[start])
             {
                 if (visited.Contains((start, first.To))) continue;
-                var chain = new List<(long From, long To, WayData Way, bool Forward)>();
-                var (from, edge) = (start, first);
+                var chain = new List<Edge>();
+                var edge = first;
                 while (true)
                 {
-                    visited.Add((from, edge.To));
-                    visited.Add((edge.To, from));
-                    chain.Add((from, edge.To, edge.Way, edge.Forward));
+                    visited.Add((edge.From, edge.To));
+                    visited.Add((edge.To, edge.From));
+                    chain.Add(edge);
                     if (adjacent[edge.To].Count != 2 || edge.To == start) break;
-                    var next = adjacent[edge.To].First(e => e.To != from);
-                    (from, edge) = (edge.To, next);
+                    edge = adjacent[edge.To].First(e => e.To != edge.From);
                 }
                 Resample(chain, nodes, Junction);
             }
         }
     }
 
-    private void Resample(List<(long From, long To, WayData Way, bool Forward)> chain,
-        Dictionary<long, NodeData> nodes, Func<long, int> junction)
+    private void Resample(List<Edge> chain, Dictionary<long, NodeData> nodes, Func<long, int> junction)
     {
         Point At(long id) => new(nodes[id].X, nodes[id].Z);
         var lengths = chain.Select(e => (At(e.To) - At(e.From)).Length).ToArray();
         var total = lengths.Sum();
         var count = Math.Max(1, (int)Math.Round(total / Spacing));
         var previous = junction(chain[0].From);
+        Note(previous, chain[0].Way, chain[0].FromShare);
         var (segment, before) = (0, 0.0);
         for (var i = 1; i <= count; i++)
         {
@@ -156,12 +169,30 @@ public sealed class TrackGraph
             while (segment < chain.Count - 1 && before + lengths[segment] < middle) before += lengths[segment++];
             var (way, forward) = (chain[segment].Way, chain[segment].Forward);
             while (segment < chain.Count - 1 && before + lengths[segment] < target) before += lengths[segment++];
+            var edge = chain[segment];
             var t = lengths[segment] == 0 ? 0 : Math.Clamp((target - before) / lengths[segment], 0, 1);
-            var point = At(chain[segment].From) + (At(chain[segment].To) - At(chain[segment].From)) * t;
+            var point = At(edge.From) + (At(edge.To) - At(edge.From)) * t;
             var current = i == count ? junction(chain[^1].To) : Add(point, false);
+            Note(current, edge.Way, edge.FromShare + (edge.ToShare - edge.FromShare) * t);
             Connect(previous, current, way, forward);
             previous = current;
         }
+    }
+
+    /// <summary>Remembers what the data says about the height at a point.</summary>
+    private void Note(int point, WayData way, double share)
+    {
+        if (way.Bridge || way.Tunnel)
+        {
+            _structure[point] = true;
+            return;
+        }
+        if (way.Ground is not { Length: > 1 } ground) return;
+        var at = Math.Clamp(share, 0, 1) * (ground.Length - 1);
+        var i = Math.Min((int)at, ground.Length - 2);
+        if (ground[i] is not { } a || ground[i + 1] is not { } b) return;
+        var (sum, count) = _ground[point];
+        _ground[point] = (sum + a + (b - a) * (at - i), count + 1);
     }
 
     private int Add(Point point, bool isSwitch)
@@ -169,6 +200,8 @@ public sealed class TrackGraph
         _points.Add(point);
         _neighbours.Add([]);
         _isSwitch.Add(isSwitch);
+        _ground.Add((0, 0));
+        _structure.Add(false);
         return _points.Count - 1;
     }
 
@@ -181,28 +214,33 @@ public sealed class TrackGraph
         _forward.Add(forward ? (a, b) : (b, a));
     }
 
+    /// <summary>Every way a train can run through a point: from a, through b, to c.</summary>
+    private List<(int A, int B, int C)> Passages()
+    {
+        var passages = new List<(int A, int B, int C)>();
+        for (var b = 0; b < Count; b++)
+            foreach (var a in _neighbours[b])
+                foreach (var c in _neighbours[b])
+                    if (a < c && Point.Angle(_points[b] - _points[a], _points[c] - _points[b]) < MaxTurn)
+                        passages.Add((a, b, c));
+        return passages;
+    }
+
     /// <summary>
-    /// Minimises the distance to the original points plus the bending (second difference) along every way a
-    /// train can run through a point, by Gauss-Seidel iteration.
+    /// Minimises the distance to the original points plus the bending (second difference) along every passage,
+    /// by Gauss-Seidel iteration.
     /// </summary>
     private void Smooth()
     {
         var weight = Math.Pow(SmoothingLength / (2 * Math.PI * Spacing), 4);
         var original = _points.ToArray();
-        var terms = new List<(int A, int B, int C)>();
-        for (var b = 0; b < Count; b++)
-            foreach (var a in _neighbours[b])
-                foreach (var c in _neighbours[b])
-                    if (a < c && Point.Angle(_points[b] - _points[a], _points[c] - _points[b]) < MaxTurn)
-                        terms.Add((a, b, c));
-
-        var of = new List<(int, int, int)>[Count];
+        var of = new List<(int A, int B, int C)>[Count];
         for (var i = 0; i < Count; i++) of[i] = [];
-        foreach (var term in terms)
+        foreach (var passage in Passages())
         {
-            of[term.A].Add(term);
-            of[term.B].Add(term);
-            of[term.C].Add(term);
+            of[passage.A].Add(passage);
+            of[passage.B].Add(passage);
+            of[passage.C].Add(passage);
         }
 
         for (var iteration = 0; iteration < 100; iteration++)

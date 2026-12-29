@@ -99,10 +99,15 @@ public sealed class RouteLine : ILine
         var (a, b) = (Graph[_points[i]], Graph[_points[i + 1]]);
         var p = a + (b - a) * t;
         var heading = HeadingAt(i) + Turn(HeadingAt(i), HeadingAt(i + 1)) * t;
-        return new TrackPose(p.X, 0, p.Z, heading, 0);
+        var (low, high) = (Graph.Height(_points[i]), Graph.Height(_points[i + 1]));
+        return new TrackPose(p.X, low + (high - low) * t, p.Z, heading, GradientAt(distance));
     }
 
-    public double GradientAt(double distance) => 0; // heights arrive with the terrain
+    public double GradientAt(double distance)
+    {
+        var i = Locate(distance).Index;
+        return (Graph.Height(_points[i + 1]) - Graph.Height(_points[i])) / (_distances[i + 1] - _distances[i]);
+    }
 
     public double CurveRadiusAt(double distance)
     {

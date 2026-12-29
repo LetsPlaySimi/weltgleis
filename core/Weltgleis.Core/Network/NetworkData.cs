@@ -23,6 +23,12 @@ public sealed record WayData
     public bool Service { get; init; }
     /// <summary>The usual running direction relative to the node order: 1, -1 or 0 for both.</summary>
     public int Direction { get; init; }
+    /// <summary>
+    /// Height of the ground along the way in metres above sea level, evenly spaced from the first to the last
+    /// node. Null where unknown.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public double?[]? Ground { get; init; }
 }
 
 public sealed record StationData(long Id, string Name, double X, double Z);
@@ -38,6 +44,9 @@ public sealed record NetworkData
     public required double OriginLatitude { get; init; }
     public required double OriginLongitude { get; init; }
     /// <summary>Names of the stations where a run starts and ends by default.</summary>
+    /// <summary>Height above sea level that is zero in the scene.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public double OriginHeight { get; init; }
     public required string From { get; init; }
     public required string To { get; init; }
     public required NodeData[] Nodes { get; init; }
