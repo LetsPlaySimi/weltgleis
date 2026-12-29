@@ -96,11 +96,19 @@ public static class OsmImporter
                 Tags = element.GetProperty("tags").EnumerateObject()
                     .Where(t => t.Name.StartsWith(SignalPrefix, StringComparison.Ordinal) && t.Name != SignalPrefix + "direction")
                     .OrderBy(t => t.Name, StringComparer.Ordinal)
-                    .ToDictionary(t => t.Name[SignalPrefix.Length..], t => t.Value.GetString()!),
+                    .ToDictionary(t => t.Name[SignalPrefix.Length..], t => Turned(t.Name, t.Value.GetString()!, sense)),
             });
         }
         return signals.OrderBy(s => s.Id).ToArray();
     }
+
+    /// <summary>
+    /// OpenStreetMap gives the side of the mast as seen along the way. In the route file it is as seen from the
+    /// train the signal is meant for.
+    /// </summary>
+    private static string Turned(string key, string value, int sense) =>
+        key != SignalPrefix + "position" || sense > 0 ? value
+        : value switch { "left" => "right", "right" => "left", _ => value };
 
     private static WayData ReadWay(JsonElement way)
     {

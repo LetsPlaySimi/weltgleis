@@ -1,7 +1,8 @@
 # Signals
 
 Signals come from OpenStreetMap (`railway=signal`). The import keeps every signal that stands on a track and says
-for which direction it is meant, with its tags unchanged. What the tags mean is not built into the code: that is
+for which direction it is meant, with its tags. Only `position` is changed: OpenStreetMap gives the side of the mast
+as seen along the way, the route file as seen from the train. What the tags mean is not built into the code: that is
 a **rule set**, one data file per country in `content/signals/`.
 
 ## What the game does with them
@@ -14,7 +15,11 @@ a **rule set**, one data file per country in `content/signals/`.
   is follows from the shape of the track: over 40 m, the leg that bends away from how the track ran before.
 - A distant signal announces the next main signal. On the mast of a main signal at stop it is dark.
 - A signal shows only what the map says it can show (`main:states`). An exit that knows no "proceed" clears as
-  "slow".
+  "slow", and a signal with neither a "slow" aspect nor a speed display clears as "proceed".
+- The speed of a "slow" signal is the highest figure of its display that the speed limit over the switch allows. If
+  the limit is unknown it is the lowest figure, and without a display it is `slowSpeedKmh`.
+- A shunting signal clears together with the main signal whose route it lies in. It does not end a block and distant
+  signals do not announce it.
 - Passing a signal at stop is counted and shown. Nothing brakes the train yet.
 
 This is a simplified block system. It has no overlaps, no flank protection, no routes through stations that are
@@ -46,8 +51,9 @@ set one by one, and no timetable. There are no other trains yet.
   the first space is matched against `main:states`, so `Ks1 blinking` is the state `ks1`.
 - A lamp has a `colour` (`red`, `yellow`, `green`, `white`), a place `x`, `y` in lamp spacings from the middle of
   the head and may be `blinking`.
-- `speedKmh` on an aspect limits the speed of a "slow" signal. Otherwise the signal's own figure counts, then
-  `slowSpeedKmh`.
+- `shunting` marks signals that stop trains but do not end a block.
+- `withSignal` marks boards whose speed is part of what the main signal on the same mast says (Zs 3). Others, such as
+  Lf 7, stand for themselves.
 - Boards show a speed divided by `digitUnitKmh`. `shape` is `square` or `triangle`.
 
 The German rules follow the Eisenbahn-Signalordnung for H/V and Ks signals, simplified. Comments are allowed in

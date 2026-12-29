@@ -11,17 +11,19 @@ public sealed record Lamp(string Colour, double X = 0, double Y = 0, bool Blinki
 
 /// <summary>
 /// A picture a signal can show. Own is what this signal says, Next what the following main signal says; a
-/// condition that is left out always holds. The first matching aspect of a list wins. SpeedKmh is set where the
-/// aspect itself limits the speed.
+/// condition that is left out always holds. The first matching aspect of a list wins.
 /// </summary>
-public sealed record AspectRule(string Name, Lamp[] Lamps, Indication? Own = null, Indication? Next = null,
-    double? SpeedKmh = null);
-
+public sealed record AspectRule(string Name, Lamp[] Lamps, Indication? Own = null, Indication? Next = null);
 /// <summary>A sign or a small display carrying a speed. Shape is "square" or "triangle".</summary>
 public sealed record BoardStyle(string Shape, string Background, string Text);
 
-/// <summary>A kind of signal: either lamps with aspects, or a board.</summary>
-public sealed record SignalType(AspectRule[]? Aspects = null, BoardStyle? Board = null);
+/// <summary>
+/// A kind of signal: either lamps with aspects, or a board. A shunting signal stops trains too, but does not end
+/// a block. WithSignal marks boards whose speed is part of what the main signal on the same mast says; other
+/// boards stand for themselves.
+/// </summary>
+public sealed record SignalType(AspectRule[]? Aspects = null, BoardStyle? Board = null, bool Shunting = false,
+    bool WithSignal = false);
 
 /// <summary>
 /// The signals of one country as data, see docs/signals.md. Types are keyed by the OpenStreetMap value, for

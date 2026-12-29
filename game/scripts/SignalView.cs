@@ -15,7 +15,7 @@ namespace Weltgleis.Game;
 public partial class SignalView : Node3D
 {
     private const float LampSpacing = 0.24f;
-    private const float MainHeight = 4.8f, DistantHeight = 3.3f, DwarfHeight = 0.7f, OverheadHeight = 7;
+    private const float MainHeight = 4.8f, DwarfHeight = 0.7f, OverheadHeight = 7;
     private const float SeenFrom = 2500; // m, further away signals are not drawn
 
     private sealed record Lit(Lamp Lamp, bool Distant, Node3D Bulb, Node3D Dot);

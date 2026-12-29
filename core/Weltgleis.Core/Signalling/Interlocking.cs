@@ -1,4 +1,5 @@
 using Weltgleis.Core.Network;
+using Weltgleis.Core.Units;
 
 namespace Weltgleis.Core.Signalling;
 
@@ -19,7 +20,8 @@ public sealed class Interlocking
     private readonly SignalRules _rules;
     private readonly HashSet<long> _held = [];
     private Signal[] _route = [];         // signals of the route, in driving order
-    private double[] _diverging = [];     // route distances of switches taken off their straight side
+    // Switches taken off their straight side: where on the route, and the speed limit there in km/h, 0 if unknown.
+    private (double At, double LimitKmh)[] _diverging = [];
     private double _front = double.NegativeInfinity;
 
     public Interlocking(RouteLine line, SignalRules rules)
@@ -54,7 +56,7 @@ public sealed class Interlocking
     {
         // Passing a signal is judged by what it showed before the train reached it.
         if (front > _front)
-            PassedAtStop += _route.Count(s => s.IsMain && s.State == Indication.Stop
+            PassedAtStop += _route.Count(s => s.State == Indication.Stop
                 && s.RouteDistance > _front && s.RouteDistance <= front);
         _front = front;
 
@@ -65,26 +67,49 @@ public sealed class Interlocking
             var end = i + 1 < mains.Length ? mains[i + 1].RouteDistance!.Value : _line.End;
             var stop = front > at || at >= stopAt - Tolerance || _held.Contains(signal.Data.Id)
                 || (occupied?.Any(o => o.To > at && o.From < end) ?? false);
-            var diverging = _diverging.Any(d => d > at && d <= end);
-            Set(signal, stop ? Indication.Stop : diverging ? Indication.Slow : Indication.Proceed);
+            var diverging = _diverging.Where(d => d.At > at && d.At <= end).ToArray();
+            var limit = diverging.Where(d => d.LimitKmh > 0).Select(d => d.LimitKmh).DefaultIfEmpty(0).Min();
+            Set(signal, stop ? Indication.Stop : diverging.Length > 0 ? Indication.Slow : Indication.Proceed, limit);
         }
-        foreach (var signal in Signals.Where(s => s.IsMain && s.RouteDistance is null)) Set(signal, Indication.Stop);
+        foreach (var signal in _route.Where(s => !s.IsMain && s.Shunting?.Aspects is not null))
+        {
+            // It clears together with the main signal whose route it lies in.
+            var at = signal.RouteDistance!.Value;
+            var guard = mains.LastOrDefault(m => m.RouteDistance <= at);
+            var waiting = guard is { State: Indication.Stop } && front <= guard.RouteDistance;
+            signal.State = front > at || at >= stopAt - Tolerance || waiting ? Indication.Stop : Indication.Proceed;
+        }
+        foreach (var signal in Signals.Where(s => s.RouteDistance is null))
+            if (signal.IsMain) Set(signal, Indication.Stop, 0);
+            else if (signal.Shunting?.Aspects is not null) signal.State = Indication.Stop;
         foreach (var signal in Signals) Show(signal, mains);
     }
 
-    private void Set(Signal signal, Indication state)
+    /// <param name="limit">Speed limit over the diverging switches of the block in km/h, 0 if unknown.</param>
+    private void Set(Signal signal, Indication state, double limit)
     {
-        var states = signal.Data.Tags.GetValueOrDefault(signal.Combined is null ? "main:states" : "combined:states");
-        AspectRule? Lit(Indication? own) => signal.Main is { } main ? Choose(main, states, own, null) : null;
-
-        // What the signal is built for decides: an exit that only knows "slow" never shows "proceed".
-        if (state != Indication.Stop && Lit(state) is null && Lit(Other(state)) is not null) state = Other(state)!.Value;
+        if (state != Indication.Stop && signal.Main is { } main)
+        {
+            // What the signal is built for decides.
+            var (slow, proceed) = (Pick(main, signal.States, Indication.Slow, null), Pick(main, signal.States, Indication.Proceed, null));
+            var nothingForSlow = !signal.HasOwnSpeed && slow?.Own != Indication.Slow;
+            if (state == Indication.Slow && nothingForSlow && proceed is not null) state = Indication.Proceed;
+            else if (state == Indication.Proceed && slow is not null
+                     && (proceed is null || signal.HasFixedSpeed && ReferenceEquals(slow, proceed))) state = Indication.Slow;
+        }
         signal.State = state;
-        // The aspect or the signal names the speed, otherwise the rules do.
-        signal.SlowSpeedKmh = state != Indication.Slow ? 0
-            : Lit(state)?.SpeedKmh ?? (signal.Speeds.Count > 0 ? signal.Speeds.Min() : _rules.SlowSpeedKmh);
+        signal.SlowSpeedKmh = state == Indication.Slow ? SlowSpeed(signal, limit) : 0;
     }
 
+    /// <summary>The highest figure of the signal that the switches allow; without figures, what the rules say.</summary>
+    private double SlowSpeed(Signal signal, double limit)
+    {
+        if (!signal.HasOwnSpeed) return _rules.SlowSpeedKmh;
+        if (signal.Speeds.Count > 0)
+            return signal.Speeds.Where(v => v <= limit + 0.5).DefaultIfEmpty(signal.Speeds.Min()).Max();
+        // A display whose figures the map does not list.
+        return limit > 0 ? Math.Floor(limit / _rules.DigitUnitKmh + 0.01) * _rules.DigitUnitKmh : _rules.SlowSpeedKmh;
+    }
     private static Indication? Other(Indication? indication) => indication switch
     {
         Indication.Slow => Indication.Proceed,
@@ -102,42 +127,37 @@ public sealed class Interlocking
 
         if (signal.Combined is { } combined)
         {
-            signal.MainAspect = Choose(combined, states.GetValueOrDefault("combined:states"), signal.State, announced);
+            signal.MainAspect = Choose(combined, signal.States, signal.State, announced);
             signal.DistantAspect = signal.State == Indication.Stop ? null : signal.MainAspect;
         }
         else
         {
-            signal.MainAspect = signal.Main is { } main
-                ? Choose(main, states.GetValueOrDefault("main:states"), signal.State, null)
-                : signal.Shunting is { } shunting ? Choose(shunting, null, Indication.Stop, null) : null;
+            signal.MainAspect = (signal.Main ?? signal.Shunting) is { } head
+                ? Choose(head, signal.States, signal.State, null)
+                : null;
             // On the same mast as a main signal at stop, the distant signal is dark.
-            signal.DistantAspect = signal.Distant is { } distant && signal.State != Indication.Stop
+            signal.DistantAspect = signal.Distant is { } distant && !(signal.IsMain && signal.State == Indication.Stop)
                 ? Choose(distant, states.GetValueOrDefault("distant:states"), null, announced)
                 : null;
         }
 
-        var light = states.GetValueOrDefault("speed_limit:form") == "light";
-        signal.ShownSpeed = signal.Speeds.Count == 0 ? null
-            : !light ? signal.Speeds[0]
-            : signal.State == Indication.Slow ? signal.SlowSpeedKmh : null;
-        var lightAhead = states.GetValueOrDefault("speed_limit_distant:form") == "light";
+        signal.ShownSpeed = signal.HasOwnSpeed && signal.HasSpeedLight
+            ? signal.State == Indication.Slow ? signal.SlowSpeedKmh : null
+            : signal.Speeds.Count > 0 ? signal.Speeds[0] : null; var lightAhead = states.GetValueOrDefault("speed_limit_distant:form") == "light";
         var slowAhead = signal.State != Indication.Stop && announced == Indication.Slow;
         signal.ShownDistantSpeed = !lightAhead ? signal.SpeedsDistant.Count > 0 ? signal.SpeedsDistant[0] : null
             : slowAhead ? next!.SlowSpeedKmh : null;
     }
 
-    /// <summary>
-    /// The first aspect that fits and that the signal can show according to the map. A distant signal that cannot
-    /// announce one of "slow" and "proceed" announces the other.
-    /// </summary>
-    private static AspectRule? Choose(SignalType type, string? states, Indication? own, Indication? next)
-    {
-        AspectRule? First(Indication? wanted, Indication? ahead) => type.Aspects?.FirstOrDefault(a =>
-            (a.Own is null || a.Own == wanted) && (a.Next is null || a.Next == ahead) && Possible(states, a.Name));
+    /// <summary>The first aspect that fits and that the signal can show according to the map.</summary>
+    private static AspectRule? Pick(SignalType type, string? states, Indication? own, Indication? next) =>
+        type.Aspects?.FirstOrDefault(a =>
+            (a.Own is null || a.Own == own) && (a.Next is null || a.Next == next) && Possible(states, a.Name));
 
-        return First(own, next) ?? First(own, Other(next));
-    }
-
+    /// <summary>Like <see cref="Pick"/>, but a signal that lacks one of "slow" and "proceed" shows the other.</summary>
+    private static AspectRule? Choose(SignalType type, string? states, Indication? own, Indication? next) =>
+        Pick(type, states, own, next) ?? Pick(type, states, own, Other(next))
+        ?? Pick(type, states, Other(own), next) ?? Pick(type, states, Other(own), Other(next));
     /// <summary>The map lists states such as "DE-ESO:hp0;DE-ESO:hp2"; "?" means there may be more.</summary>
     private static bool Possible(string? states, string aspect)
     {
@@ -154,10 +174,9 @@ public sealed class Interlocking
         var graph = _line.Graph;
         var at = new Point(data.X, data.Z);
         (double Distance, Point Point, double Height, Point Forward)? best = null;
-        for (var a = 0; a < graph.Count; a++)
+        foreach (var (p, q) in tracks.Near(at, OnTrack + TrackGraph.Spacing))
         {
-            if ((graph[a] - at).Length > 4 * TrackGraph.Spacing) continue;
-            foreach (var b in graph.Neighbours(a))
+            foreach (var (a, b) in new[] { (p, q), (q, p) })
             {
                 var direction = graph[b] - graph[a];
                 var along = direction.X * data.Dx + direction.Z * data.Dz;
@@ -170,7 +189,9 @@ public sealed class Interlocking
         }
         if (best is not { } found) return null;
 
-        // Right of the track unless the map says left; between two close tracks, halfway.
+        // Right of the track unless the map says otherwise; between two close tracks, halfway.
+        if (data.Tags.GetValueOrDefault("position") == "in_track")
+            return new Signal(data, _rules, found.Point, found.Height, found.Forward, 0);
         var side = data.Tags.GetValueOrDefault("position") == "left" ? -1 : 1;
         var offset = Beside;
         foreach (var other in tracks.CrossSection(found.Point, found.Forward, Neighbourhood))
@@ -192,7 +213,7 @@ public sealed class Interlocking
         var graph = _line.Graph;
         var points = _line.Points;
         var found = new Dictionary<Signal, (double Off, double At)>();
-        var diverging = new List<double>();
+        var diverging = new List<(double, double)>();
         var near = Signals.ToLookup(s => CellOf(s.At));
         var distance = 0.0;
         for (var i = 0; i + 1 < points.Count; i++)
@@ -211,15 +232,17 @@ public sealed class Interlocking
                     }
 
             // Facing a switch its legs lie ahead, trailing it they lie behind.
-            if (i > 0 && (Diverges(points[i - 1], points[i], points[i + 1]) || Diverges(points[i + 1], points[i], points[i - 1])))
-                diverging.Add(distance);
-            distance += length;
+            if (i > 0 && Diverges(points[i - 1], points[i], points[i + 1])) diverging.Add((distance, Limit(points[i], points[i + 1])));
+            if (i > 0 && Diverges(points[i + 1], points[i], points[i - 1])) diverging.Add((distance, Limit(points[i - 1], points[i]))); distance += length;
         }
 
         foreach (var signal in Signals)
             signal.RouteDistance = found.TryGetValue(signal, out var place) ? place.At : null;
         _route = Signals.Where(s => s.RouteDistance is not null).OrderBy(s => s.RouteDistance).ToArray();
         _diverging = diverging.ToArray();
+
+        double Limit(int from, int to) => SpeedConversion.ToKilometresPerHour(
+            graph.IsForward(from, to) ? graph.Way(from, to).SpeedForward : graph.Way(from, to).SpeedBackward);
     }
 
     /// <summary>

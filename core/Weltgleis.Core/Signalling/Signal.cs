@@ -16,6 +16,10 @@ public sealed class Signal
         Main = Combined ?? Type("main");
         Distant = Combined ?? Type("distant");
         Shunting = Type("minor");
+        States = Tag(Combined is null ? "main:states" : "combined:states");
+        // Some mappers enter a shunting signal as a main signal.
+        if (Main is { Shunting: true }) (Main, Shunting) = (null, Main);
+        else if (Main is null) States = Tag("minor:states");
         Speed = Type("speed_limit");
         SpeedDistant = Type("speed_limit_distant");
         Speeds = Numbers(Tag("speed_limit:speed"));
@@ -30,7 +34,7 @@ public sealed class Signal
     /// <summary>Where the mast stands: metres to the right of the track, negative to the left.</summary>
     public double Offset { get; }
     /// <summary>Whether it hangs above the track instead, from a gantry.</summary>
-    public bool Overhead => Data.Tags.GetValueOrDefault("position") == "bridge";
+    public bool Overhead => Data.Tags.GetValueOrDefault("position") is "bridge" or "overhead";
 
     public SignalType? Main { get; }
     public SignalType? Distant { get; }
@@ -38,6 +42,13 @@ public sealed class Signal
     public SignalType? Shunting { get; }
     public SignalType? Speed { get; }
     public SignalType? SpeedDistant { get; }
+    /// <summary>The states the map lists for the main or shunting signal, or null.</summary>
+    internal string? States { get; }
+    /// <summary>The speed belongs to what the main signal says, instead of standing for itself.</summary>
+    internal bool HasOwnSpeed => IsMain && Speed is { WithSignal: true };
+    /// <summary>The speed is a painted sign, so it applies whenever the signal clears.</summary>
+    internal bool HasFixedSpeed => HasOwnSpeed && Speeds.Count > 0 && !HasSpeedLight;
+    internal bool HasSpeedLight => Data.Tags.GetValueOrDefault("speed_limit:form") == "light";
     /// <summary>Speeds in km/h the signal or board can show.</summary>
     public IReadOnlyList<double> Speeds { get; }
     public IReadOnlyList<double> SpeedsDistant { get; }
@@ -48,7 +59,7 @@ public sealed class Signal
     /// <summary>Distance along the route, or null if the signal does not apply to the route.</summary>
     public double? RouteDistance { get; internal set; }
 
-    /// <summary>What a main signal says; null for others.</summary>
+    /// <summary>What a main or shunting signal says; null for others. A shunting signal knows no "slow".</summary>
     public Indication? State { get; internal set; }
     /// <summary>Speed in km/h that goes with a slow indication, otherwise 0.</summary>
     public double SlowSpeedKmh { get; internal set; }

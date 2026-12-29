@@ -142,7 +142,8 @@ public class InterlockingTests
     /// A line heading east with a switch at x = 1000 where a branch leaves it, towards the east (side 1) or the
     /// west (side -1). The run starts or ends on the branch if it is taken. Returns the signal before the switch.
     /// </summary>
-    private static Signal SignalBeforeASwitch(Func<double, double> line, int side, bool takeBranch)
+    private static Signal SignalBeforeASwitch(Func<double, double> line, int side, bool takeBranch,
+        string tags = Main, double branchSpeedKmh = 0)
     {
         // A turnout of 300 m radius, then straight on.
         double Away(double d) => d <= 60 ? d * d / 600 : 6 + 0.2 * (d - 60);
@@ -166,9 +167,13 @@ public class InterlockingTests
             Ways =
             [
                 new() { Id = 1, Nodes = main.Select(n => n.Id).ToArray() },
-                new() { Id = 2, Nodes = [at.Id, .. branch.Select(n => n.Id)] },
+                new()
+                {
+                    Id = 2, Nodes = [at.Id, .. branch.Select(n => n.Id)],
+                    SpeedForward = branchSpeedKmh / 3.6, SpeedBackward = branchSpeedKmh / 3.6,
+                },
             ],
-            Signals = [At(10, signal.X, signal.Z, Main)],
+            Signals = [At(10, signal.X, signal.Z, tags)],
         };
         var line0 = RouteLine.Between(new TrackGraph(data));
         var box = new Interlocking(line0, Rules);
@@ -188,12 +193,55 @@ public class InterlockingTests
         Assert.Equal(expected, SignalBeforeASwitch(x => (x - 1000) * (x - 1000) / 1200, side, takeBranch).State);
     }
 
-    [Fact]
-    public void SlowSignalsNameTheSpeed()
+    private const string Zs3 = "speed_limit=DE-ESO:zs3 speed_limit:form=light speed_limit:speed=30;60;80";
+
+    [Theory]
+    [InlineData(Main, 60, "Hp2", 40)]
+    [InlineData($"{Main} {Zs3}", 60, "Hp2", 60)]  // the figure that fits the switch
+    [InlineData($"{Main} {Zs3}", 0, "Hp2", 30)]   // speed over the switch unknown: the lowest
+    [InlineData($"combined=DE-ESO:ks {Zs3}", 60, "Ks2", 60)]
+    [InlineData($"{Main} speed_limit=DE-ESO:lf7 speed_limit:form=sign speed_limit:speed=90", 60, "Hp2", 40)] // a line speed board
+    public void SlowSignalsNameTheSpeed(string tags, double switchSpeed, string aspect, double expected)
     {
-        var signal = SignalBeforeASwitch(_ => 0, 1, true);
-        Assert.Equal("Hp2", signal.AspectName);
-        Assert.Equal(40, signal.SlowSpeedKmh);
+        var signal = SignalBeforeASwitch(_ => 0, 1, true, tags, switchSpeed);
+        Assert.Equal(aspect, signal.AspectName);
+        Assert.Equal(expected, signal.SlowSpeedKmh);
+    }
+
+    [Fact]
+    public void AKsSignalWithoutASpeedDisplayCannotSaySlow() =>
+        Assert.Equal(Indication.Proceed, SignalBeforeASwitch(_ => 0, 1, true, "combined=DE-ESO:ks").State);
+
+    [Fact]
+    public void APaintedSpeedAppliesWheneverTheSignalClears()
+    {
+        var signal = SignalBeforeASwitch(_ => 0, 1, false,
+            "main=DE-ESO:ks speed_limit=DE-ESO:zs3 speed_limit:form=sign speed_limit:speed=80");
+        Assert.Equal("Ks1", signal.AspectName);
+        Assert.Equal(80, signal.SlowSpeedKmh);
+        Assert.Equal(80, signal.ShownSpeed);
+    }
+
+    [Theory]
+    [InlineData("minor=DE-ESO:sh minor:states=DE-ESO:hp0;DE-ESO:sh1")]
+    [InlineData("main=DE-ESO:sh main:states=DE-ESO:hp0;DE-ESO:sh1")]
+    public void AShuntingSignalClearsWithTheRouteItLiesIn(string tags)
+    {
+        var box = Line(At(5, 200, 0, Distant), At(10, 500, 0, Main), At(20, 800, 0, tags), At(30, 2700, 0, tags));
+        box.Hold(10, true);
+        Drive(box, 0);
+        Assert.Equal("Sh0", Of(box, 20).AspectName);
+        box.Hold(10, false);
+        Drive(box, 0);
+        Assert.Equal("Sh1", Of(box, 20).AspectName);
+        Assert.Equal("Sh0", Of(box, 30).AspectName); // beyond the destination
+        Assert.Equal("Vr1", Of(box, 5).AspectName);
+        Drive(box, 600);
+        Assert.Equal("Sh1", Of(box, 20).AspectName); // the main signal is at stop again, the route is not
+        Drive(box, 900);
+        Assert.Equal("Sh0", Of(box, 20).AspectName);
+        Assert.Equal(0, box.PassedAtStop);
+        Assert.False(Of(box, 20).IsMain);
     }
     [Fact]
     public void ASignalThatCannotShowSlowShowsProceed()
@@ -203,18 +251,15 @@ public class InterlockingTests
         Assert.Equal("Hp1", Of(box, 10).AspectName);
     }
 
-    [Theory]
-    [InlineData("DE-ESO:hp0;DE-ESO:hp2", "Hp2", 40)]
-    [InlineData("DE-ESO:hp0;DE-ESO:sh1", "Sh1", 25)]
-    public void ASignalShowsOnlyWhatItIsBuiltFor(string states, string aspect, double speed)
+    [Fact]
+    public void AnExitThatOnlyKnowsSlowShowsIt()
     {
-        var box = Line(At(10, 500, 0, $"{Main} main:states={states}"));
+        var box = Line(At(10, 500, 0, $"{Main} main:states=DE-ESO:hp0;DE-ESO:hp2"));
         Drive(box, 0);
         Assert.Equal(Indication.Slow, Of(box, 10).State);
-        Assert.Equal(aspect, Of(box, 10).AspectName);
-        Assert.Equal(speed, Of(box, 10).SlowSpeedKmh);
+        Assert.Equal("Hp2", Of(box, 10).AspectName);
+        Assert.Equal(40, Of(box, 10).SlowSpeedKmh);
     }
-
     [Fact]
     public void TheMastStandsBesideTheTrackOnTheSideTheMapNames()
     {

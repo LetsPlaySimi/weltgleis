@@ -40,7 +40,7 @@ public class OsmImporterTests
                 "geometry": [ { "lat": 51.0, "lon": 6.0 }, { "lat": 51.001, "lon": 6.0 }, { "lat": 51.002, "lon": 6.0 } ],
                 "tags": { "railway": "rail" } },
               { "type": "node", "id": 2, "lat": 51.001, "lon": 6.0, "tags": { "railway": "signal", "ref": "N1",
-                "railway:signal:direction": "backward", "railway:signal:main": "DE-ESO:hp" } },
+                "railway:signal:direction": "backward", "railway:signal:main": "DE-ESO:hp", "railway:signal:position": "left" } },
               { "type": "node", "id": 3, "lat": 51.002, "lon": 6.0, "tags": { "railway": "signal" } }
             ] }
             """;
@@ -48,6 +48,8 @@ public class OsmImporterTests
         Assert.Equal("N1", signal.Ref);
         Assert.Equal("DE-ESO:hp", signal.Tags["main"]);
         Assert.False(signal.Tags.ContainsKey("direction"));
+        // Left of the way is right of a train running against it.
+        Assert.Equal("right", signal.Tags["position"]);
         // Against the way, which runs north: the signal is meant for trains heading south (+Z).
         Assert.Equal(1, signal.Dz, 3);
         Assert.Equal(0, signal.Dx, 3);
