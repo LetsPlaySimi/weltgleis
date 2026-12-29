@@ -1,0 +1,11 @@
+// Passenger coach with disc brakes. Values are estimates, see docs/physics.md.
+{
+  "name": "Test coach",
+  "mass": 50000,
+  "length": 26.4,
+  "rotatingMassFactor": 1.05,
+  "resistance": { "a": 750, "b": 10, "c": 1.0 },
+  "brakeWeight": { "g": 40000, "p": 60000, "r": 78000 },
+  "parkingBrakeForce": 30000,
+  "hasWheelSlideProtection": true
+}

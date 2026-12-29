@@ -1,0 +1,10 @@
+// Loaded four-axle freight wagon. Values are estimates, see docs/physics.md.
+{
+  "name": "Test freight wagon",
+  "mass": 80000,
+  "length": 16,
+  "rotatingMassFactor": 1.04,
+  "resistance": { "a": 1100, "b": 0, "c": 3.5 },
+  "brakeWeight": { "g": 58000, "p": 58000, "r": 58000 },
+  "parkingBrakeForce": 30000
+}

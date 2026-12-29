@@ -1,0 +1,21 @@
+// Modern four-axle multi-system electric locomotive. See docs/physics.md for sources.
+{
+  "name": "Test locomotive",
+  "mass": 90000,
+  "length": 19,
+  "rotatingMassFactor": 1.2,
+  "resistance": { "a": 2500, "b": 30, "c": 6 },
+  "brakeWeight": { "g": 72000, "p": 105000, "r": 140000 },
+  "parkingBrakeForce": 60000,
+  "hasWheelSlideProtection": true,
+  "hasWheelSlipProtection": true,
+  "adhesionUtilisation": 1.65,
+  "drive": {
+    "maxTractiveForce": 320000,
+    "maxPower": 6400000,
+    "maxDynamicBrakeForce": 240000,
+    "maxDynamicBrakePower": 6400000,
+    "forceRampRate": 80000,
+    "maxSpeed": 55.6
+  }
+}
