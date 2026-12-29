@@ -115,6 +115,8 @@ public partial class Main : Node3D
             GD.PushWarning($"The API could not start: {e.Message}");
         }
 
+        GD.Print("Weltgleis started."); // the export check in CI looks for this line
+
         if (Option("--screenshots") is { } directory) _ = TakeScreenshots(directory);
     }
 
