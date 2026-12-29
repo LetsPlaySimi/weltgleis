@@ -17,7 +17,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         R / F          AFB target speed +/- 10 km/h (0 = off)
         PageUp / Down  direction (only at standstill)
         P parking brake   G sand   L rail condition
-        M map and destination   T switch (test track)   F2 real line / test track
+        M map and destination   T switch (test track)   F2 real line / test track   F3 next route
         C camera (right mouse button looks around, wheel zooms)
         0 ... 8        number of coaches (restarts)
         Backspace restart   H hide help   Esc quit
@@ -58,7 +58,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
             text += $"   then {speed * 3.6:0} in {distance - train.Position:0} m";
         var way = route.WayAt(train.Position).Way;
         var here = way.Tunnel ? "tunnel" : way.Bridge ? "bridge" : "open line";
-        return $"{text}\nLine        {route.Graph.Data.Name}, {here}\nMap data    {route.Graph.Data.Attribution}";
+        return $"{text}\nLine        {route.Graph.Data.Name}, {here}\nMap data    {route.Graph.Data.Attribution.Replace(", heights:", ",\n            heights:").Replace(", https", ",\n            https")}";
     }
 
     public void Update()

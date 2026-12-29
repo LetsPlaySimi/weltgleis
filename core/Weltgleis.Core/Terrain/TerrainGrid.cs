@@ -4,7 +4,8 @@ namespace Weltgleis.Core.Terrain;
 
 /// <summary>
 /// Heights of the landscape on a regular grid, in the local coordinates of a route (x east, z south), in metres
-/// above sea level. Stored gzip-compressed with decimetre precision, see docs/route-format.md.
+/// above sea level, and which of it is water. Stored gzip-compressed with decimetre precision, see
+/// docs/route-format.md.
 /// </summary>
 public sealed class TerrainGrid
 {
@@ -12,6 +13,7 @@ public sealed class TerrainGrid
     private const short Missing = short.MinValue;
 
     private readonly short[] _values; // decimetres above Base, row by row from north to south
+    private bool[]? _water;
 
     private TerrainGrid(double minX, double minZ, double cell, int columns, int rows, float baseHeight, short[] values)
     {
@@ -38,6 +40,109 @@ public sealed class TerrainGrid
                     ? (short)Math.Clamp(Math.Round((h - baseHeight) * 10), short.MinValue + 1, short.MaxValue)
                     : Missing;
         return new TerrainGrid(minX, minZ, cell, columns, rows, baseHeight, values);
+    }
+
+    /// <summary>Marks the corners that lie on water.</summary>
+    public void MarkWater(Func<double, double, bool> isWater)
+    {
+        var water = new bool[_values.Length];
+        for (var row = 0; row < Rows; row++)
+            for (var column = 0; column < Columns; column++)
+                water[row * Columns + column] = isWater(MinX + column * Cell, MinZ + row * Cell);
+        _water = Array.IndexOf(water, true) >= 0 ? water : null;
+    }
+
+    public bool HasWater => _water is not null;
+
+    /// <summary>Whether the nearest corner is on water.</summary>
+    public bool IsWater(double x, double z)
+    {
+        if (_water is null) return false;
+        var column = (int)Math.Clamp(Math.Round((x - MinX) / Cell), 0, Columns - 1);
+        var row = (int)Math.Clamp(Math.Round((z - MinZ) / Cell), 0, Rows - 1);
+        return _water[row * Columns + column];
+    }
+
+    /// <summary>How much of the surroundings is water, from 0 to 1, changing smoothly across the shore.</summary>
+    public double Wetness(double x, double z)
+    {
+        if (_water is null) return 0;
+        var fx = Math.Clamp((x - MinX) / Cell, 0, Columns - 1);
+        var fz = Math.Clamp((z - MinZ) / Cell, 0, Rows - 1);
+        var (i, j) = (Math.Min((int)fx, Columns - 2), Math.Min((int)fz, Rows - 2));
+        var (tx, tz) = (fx - i, fz - j);
+        double At(int column, int row) => _water[row * Columns + column] ? 1 : 0;
+        return (At(i, j) * (1 - tx) + At(i + 1, j) * tx) * (1 - tz)
+            + (At(i, j + 1) * (1 - tx) + At(i + 1, j + 1) * tx) * tz;
+    }
+
+    /// <summary>The height of the nearest corner if it is water, otherwise null.</summary>
+    public double? WaterLevel(double x, double z)
+    {
+        if (!IsWater(x, z)) return null;
+        var column = (int)Math.Clamp(Math.Round((x - MinX) / Cell), 0, Columns - 1);
+        var row = (int)Math.Clamp(Math.Round((z - MinZ) / Cell), 0, Rows - 1);
+        return _values[row * Columns + column] is var v && v != Missing ? Base + v / 10.0 : Base;
+    }
+
+    /// <summary>
+    /// Evens out the water. Terrain models have no ground under water and are noisy along the banks, so each body
+    /// of water gets one level per block of 200 m, low enough to ignore what reaches in from the shore. A river
+    /// still falls from block to block.
+    /// </summary>
+    public void LevelWater()
+    {
+        if (_water is null) return;
+        var block = Math.Max(1, (int)Math.Round(200 / Cell));
+        var seen = new bool[_values.Length];
+        var stack = new Stack<int>();
+        for (var start = 0; start < _values.Length; start++)
+        {
+            if (!_water[start] || seen[start]) continue;
+            var body = new List<int>();
+            seen[start] = true;
+            stack.Push(start);
+            while (stack.TryPop(out var i))
+            {
+                body.Add(i);
+                var (column, row) = (i % Columns, i / Columns);
+                foreach (var (c, r) in new[] { (column - 1, row), (column + 1, row), (column, row - 1), (column, row + 1) })
+                {
+                    var next = r * Columns + c;
+                    if (c < 0 || r < 0 || c >= Columns || r >= Rows || !_water[next] || seen[next]) continue;
+                    seen[next] = true;
+                    stack.Push(next);
+                }
+            }
+            foreach (var part in body.GroupBy(i => (i % Columns / block, i / Columns / block)))
+            {
+                var heights = part.Select(i => _values[i]).Where(v => v != Missing).Order().ToList();
+                if (heights.Count == 0) continue;
+                var level = heights[heights.Count / 5];
+                foreach (var i in part) _values[i] = level;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gives corners without data the height of the nearest corner that has one, so that land continues beyond
+    /// the measured strip.
+    /// </summary>
+    public void FillGaps()
+    {
+        var queue = new Queue<int>();
+        for (var i = 0; i < _values.Length; i++)
+            if (_values[i] != Missing) queue.Enqueue(i);
+        while (queue.TryDequeue(out var i))
+        {
+            var (column, row) = (i % Columns, i / Columns);
+            foreach (var (c, r) in new[] { (column - 1, row), (column + 1, row), (column, row - 1), (column, row + 1) })
+            {
+                if (c < 0 || r < 0 || c >= Columns || r >= Rows || _values[r * Columns + c] != Missing) continue;
+                _values[r * Columns + c] = _values[i];
+                queue.Enqueue(r * Columns + c);
+            }
+        }
     }
 
     /// <summary>Bilinear height. Outside the grid the edge continues; where there is no data it is Base.</summary>
@@ -71,6 +176,11 @@ public sealed class TerrainGrid
             writer.Write(unchecked((short)(value - previous)));
             previous = value;
         }
+        if (_water is null) return;
+        var bits = new byte[(_water.Length + 7) / 8];
+        for (var i = 0; i < _water.Length; i++)
+            if (_water[i]) bits[i / 8] |= (byte)(1 << (i % 8));
+        writer.Write(bits);
     }
 
     public static TerrainGrid Read(Stream stream)
@@ -85,6 +195,11 @@ public sealed class TerrainGrid
         var values = new short[columns * rows];
         var previous = (short)0;
         for (var i = 0; i < values.Length; i++) values[i] = previous = unchecked((short)(previous + reader.ReadInt16()));
-        return new TerrainGrid(minX, minZ, cell, columns, rows, baseHeight, values);
+        var grid = new TerrainGrid(minX, minZ, cell, columns, rows, baseHeight, values);
+        var bits = reader.ReadBytes((values.Length + 7) / 8);
+        if (bits.Length == 0) return grid;
+        if (bits.Length < (values.Length + 7) / 8) throw new InvalidDataException("Terrain grid cut off in the water.");
+        grid._water = Enumerable.Range(0, values.Length).Select(i => (bits[i / 8] & (1 << (i % 8))) != 0).ToArray();
+        return grid;
     }
 }

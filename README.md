@@ -3,7 +3,7 @@
 An open source train simulator that aims to let you drive real railway lines anywhere in the world,
 generated on your own computer from open map data.
 
-**Status: early groundwork.** There is nothing to drive yet.
+**Status: early groundwork.** Two real lines can be driven with a box-shaped test train.
 
 ## Goals
 
@@ -35,9 +35,10 @@ See [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUT
 
 ## Test drive
 
-The game starts at Mönchengladbach Hbf with Rheydt Hbf as destination (real track from OpenStreetMap on real
-terrain, with catenary; no buildings yet). M opens the map, where a click sets another destination; F2 switches
-to a small test track with a switch and a gradient.
+The game starts at Mönchengladbach Hbf with Rheydt Hbf as destination. F3 switches to the Middle Rhine from
+Bacharach to St. Goar. Both are real track from OpenStreetMap on real terrain, with catenary, bridges, walls,
+tunnels and water; there are no buildings yet. M opens the map, where a click sets another destination; F2
+switches to a small test track with a switch and a gradient.
 
 Build once (and after changes), then start. On NixOS prefix both commands with `nix develop -c`.
 After a fresh clone, run `godot-mono --headless --path game --import` first.
@@ -47,6 +48,7 @@ dotnet build game/Weltgleis.csproj
 godot-mono --path game
 ```
 
-The number keys 0 to 8 choose the number of coaches. Option after `--`: `--lan` allows a tablet to connect (see [docs/api.md](docs/api.md)).
+The number keys 0 to 8 choose the number of coaches. Options after `--`: `--lan` allows a tablet to connect (see [docs/api.md](docs/api.md)),
+`--route de-bacharach-st-goar` starts on that line.
 The keys are shown on screen. A gamepad works too: left stick for the combined lever, shoulder buttons for the
 train brake, D-pad for AFB and direction, Y camera, X switch, A lever to zero, B emergency brake.
