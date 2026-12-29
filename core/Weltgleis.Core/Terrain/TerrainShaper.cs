@@ -12,11 +12,18 @@ public sealed class TerrainShaper
     public const double FlatHalfWidth = 6.5;    // m, level ground to each side; hides the coarseness of the mesh
     public const double Slope = 1 / 1.5;        // side slopes of embankments and cuttings
     private const double Reach = 40, Bucket = 50;
+    private const double BehindWall = 12, BeyondWall = 25; // m on either side of a wall that it shapes
+    private const double FinestForWalls = 3;               // m, coarser grids cannot show walls
+    private const double Support = 1.8;                    // m from a track where the ground always carries it
 
     /// <summary>ToBridgeA and ToBridgeB are the distances along the track from each end to the next bridge.</summary>
     private readonly record struct Link(Point A, Point B, double HeightA, double HeightB,
         bool Bridge, bool Tunnel, double ToBridgeA, double ToBridgeB);
 
+    private readonly record struct WallPiece(Point A, Point B, double LowA, double LowB, double HighA, double HighB,
+        bool Cut);
+
+    private readonly Dictionary<(int, int), List<WallPiece>> _walls = [];
     private readonly TerrainGrid _grid;
     private readonly double _originHeight;
     private readonly Dictionary<(int, int), List<Link>> _buckets = [];
@@ -40,6 +47,16 @@ public sealed class TerrainShaper
                 list.Add(link);
             }
         }
+
+        foreach (var wall in graph.Data.Walls ?? [])
+            foreach (var (p, q) in wall.Points.Zip(wall.Points.Skip(1)))
+            {
+                var piece = new WallPiece(new(p[0], p[1]), new(q[0], q[1]), p[2] - _originHeight, q[2] - _originHeight,
+                    p[3] - _originHeight, q[3] - _originHeight, wall.Cut);
+                var bucket = BucketOf((piece.A.X + piece.B.X) / 2, (piece.A.Z + piece.B.Z) / 2);
+                if (!_walls.TryGetValue(bucket, out var list)) _walls[bucket] = list = [];
+                list.Add(piece);
+            }
     }
 
     private static double[] DistancesToBridges(TrackGraph graph)
@@ -67,6 +84,9 @@ public sealed class TerrainShaper
         return distance;
     }
 
+    /// <summary>Height of the measured ground above the scene zero.</summary>
+    public double Ground(double x, double z) => _grid.Height(x, z) - _originHeight;
+
     /// <summary>Height of the drawn ground above the scene zero at one place.</summary>
     public double Height(double x, double z) => Heights(x, z, 1, 1, 1)[0];
 
@@ -78,6 +98,8 @@ public sealed class TerrainShaper
         var upper = new double[count];
         Array.Fill(lower, double.NegativeInfinity);
         Array.Fill(upper, double.PositiveInfinity);
+        var support = new double[count];
+        Array.Fill(support, double.NegativeInfinity);
 
         var (maxX, maxZ) = (minX + (columns - 1) * cell, minZ + (rows - 1) * cell);
         var (low, high) = (BucketOf(minX - Reach - 10, minZ - Reach - 10), BucketOf(maxX + Reach + 10, maxZ + Reach + 10));
@@ -91,10 +113,11 @@ public sealed class TerrainShaper
             for (var column = 0; column < columns; column++)
             {
                 var i = row * columns + column;
-                var ground = _grid.Height(minX + column * cell, minZ + row * cell) - _originHeight;
+                var ground = Ground(minX + column * cell, minZ + row * cell);
                 // Where two tracks disagree, staying below the lower one keeps it uncovered.
                 result[i] = (float)Math.Min(Math.Max(ground, lower[i]), upper[i]);
             }
+        if (cell <= FinestForWalls) ApplyWalls(result, support, upper, minX, minZ, cell, columns, rows);
         return result;
 
         void Apply(Link link)
@@ -122,7 +145,75 @@ public sealed class TerrainShaper
                     // No embankment under a bridge, also not the rounded end of one leading up to it.
                     var length = Math.Sqrt(squared);
                     if (!link.Bridge && -t * length <= link.ToBridgeA && (t - 1) * length <= link.ToBridgeB)
+                    {
                         lower[i] = Math.Max(lower[i], formation - side);
+                        if (distance <= Support) support[i] = Math.Max(support[i], formation);
+                    }
+                }
+        }
+    }
+
+    /// <summary>
+    /// Next to a retaining wall the ground is not a bank but a step. The step in the mesh is one cell wide, so
+    /// it is put behind the wall, where the wall and its top hide it.
+    /// </summary>
+    private void ApplyWalls(float[] result, double[] support, double[] upper, double minX, double minZ, double cell,
+        int columns, int rows)
+    {
+        var nearest = new double[result.Length];
+        Array.Fill(nearest, double.PositiveInfinity);
+        var found = new (double Outward, double Low, double High, bool Cut)[result.Length];
+
+        var (maxX, maxZ) = (minX + (columns - 1) * cell, minZ + (rows - 1) * cell);
+        var (low, high) = (BucketOf(minX - Bucket, minZ - Bucket), BucketOf(maxX + Bucket, maxZ + Bucket));
+        for (var bx = low.Item1; bx <= high.Item1; bx++)
+            for (var bz = low.Item2; bz <= high.Item2; bz++)
+                if (_walls.TryGetValue((bx, bz), out var pieces))
+                    foreach (var piece in pieces) Stamp(piece);
+
+        var margin = cell * Math.Sqrt(2);
+        for (var i = 0; i < result.Length; i++)
+        {
+            if (double.IsPositiveInfinity(nearest[i])) continue;
+            var (outward, foot, top, cut) = found[i];
+            var ground = Ground(minX + i % columns * cell, minZ + i / columns * cell);
+            double value = result[i];
+            if (cut)
+            {
+                if (outward > margin) value = outward < 6 ? Math.Max(ground, top) : ground;
+                else if (outward >= -BehindWall) value = Math.Min(value, foot);
+            }
+            else
+            {
+                if (outward > -margin)
+                    value = Math.Min(Math.Max(outward < 6 ? Math.Min(ground, foot) : ground, support[i]), upper[i]);
+                else if (outward >= -BehindWall) value = Math.Min(Math.Max(value, top), upper[i]);
+            }
+            result[i] = (float)value;
+        }
+
+        void Stamp(WallPiece piece)
+        {
+            var direction = piece.B - piece.A;
+            var length = Math.Max(direction.Length, 1e-9);
+            var firstColumn = Math.Max(0, (int)Math.Ceiling((Math.Min(piece.A.X, piece.B.X) - BeyondWall - minX) / cell));
+            var firstRow = Math.Max(0, (int)Math.Ceiling((Math.Min(piece.A.Z, piece.B.Z) - BeyondWall - minZ) / cell));
+            var lastColumn = Math.Min(columns - 1, (int)Math.Floor((Math.Max(piece.A.X, piece.B.X) + BeyondWall - minX) / cell));
+            var lastRow = Math.Min(rows - 1, (int)Math.Floor((Math.Max(piece.A.Z, piece.B.Z) + BeyondWall - minZ) / cell));
+            for (var row = firstRow; row <= lastRow; row++)
+                for (var column = firstColumn; column <= lastColumn; column++)
+                {
+                    var from = new Point(minX + column * cell, minZ + row * cell) - piece.A;
+                    var t = (from.X * direction.X + from.Z * direction.Z) / (length * length);
+                    if (t is < -0.05 or > 1.05) continue;
+                    // Positive on the right of the wall, away from the track.
+                    var outward = (from.Z * direction.X - from.X * direction.Z) / length;
+                    var i = row * columns + column;
+                    if (Math.Abs(outward) > BeyondWall || Math.Abs(outward) >= nearest[i]) continue;
+                    nearest[i] = Math.Abs(outward);
+                    var share = Math.Clamp(t, 0, 1);
+                    found[i] = (outward, piece.LowA + (piece.LowB - piece.LowA) * share,
+                        piece.HighA + (piece.HighB - piece.HighA) * share, piece.Cut);
                 }
         }
     }

@@ -33,6 +33,18 @@ public sealed record WayData
 
 public sealed record StationData(long Id, string Name, double X, double Z);
 
+/// <summary>
+/// A retaining wall along the track. Each point is x, z, height of the foot, height of the top (metres above
+/// sea level). Seen along the points, the track is on the left. A cut wall holds back higher ground beside the
+/// track, any other wall holds up the track itself.
+/// </summary>
+public sealed record WallData
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Cut { get; init; }
+    public required double[][] Points { get; init; }
+}
+
 /// <summary>A track network as stored in a route file. See docs/route-format.md.</summary>
 public sealed record NetworkData
 {
@@ -52,6 +64,9 @@ public sealed record NetworkData
     public required NodeData[] Nodes { get; init; }
     public required WayData[] Ways { get; init; }
     public required StationData[] Stations { get; init; }
+    /// <summary>Retaining walls found in the terrain model.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WallData[]? Walls { get; init; }
 
     private static readonly JsonSerializerOptions Options = new()
     {

@@ -26,9 +26,7 @@ public static class Catenary
     public const double MastOffset = 3.2;      // m from the track centre
     public const double MastClearance = 2.5;   // m, no mast closer than this to any track
 
-    private const double Sag = 1.1, Stagger = 0.2, PortalReach = 30, PortalGap = 9, Cell = 20;
-
-    private readonly record struct Hit(double Offset, int A, int B, double Fraction);
+    private const double Sag = 1.1, Stagger = 0.2, PortalReach = 30, PortalGap = 9;
 
     public static CatenaryLayout Build(TrackGraph graph) => new Builder(graph).Build();
 
@@ -40,12 +38,13 @@ public static class Catenary
         private readonly List<double[]> _distances = [];
         private readonly List<SortedSet<double>> _supports = [];
         private readonly Dictionary<(int, int), (int Chain, int Index)> _where = [];
-        private readonly Dictionary<(int, int), List<(int A, int B)>> _cells = [];
+        private readonly TrackIndex _index;
 
         public Builder(TrackGraph graph)
         {
             _graph = graph;
             _chains = graph.Chains().ToList();
+            _index = new TrackIndex(graph);
             for (var c = 0; c < _chains.Count; c++)
             {
                 var chain = _chains[c];
@@ -55,11 +54,6 @@ public static class Catenary
                     var (a, b) = (chain[i - 1], chain[i]);
                     distance[i] = distance[i - 1] + (graph[b] - graph[a]).Length;
                     _where[(a, b)] = (c, i - 1);
-                    foreach (var cell in new[] { CellOf(graph[a]), CellOf(graph[b]) }.Distinct())
-                    {
-                        if (!_cells.TryGetValue(cell, out var links)) _cells[cell] = links = [];
-                        links.Add((a, b));
-                    }
                 }
                 _distances.Add(distance);
                 _supports.Add([]);
@@ -108,7 +102,10 @@ public static class Catenary
             if (!electrified) return;
             var right = new Point(-forward.Z, forward.X);
 
-            var cluster = Cluster(CrossSection(at, rail, forward, right));
+            // Tracks on another level, for example on a bridge above, do not share a portal.
+            var cluster = Cluster(_index.CrossSection(at, forward, PortalReach).Where(h =>
+                _graph.Way(h.A, h.B).Electrified
+                && Math.Abs(_graph.Height(h.A) + (_graph.Height(h.B) - _graph.Height(h.A)) * h.Fraction - rail) <= 2).ToList());
             foreach (var hit in cluster)
             {
                 var (chain, i) = _where.TryGetValue((hit.A, hit.B), out var w) ? w : _where[(hit.B, hit.A)];
@@ -149,28 +146,8 @@ public static class Catenary
             _layout.Beams.Add(new(At(Math.Min(ends[0], left), 7.6), At(Math.Max(ends[^1], far), 7.6)));
         }
 
-        /// <summary>All electrified tracks crossing the line at right angles to the track through a point.</summary>
-        private List<Hit> CrossSection(Point at, double rail, Point forward, Point right)
-        {
-            var hits = new List<Hit>();
-            foreach (var (a, b) in Near(at, PortalReach))
-            {
-                var (pa, pb) = (_graph[a] - at, _graph[b] - at);
-                var (ta, tb) = (pa.X * forward.X + pa.Z * forward.Z, pb.X * forward.X + pb.Z * forward.Z);
-                if (ta * tb > 0 || ta == tb) continue;
-                var f = ta / (ta - tb);
-                var q = pa + (pb - pa) * f;
-                var offset = q.X * right.X + q.Z * right.Z;
-                var height = _graph.Height(a) + (_graph.Height(b) - _graph.Height(a)) * f;
-                // Tracks on another level, for example on a bridge above, do not share a portal.
-                if (Math.Abs(offset) > PortalReach || Math.Abs(height - rail) > 2 || !_graph.Way(a, b).Electrified) continue;
-                hits.Add(new(offset, a, b, f));
-            }
-            return hits.OrderBy(h => h.Offset).ToList();
-        }
-
         /// <summary>The group of neighbouring tracks around offset zero.</summary>
-        private static List<Hit> Cluster(List<Hit> hits)
+        private static List<CrossingTrack> Cluster(List<CrossingTrack> hits)
         {
             if (hits.Count == 0) return hits;
             var own = Enumerable.Range(0, hits.Count).MinBy(i => Math.Abs(hits[i].Offset));
@@ -180,26 +157,13 @@ public static class Catenary
             return hits.GetRange(from, to - from + 1);
         }
 
-        private bool IsFree(Point at, double rail) => Near(at, MastClearance + 6).All(link =>
+        private bool IsFree(Point at, double rail) => _index.Near(at, MastClearance + 6).All(link =>
         {
             var (a, b) = (_graph[link.A], _graph[link.B]);
             var d = b - a;
             var t = Math.Clamp(((at - a).X * d.X + (at - a).Z * d.Z) / Math.Max(d.X * d.X + d.Z * d.Z, 1e-9), 0, 1);
             return Math.Abs(_graph.Height(link.A) - rail) > 4 || (a + d * t - at).Length >= MastClearance;
         });
-
-        private IEnumerable<(int A, int B)> Near(Point at, double radius)
-        {
-            var (low, high) = (CellOf(at - new Point(radius, radius)), CellOf(at + new Point(radius, radius)));
-            var found = new HashSet<(int, int)>();
-            for (var x = low.Item1; x <= high.Item1; x++)
-                for (var z = low.Item2; z <= high.Item2; z++)
-                    if (_cells.TryGetValue((x, z), out var links))
-                        found.UnionWith(links);
-            return found;
-        }
-
-        private static (int, int) CellOf(Point p) => ((int)Math.Floor(p.X / Cell), (int)Math.Floor(p.Z / Cell));
 
         private void Wires(int c)
         {
