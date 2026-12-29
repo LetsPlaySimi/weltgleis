@@ -48,6 +48,7 @@ public static class OsmImporter
                 return new NodeData(p.Key, x, z, switches.Contains(p.Key));
             }).ToArray(),
             Ways = ways.Select(ReadWay).ToArray(),
+            Signals = ReadSignals(elements, ways, positions, Project),
             Stations = elements
                 .Where(e => Type(e) == "node" && Tag(e, "railway") is "station" or "halt" && Tag(e, "name") is not null)
                 .Select(e =>
@@ -57,6 +58,57 @@ public static class OsmImporter
                 }).ToArray(),
         };
     }
+
+    private const string SignalPrefix = "railway:signal:";
+
+    /// <summary>The signals that stand on one of the tracks and say for which direction they are meant.</summary>
+    private static SignalData[] ReadSignals(List<JsonElement> elements, List<JsonElement> ways,
+        SortedDictionary<long, (double Lat, double Lon)> positions, Func<double, double, (double X, double Z)> project)
+    {
+        // Node id to the nodes before and after it on its track.
+        var around = new Dictionary<long, (long Before, long After)>();
+        foreach (var way in ways)
+        {
+            var nodes = way.GetProperty("nodes").EnumerateArray().Select(n => n.GetInt64()).ToArray();
+            for (var i = 0; i < nodes.Length; i++)
+                around.TryAdd(nodes[i], (nodes[Math.Max(i - 1, 0)], nodes[Math.Min(i + 1, nodes.Length - 1)]));
+        }
+
+        var signals = new List<SignalData>();
+        foreach (var element in elements.Where(e => Type(e) == "node" && Tag(e, "railway") == "signal"))
+        {
+            var id = element.GetProperty("id").GetInt64();
+            var sense = Tag(element, SignalPrefix + "direction") switch { "forward" => 1, "backward" => -1, _ => 0 };
+            if (sense == 0 || !around.TryGetValue(id, out var next)) continue;
+            var (before, after) = (positions[next.Before], positions[next.After]);
+            var (from, to) = (project(before.Lat, before.Lon), project(after.Lat, after.Lon));
+            var length = Math.Sqrt((to.X - from.X) * (to.X - from.X) + (to.Z - from.Z) * (to.Z - from.Z));
+            if (length == 0) continue;
+            var (x, z) = project(positions[id].Lat, positions[id].Lon);
+            signals.Add(new SignalData
+            {
+                Id = id,
+                X = x,
+                Z = z,
+                Dx = Math.Round(sense * (to.X - from.X) / length, 4),
+                Dz = Math.Round(sense * (to.Z - from.Z) / length, 4),
+                Ref = Tag(element, "ref"),
+                Tags = element.GetProperty("tags").EnumerateObject()
+                    .Where(t => t.Name.StartsWith(SignalPrefix, StringComparison.Ordinal) && t.Name != SignalPrefix + "direction")
+                    .OrderBy(t => t.Name, StringComparer.Ordinal)
+                    .ToDictionary(t => t.Name[SignalPrefix.Length..], t => Turned(t.Name, t.Value.GetString()!, sense)),
+            });
+        }
+        return signals.OrderBy(s => s.Id).ToArray();
+    }
+
+    /// <summary>
+    /// OpenStreetMap gives the side of the mast as seen along the way. In the route file it is as seen from the
+    /// train the signal is meant for.
+    /// </summary>
+    private static string Turned(string key, string value, int sense) =>
+        key != SignalPrefix + "position" || sense > 0 ? value
+        : value switch { "left" => "right", "right" => "left", _ => value };
 
     private static WayData ReadWay(JsonElement way)
     {

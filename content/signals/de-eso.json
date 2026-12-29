@@ -1,0 +1,38 @@
+// German main and distant signals after the Eisenbahn-Signalordnung: H/V and Ks. See docs/signals.md.
+{
+  "format": 1,
+  "name": "Germany (ESO)",
+  "slowSpeedKmh": 40,
+  "digitUnitKmh": 10,
+  "types": {
+    "DE-ESO:hp": { "aspects": [
+      { "name": "Hp0", "own": "stop", "lamps": [ { "colour": "red" } ] },
+      { "name": "Hp2", "own": "slow", "lamps": [ { "colour": "green", "y": 1 }, { "colour": "yellow", "y": -1 } ] },
+      { "name": "Hp1", "own": "proceed", "lamps": [ { "colour": "green", "y": 1 } ] }
+    ] },
+    "DE-ESO:vr": { "aspects": [
+      { "name": "Vr0", "next": "stop", "lamps": [ { "colour": "yellow", "x": -0.5, "y": -0.5 }, { "colour": "yellow", "x": 0.5, "y": 0.5 } ] },
+      { "name": "Vr2", "next": "slow", "lamps": [ { "colour": "yellow", "x": -0.5, "y": -0.5 }, { "colour": "green", "x": 0.5, "y": 0.5 } ] },
+      { "name": "Vr1", "next": "proceed", "lamps": [ { "colour": "green", "x": -0.5, "y": -0.5 }, { "colour": "green", "x": 0.5, "y": 0.5 } ] }
+    ] },
+    "DE-ESO:ks": { "aspects": [
+      { "name": "Hp0", "own": "stop", "lamps": [ { "colour": "red", "y": 1 } ] },
+      { "name": "Ks2", "next": "stop", "lamps": [ { "colour": "yellow", "x": 0.5 } ] },
+      { "name": "Ks1 blinking", "next": "slow", "lamps": [ { "colour": "green", "x": -0.5, "blinking": true } ] },
+      { "name": "Ks1", "lamps": [ { "colour": "green", "x": -0.5 } ] }
+    ] },
+    "DE-ESO:sh": { "shunting": true, "aspects": [
+      { "name": "Sh0", "own": "stop", "lamps": [ { "colour": "red", "x": -0.5 }, { "colour": "red", "x": 0.5 } ] },
+      { "name": "Sh1", "own": "proceed", "lamps": [ { "colour": "white", "x": -0.5, "y": -0.5 }, { "colour": "white", "x": 0.5, "y": 0.5 } ] }
+    ] },
+    "DE-ESO:sh1": { "shunting": true, "aspects": [
+      { "name": "Sh0", "own": "stop", "lamps": [ { "colour": "red", "x": -0.5 }, { "colour": "red", "x": 0.5 } ] },
+      { "name": "Sh1", "own": "proceed", "lamps": [ { "colour": "white", "x": -0.5, "y": -0.5 }, { "colour": "white", "x": 0.5, "y": 0.5 } ] }
+    ] },
+    "DE-ESO:db:ne2": { "board": { "shape": "square", "background": "white", "text": "black" } },
+    "DE-ESO:zs3": { "withSignal": true, "board": { "shape": "square", "background": "black", "text": "white" } },
+    "DE-ESO:zs3v": { "board": { "shape": "square", "background": "black", "text": "yellow" } },
+    "DE-ESO:lf6": { "board": { "shape": "triangle", "background": "yellow", "text": "black" } },
+    "DE-ESO:lf7": { "board": { "shape": "square", "background": "white", "text": "black" } }
+  }
+}

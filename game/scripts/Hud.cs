@@ -2,13 +2,15 @@ using System;
 using Godot;
 using Weltgleis.Core.Braking;
 using Weltgleis.Core.Network;
+using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Variables;
 
 namespace Weltgleis.Game;
 
 /// <summary>Plain text display of the most important values.</summary>
-public partial class Hud(VariableRegistry registry, TrainSimulation train, RouteLine? route) : CanvasLayer
+public partial class Hud(VariableRegistry registry, TrainSimulation train, RouteLine? route,
+    Interlocking? signals) : CanvasLayer
 {
     private const string Help = """
         Up / Down      combined lever (traction / electric brake), X = zero
@@ -16,7 +18,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         E / Q          direct brake more / less
         R / F          AFB target speed +/- 10 km/h (0 = off)
         PageUp / Down  direction (only at standstill)
-        P parking brake   G sand   L rail condition
+        P parking brake   G sand   L rail condition   N next signal stop / clear
         M map and destination   T switch (test track)   F2 real line / test track   F3 next route
         C camera (right mouse button looks around, wheel zooms)
         0 ... 8        number of coaches (restarts)
@@ -56,9 +58,19 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         if (value("loco.speed_kmh") > limit + 3 && limit > 0) text += "   TOO FAST";
         if (route.NextSpeedDrop(train.Position) is var (distance, speed) && distance - train.Position < 1500)
             text += $"   then {speed * 3.6:0} in {distance - train.Position:0} m";
+        text += $"\nSignal      {SignalText(value)}";
         var way = route.WayAt(train.Position).Way;
         var here = way.Tunnel ? "tunnel" : way.Bridge ? "bridge" : "open line";
         return $"{text}\nLine        {route.Graph.Data.Name}, {here}\nMap data    {route.Graph.Data.Attribution.Replace(", heights:", ",\n            heights:").Replace(", https", ",\n            https")}";
+    }
+
+    private string SignalText(Func<string, double> value)
+    {
+        var passed = value("track.signal.passed_at_stop");
+        var warning = passed > 0 ? $"   PASSED AT STOP: {passed:0}" : "";
+        if (signals?.NextMain(train.Position) is not { } next) return $"none ahead{warning}";
+        var speed = next.SlowSpeedKmh > 0 ? $" ({next.SlowSpeedKmh:0} km/h)" : "";
+        return $"{next.AspectName}{speed} in {value("track.signal.next.distance"):0} m{warning}";
     }
 
     public void Update()

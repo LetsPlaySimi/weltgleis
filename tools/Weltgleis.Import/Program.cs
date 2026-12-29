@@ -45,7 +45,8 @@ if (dem is not null)
 
 var line = RouteLine.Between(new TrackGraph(data));
 File.WriteAllText(output, data.ToJson());
-Console.WriteLine($"{data.Ways.Length} ways, {data.Nodes.Length} nodes, {data.Stations.Length} stations.");
+Console.WriteLine($"{data.Ways.Length} ways, {data.Nodes.Length} nodes, {data.Stations.Length} stations, "
+    + $"{data.Signals?.Length ?? 0} signals.");
 if (data.Walls is { } walls)
     Console.WriteLine($"{walls.Count(w => !w.Cut)} walls holding up the line, {walls.Count(w => w.Cut)} in cuttings.");
 Console.WriteLine($"Route {arguments[3]} - {arguments[4]}: {(line.Destination - line.Origin) / 1000:F2} km, "

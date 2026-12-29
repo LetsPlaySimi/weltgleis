@@ -1,6 +1,7 @@
 using System.Linq;
 using Godot;
 using Weltgleis.Core.Network;
+using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Variables;
 
@@ -12,13 +13,14 @@ public partial class MapView : Control
     private readonly RouteLine _line;
     private readonly TrainSimulation _train;
     private readonly VariableRegistry _registry;
+    private readonly Interlocking _signals;
     private float _zoom; // pixels per metre
     private Vector2 _centre;
     private string _message = "Click a track to set the destination. Wheel zooms, right button moves, M closes.";
 
-    public MapView(RouteLine line, TrainSimulation train, VariableRegistry registry)
+    public MapView(RouteLine line, TrainSimulation train, VariableRegistry registry, Interlocking signals)
     {
-        (_line, _train, _registry) = (line, train, registry);
+        (_line, _train, _registry, _signals) = (line, train, registry, signals);
         Visible = false;
         MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
@@ -56,6 +58,15 @@ public partial class MapView : Control
 
         for (var i = 1; i < _line.Points.Count; i++)
             DrawLine(ToScreen(graph[_line.Points[i - 1]]), ToScreen(graph[_line.Points[i]]), Colors.Gold, 3);
+
+        foreach (var signal in _signals.Signals)
+            if (signal.IsMain && signal.RouteDistance is not null)
+                DrawCircle(ToScreen(signal.At), 4, signal.State switch
+                {
+                    Indication.Proceed => Colors.LimeGreen,
+                    Indication.Slow => Colors.Orange,
+                    _ => Colors.OrangeRed,
+                });
 
         var front = _line.PoseAt(_train.Position);
         DrawCircle(ToScreen(new Point(front.X, front.Z)), 7, Colors.Red);

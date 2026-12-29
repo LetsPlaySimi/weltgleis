@@ -9,7 +9,8 @@ namespace Weltgleis.Game;
 public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, Controls.Actions actions) : Node
 {
     /// <summary>Things outside the train that keys can do.</summary>
-    public sealed record Actions(Action<int> SetCoaches, Action ToggleLine, Action ToggleMap, Action NextRoute);
+    public sealed record Actions(Action<int> SetCoaches, Action ToggleLine, Action ToggleMap, Action HoldNextSignal,
+        Action NextRoute);
 
     private const double LeverRate = 0.6; // of full travel per second
     private const double BrakeStep = 0.15;
@@ -75,6 +76,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case Key.T: Toggle("track.switch.diverging"); break;
                     case Key.C: cameras.Toggle(); break;
                     case Key.M: actions.ToggleMap(); break;
+                    case Key.N: actions.HoldNextSignal(); break;
                     case Key.F2: actions.ToggleLine(); break;
                     case Key.F3: actions.NextRoute(); break;
                     case Key.H: hud.ToggleHelp(); break;
