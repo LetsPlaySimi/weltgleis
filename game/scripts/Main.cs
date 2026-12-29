@@ -17,7 +17,7 @@ namespace Weltgleis.Game;
 /// <summary>
 /// Test drive: builds the line and the box train, runs the simulation and connects input, cameras,
 /// displays and the API to it. Options after "--": --coaches N, --test-track, --lan, --port N,
-/// --screenshots DIR. F2 switches between the real line and the test track.
+/// --screenshots DIR, --route ID. F2 switches between the real line and the test track, F3 to the next route.
 /// The number keys restart with that many coaches.
 /// </summary>
 public partial class Main : Node3D
@@ -28,9 +28,10 @@ public partial class Main : Node3D
     // Chosen with the number keys, kept when the scene restarts.
     private static int? _coachCount;
 
-    private const string Route = "de-moenchengladbach-rheydt";
+    // Chosen with F3 or --route; kept when the scene restarts.
+    private static string? _routeId;
     private static bool? _useTestTrack;
-    // Read once; restarting the scene reuses them.
+    // Read once per route; restarting the scene reuses them.
     private static TrackGraph? _graph;
     private static TerrainGrid? _terrain;
 
@@ -63,6 +64,7 @@ public partial class Main : Node3D
         }
         else
         {
+            _routeId ??= Option("--route") is { } wanted && Routes().Contains(wanted) ? wanted : "de-moenchengladbach-rheydt";
             _graph ??= new TrackGraph(LoadNetwork());
             _terrain ??= LoadTerrain();
             line = _route = RouteLine.Between(_graph);
@@ -100,7 +102,14 @@ public partial class Main : Node3D
                 _useTestTrack = _testTrack is null;
                 GetTree().ReloadCurrentScene();
             },
-            ToggleMap: () => _map?.Toggle())));
+            ToggleMap: () => _map?.Toggle(),
+            NextRoute: () =>
+            {
+                var routes = Routes();
+                _routeId = routes[(Array.IndexOf(routes, _routeId) + 1) % routes.Length];
+                (_graph, _terrain, _useTestTrack) = (null, null, false);
+                GetTree().ReloadCurrentScene();
+            })));
 
         var lan = args.Contains("--lan");
         try
@@ -150,21 +159,28 @@ public partial class Main : Node3D
     private static VehicleDefinition Load(string name) =>
         VehicleDefinition.FromJson(Resource($"vehicles.{name}.json") ?? throw new FileNotFoundException(name));
 
+    /// <summary>The ids of the built-in routes, in alphabetical order.</summary>
+    private static string[] Routes() => typeof(Main).Assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith("routes.") && n.EndsWith(".json"))
+        .Select(n => n["routes.".Length..^".json".Length])
+        .Order(StringComparer.Ordinal)
+        .ToArray();
+
     private static TerrainGrid LoadTerrain()
     {
-        using var stream = typeof(Main).Assembly.GetManifestResourceStream($"terrain.{Route}")
-            ?? throw new FileNotFoundException(Route);
+        using var stream = typeof(Main).Assembly.GetManifestResourceStream($"terrain.{_routeId}")
+            ?? throw new FileNotFoundException(_routeId);
         return TerrainGrid.Read(stream);
     }
 
     /// <summary>The generated network, then the community corrections, then those on this computer.</summary>
     private static NetworkData LoadNetwork()
     {
-        var data = NetworkData.FromJson(Resource($"routes.{Route}.json") ?? throw new FileNotFoundException(Route));
-        if (Resource($"overrides.{Route}.json") is { } community)
+        var data = NetworkData.FromJson(Resource($"routes.{_routeId}.json") ?? throw new FileNotFoundException(_routeId));
+        if (Resource($"overrides.{_routeId}.json") is { } community)
             data = data.Apply(NetworkOverrides.FromJson(community));
 
-        var local = ProjectSettings.GlobalizePath($"user://overrides/{Route}.json");
+        var local = ProjectSettings.GlobalizePath($"user://overrides/{_routeId}.json");
         if (!File.Exists(local)) return data;
         try
         {

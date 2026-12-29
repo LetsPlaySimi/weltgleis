@@ -20,28 +20,44 @@ dotnet run --project tools/Weltgleis.Import -- area.json content/routes/my-route
   --dem data/dem/nrw --download
 ```
 
-`--dem` adds heights and landscape from a folder with terrain model tiles. `--download` fetches the missing
-tiles (about 2 MB per square kilometre). Without `--dem` the route is flat.
+`--dem` adds heights and landscape from a folder with terrain model tiles, `--source` names where they come
+from (see below, default `nrw`). `--download` fetches the missing tiles (about 2 MB per square kilometre).
+Without `--dem` the route is flat. `--margin` sets how far the landscape reaches from the track (default 600 m).
 
-The game currently always loads the Mönchengladbach – Rheydt route; choosing among routes is still to come.
+`--water` adds rivers and lakes from a second Overpass answer:
+
+```sh
+curl -o water.json -A weltgleis-import https://overpass-api.de/api/interpreter --data-urlencode \
+  'data=[out:json][timeout:90];(way["natural"="water"](50.045,7.70,50.165,7.80);relation["natural"="water"](50.045,7.70,50.165,7.80););out geom;'
+```
+
+Every `.json` file in `content/routes/` is built into the game. F3 switches between them, and
+`godot-mono --path game -- --route <file name without .json>` starts with a particular one.
 
 ## Heights and landscape
 
-The heights come from DGM1, the 1 m terrain model of Geobasis NRW
-([download](https://www.opengeodata.nrw.de/produkte/geobasis/hm/dgm1_tiff/dgm1_tiff/),
-[dl-de/zero-2.0](https://www.govdata.de/dl-de/zero-2-0)). Only North Rhine-Westphalia is supported so far.
+The heights come from DGM1, the 1 m terrain model of the German state surveys. Two states are supported:
+
+| `--source` | State | Download | Licence |
+|------------|-------|----------|---------|
+| `nrw` | North Rhine-Westphalia | [Geobasis NRW](https://www.opengeodata.nrw.de/produkte/geobasis/hm/dgm1_tiff/dgm1_tiff/) | [dl-de/zero-2.0](https://www.govdata.de/dl-de/zero-2-0) |
+| `rp` | Rhineland-Palatinate | [LVermGeoRP](https://geobasis-rlp.de/data/dgm1/current/tif/) | [dl-de/by-2-0](https://www.govdata.de/dl-de/by-2-0), must be credited |
 
 - In the route file every way has `ground`: heights above sea level in metres, evenly spaced from its first to
   its last node, about every 5 m. `originHeight` is the height that is zero in the scene. The game derives the
   height of the rails from these (see [physics.md](physics.md#height-of-the-track)).
-- `<route>.terrain` next to it holds the landscape up to 600 m from the track: gzip, little endian, the bytes
+- `<route>.terrain` next to it holds the landscape around the track, in cells of 5 m (10 m for areas over 40 km²): gzip, little endian, the bytes
   `WGTG`, then `minX`, `minZ`, `cell` (float64, metres, x east and z south), `columns`, `rows` (int32), `base`
   (float32, metres above sea level), then one int16 per cell corner, row by row from north to south: decimetres
-  above `base`, each stored as the difference to the value before it. -32768 means no data.
+  above `base`, each stored as the difference to the value before it. -32768 means no data. If there is water,
+  one bit per cell corner follows, in the same order, lowest bit first. The height of a water corner is the
+  level of the water; the game digs the bed 1.5 m below it (an estimate, only for the looks).
 - `walls` in the route file lists retaining walls. The import finds them in the terrain model: where the ground
   next to the line drops or rises faster than 1:1, too steep for an earth bank, a wall holds it. Each point is
   x, z, height of the foot and height of the top (metres above sea level). Seen along the points, the track is
   on the left. With `cut` the wall holds back higher ground beside the track, otherwise it holds up the track.
+- Ways with `tunnel` become vaults with a portal at each end; tracks up to 6.5 m apart share one bore. Where the
+  measured hill is too thin to hide a tunnel, the game puts earth over it.
 
 ## Corrections
 
@@ -58,8 +74,8 @@ Objects keep their OpenStreetMap id, so corrections survive a new import as long
 
 ## What the import does not have yet
 
-- Heights outside North Rhine-Westphalia, water, land use, buildings. Bridges are plain decks on piers, tunnels
-  have no portals yet.
+- Heights outside North Rhine-Westphalia and Rhineland-Palatinate, land use, buildings, streams drawn only as
+  lines. Bridges are plain decks on piers, all portals look the same.
 - Signals, platforms and level crossings.
 - Where OpenStreetMap has no speed limit, the game shows "unknown".
 

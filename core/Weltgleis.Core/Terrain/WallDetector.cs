@@ -37,7 +37,9 @@ public static class WallDetector
                     var along = graph[chain[Math.Min(i + 1, chain.Count - 1)]] - graph[chain[Math.Max(i - 1, 0)]];
                     var forward = along * (1 / Math.Max(along.Length, 1e-9));
                     right[i] = new Point(-forward.Z, forward.X);
-                    finds[i] = At(graph, index, ground, chain[i], forward, side);
+                    // Inside a tunnel the hill is above the track, not beside it.
+                    var inTunnel = graph.Neighbours(chain[i]).Any(n => graph.Way(chain[i], n).Tunnel);
+                    finds[i] = inTunnel ? null : At(graph, index, ground, chain[i], forward, side);
                 }
                 var under = chain.Select(point =>
                     ground(graph[point].X, graph[point].Z) - graph.Data.OriginHeight - graph.Height(point) ?? 0).ToArray();

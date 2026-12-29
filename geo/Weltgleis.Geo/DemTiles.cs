@@ -4,17 +4,18 @@ using BitMiracle.LibTiff.Classic;
 namespace Weltgleis.Geo;
 
 /// <summary>
-/// The 1 m terrain model of North Rhine-Westphalia (DGM1, Geobasis NRW, dl-de/zero-2.0): GeoTIFF tiles of
+/// A folder with tiles of a German 1 m terrain model (DGM1): GeoTIFF tiles of
 /// 1000 x 1000 heights in UTM 32N, named after the kilometre of their south-west corner.
 /// </summary>
 public sealed partial class DemTiles
 {
-    private const string Source = "https://www.opengeodata.nrw.de/produkte/geobasis/hm/dgm1_tiff/dgm1_tiff/";
+    private readonly DemSource _source;
     private const int Size = 1000;
     private const float NoData = -9999;
 
     private readonly Dictionary<(int, int), string> _files = [];
     private readonly Dictionary<(int, int), float[]?> _loaded = [];
+    public DemSource Source => _source;
 
     /// <summary>GeoTIFF tags that the TIFF library does not know would otherwise be reported for every tile.</summary>
     private sealed class QuietHandler : TiffErrorHandler
@@ -25,8 +26,9 @@ public sealed partial class DemTiles
 
     static DemTiles() => Tiff.SetErrorHandler(new QuietHandler());
 
-    public DemTiles(string folder)
+    public DemTiles(string folder, DemSource? source = null)
     {
+        _source = source ?? DemSource.NorthRhineWestphalia;
         Folder = folder;
         Directory.CreateDirectory(folder);
         foreach (var file in Directory.GetFiles(folder, "*.tif"))
@@ -43,8 +45,9 @@ public sealed partial class DemTiles
         if (missing.Count == 0) return 0;
         using var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.ParseAdd("weltgleis-import");
-        var index = await http.GetStringAsync(Source + "index.json");
+        var index = await http.GetStringAsync(_source.Index);
         var names = TileName().Matches(index)
+            .DistinctBy(m => (m.Groups[1].Value, m.Groups[2].Value))
             .ToDictionary(m => (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)), m => m.Value);
 
         var fetched = 0;
@@ -52,11 +55,11 @@ public sealed partial class DemTiles
         {
             if (!names.TryGetValue(tile, out var name))
             {
-                log($"No height tile for {tile.East}/{tile.North}: outside North Rhine-Westphalia.");
+                log($"No height tile for {tile.East}/{tile.North} from this source.");
                 continue;
             }
             var target = Path.Combine(Folder, name);
-            await File.WriteAllBytesAsync(target + ".part", await http.GetByteArrayAsync(Source + name));
+            await File.WriteAllBytesAsync(target + ".part", await http.GetByteArrayAsync(_source.Folder + name));
             File.Move(target + ".part", target, overwrite: true);
             _files[tile] = target;
             fetched++;
@@ -109,6 +112,6 @@ public sealed partial class DemTiles
         return result;
     }
 
-    [GeneratedRegex(@"dgm1_32_(\d+)_(\d+)_1_nw_\d+\.tif")]
+    [GeneratedRegex(@"dgm1_32_(\d+)_(\d+)_1_(?:nw|rp)_\d+\.tif")]
     private static partial Regex TileName();
 }

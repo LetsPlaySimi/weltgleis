@@ -17,14 +17,7 @@ public partial class BridgeView : Node3D
         var piers = new List<Transform3D>();
         var sincePier = 0.0;
         bool OnBridge(int point) => graph.Neighbours(point).Any(n => graph.Way(point, n).Bridge);
-        var cells = Enumerable.Range(0, graph.Count).ToLookup(i => Cell(graph[i].X, graph[i].Z));
-        bool TrackAt(Vector3 place)
-        {
-            var (x, z) = Cell(place.X, place.Z);
-            return Enumerable.Range(x - 1, 3).Any(cx => Enumerable.Range(z - 1, 3).Any(cz => cells[(cx, cz)].Any(i =>
-                new Vector2((float)graph[i].X - place.X, (float)graph[i].Z - place.Z).Length() < 2.4f
-                && Mathf.Abs((float)graph.Height(i) - place.Y) < 2)));
-        }
+        var tracks = new TrackLookup(graph);
 
         for (var a = 0; a < graph.Count; a++)
         {
@@ -41,7 +34,7 @@ public partial class BridgeView : Node3D
                 Part(5.4f, 0.6f, 0, -1.25f);
                 // No parapet towards a neighbouring track: tracks side by side share one deck.
                 foreach (var side in new[] { -2.75f, 2.75f })
-                    if (!TrackAt(middle + basis.X * side))
+                    if (!tracks.TrackAt(middle + basis.X * side))
                         Part(0.25f, 1.1f, side, -0.55f);
 
                 sincePier += length;
@@ -76,8 +69,6 @@ public partial class BridgeView : Node3D
         Add(deck, concrete);
         Add(piers, concrete);
     }
-
-    private static (int, int) Cell(double x, double z) => ((int)System.Math.Floor(x / 10), (int)System.Math.Floor(z / 10));
 
     private void Add(List<Transform3D> boxes, Material material)
     {

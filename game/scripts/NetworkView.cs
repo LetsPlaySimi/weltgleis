@@ -16,8 +16,10 @@ public partial class NetworkView : Node3D
     {
         TrackMesh.AddScenery(this, flatGround: false);
         var shaper = new TerrainShaper(terrain, line.Graph);
-        AddChild(new TerrainView(terrain, shaper, line.Graph));
+        var start = line.PoseAt(train.Position);
+        AddChild(new TerrainView(terrain, shaper, line.Graph, new Vector3((float)start.X, 0, (float)start.Z)));
         AddChild(new BridgeView(line.Graph, shaper));
+        AddChild(new TunnelView(line.Graph, shaper));
         AddChild(new WallView(line.Graph.Data.Walls ?? [], line.Graph.Data.OriginHeight));
         foreach (var chain in line.Graph.Chains())
             TrackMesh.AddPath(this, Poses(line.Graph, chain), toFlatGround: false);

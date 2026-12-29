@@ -81,7 +81,7 @@ public static class Catenary
         }
 
         /// <summary>Position, unit direction and link of a chain at a distance along it.</summary>
-        private (Point At, double Height, Point Forward, bool Electrified) Locate(int c, double distance)
+        private (Point At, double Height, Point Forward, WayData Way) Locate(int c, double distance)
         {
             var (chain, along) = (_chains[c], _distances[c]);
             var i = Array.BinarySearch(along, distance);
@@ -92,14 +92,15 @@ public static class Catenary
             var t = step == 0 ? 0 : Math.Clamp((distance - along[i]) / step, 0, 1);
             var direction = _graph[b] - _graph[a];
             return (_graph[a] + direction * t, _graph.Height(a) + (_graph.Height(b) - _graph.Height(a)) * t,
-                direction * (1 / Math.Max(direction.Length, 1e-9)), _graph.Way(a, b).Electrified);
+                direction * (1 / Math.Max(direction.Length, 1e-9)), _graph.Way(a, b));
         }
 
         private void Support(int c, double distance)
         {
             _supports[c].Add(distance);
-            var (at, rail, forward, electrified) = Locate(c, distance);
-            if (!electrified) return;
+            var (at, rail, forward, way) = Locate(c, distance);
+            // In a tunnel the wire hangs from the roof; there are no masts to draw.
+            if (!way.Electrified || way.Tunnel) return;
             var right = new Point(-forward.Z, forward.X);
 
             // Tracks on another level, for example on a bridge above, do not share a portal.
@@ -175,12 +176,12 @@ public static class Catenary
                 (Position Contact, Position Carrier, bool Electrified) Sample(int k)
                 {
                     var t = (double)k / steps;
-                    var (at, rail, forward, electrified) = Locate(c, from + (to - from) * t);
+                    var (at, rail, forward, way) = Locate(c, from + (to - from) * t);
                     // The contact wire zigzags so that it wears the pantograph evenly.
                     var side = Stagger * (span % 2 == 0 ? 1 : -1) * (1 - 2 * t);
                     var contact = new Position(at.X - forward.Z * side, rail + ContactHeight, at.Z + forward.X * side);
                     var carrier = new Position(at.X, rail + ContactHeight + SystemHeight - 4 * Sag * t * (1 - t), at.Z);
-                    return (contact, carrier, electrified);
+                    return (contact, carrier, way.Electrified);
                 }
 
                 var last = Sample(0);
