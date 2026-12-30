@@ -67,7 +67,8 @@ godot-mono --path game
 "Vehicles" in the main menu downloads locomotives and coaches, livery by livery, from
 [weltgleis-trains](https://github.com/LetsPlaySimi/weltgleis-trains). A click on a route then leads to a track where you put your
 train together: click vehicles or drag them there, turn them around, change their livery. The front is on the left. V changes
-the train while driving. Without any downloads there are a few plain test vehicles.
+the train while driving. Without any downloads there are a few plain test vehicles. How to bring in your own 3D models is described
+in [docs/train-format.md](docs/train-format.md).
 
 Options after `--`: `--lan` allows a tablet to connect (see [docs/api.md](docs/api.md)),
 `--route my-rheydt-hauptbahnhof-aachen-hauptbahnhof` starts on a route you have made, without the menu; the names are in `routes/` in the

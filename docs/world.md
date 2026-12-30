@@ -84,6 +84,7 @@ In the user folder of the game (`~/.local/share/godot/app_userdata/Weltgleis` on
   [editor](editor.md). Nothing else has a copy of `projects/` until you share them.
 
 - `trains/`: downloaded [vehicles and liveries](train-format.md), and the train you put together last (`train.json`).
+- `my-vehicles/`: vehicles that you are [working on](train-format.md#trying-it-out).
 
 ## Scenery
 
