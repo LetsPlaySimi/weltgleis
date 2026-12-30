@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Weltgleis.Core.Cabin;
+using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
 
@@ -48,6 +50,7 @@ public static partial class TrainChecker
         Need(IsSource(info.Source), "The source of the vehicle is empty or too long.");
         var model = Read(VehicleFiles.Model) is { } content ? CheckModel(content, physics) : null;
         var hasModel = File.Exists(Path.Combine(folder, VehicleFiles.Model));
+        CheckCab(model);
         Need(physics.TopSpeed is not null, "physics.json does not say how fast the vehicle may run (maxSpeed).");
 
         var liveries = new DirectoryInfo(Path.Combine(folder, VehicleInfo.Liveries));
@@ -71,6 +74,29 @@ public static partial class TrainChecker
             Need(SizeOf(path) <= VehicleFiles.LargestArchive, $"{name} is larger than {VehicleFiles.LargestArchive / 1_000_000} MB.");
         }
         return problems;
+
+        void CheckCab(ModelOutline? outline)
+        {
+            if (!File.Exists(Path.Combine(folder, CabDefinition.FileName))) return;
+            if (Load(folder, CabDefinition.FileName, text => CabDefinition.FromJson(text, strict: true), problems) is not { } cab) return;
+            var wrong = cab.Problems();
+            foreach (var problem in wrong) Need(false, $"{CabDefinition.FileName}: {problem}");
+            // Formulas and names of variables show when it is connected to a train.
+            if (wrong.Count == 0) foreach (var problem in new Cab(cab, WorldVariables.Example()).Problems) Need(false, $"{CabDefinition.FileName}: {problem}");
+            foreach (var picture in cab.Pictures())
+            {
+                if (!File.Exists(Path.Combine(folder, picture))) Need(false, $"{picture} is missing.");
+                else Read(picture);
+            }
+            Need(physics.Cabs != Cabs.None, $"physics.json says that the vehicle has no cabs, but there is a {CabDefinition.FileName}.");
+            if (!File.Exists(Path.Combine(folder, VehicleFiles.Model))) Need(false, $"A {CabDefinition.FileName} is of no use without a {VehicleFiles.Model}.");
+            if (outline is null) return;
+            foreach (var end in physics.Cabs == Cabs.Both ? new[] { VehicleFiles.FrontCab, VehicleFiles.RearCab } : [VehicleFiles.FrontCab])
+            {
+                if (outline.Below(end) is not { } parts) Need(false, $"{VehicleFiles.Model} has no {end} with the parts of the cab in it.");
+                else foreach (var part in cab.Parts().Where(p => !parts.Any(n => CabDefinition.IsPart(n, p)))) Need(false, $"{VehicleFiles.Model}: there is no {part} in {end}.");
+            }
+        }
 
         long SizeOf(DirectoryInfo place) => place.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
 
@@ -109,9 +135,9 @@ public static partial class TrainChecker
             Need(width is > 1.5f and < 4, $"{VehicleFiles.Model} is {width:0.00} m wide.");
             Need(Math.Abs(low.Z + high.Z) / 2 < 0.3 && Math.Abs(low.X + high.X) / 2 < 0.3, $"{VehicleFiles.Model}: the origin has to be in the middle of the vehicle.");
             Need(low.Y is > -0.1f and < 0.3f, $"{VehicleFiles.Model}: the lowest point is {low.Y:0.00} m high. The top of the rails has to be at 0.");
-            var (front, rear) = (outline.Nodes.Count(n => n == VehicleFiles.FrontBogie), outline.Nodes.Count(n => n == VehicleFiles.RearBogie));
+            var (front, rear) = (outline.Nodes.Count(n => n.Name == VehicleFiles.FrontBogie), outline.Nodes.Count(n => n.Name == VehicleFiles.RearBogie));
             Need(front == rear && front <= 1, $"{VehicleFiles.Model} needs one {VehicleFiles.FrontBogie} and one {VehicleFiles.RearBogie}, or none of them.");
-            Need(front == 0 || outline.Nodes.Any(n => n.StartsWith(VehicleFiles.Axle, StringComparison.Ordinal)), $"{VehicleFiles.Model}: the bogies have no wheelsets ({VehicleFiles.Axle}_1, ...).");
+            Need(front == 0 || outline.Nodes.Any(n => n.Name.StartsWith(VehicleFiles.Axle, StringComparison.Ordinal)), $"{VehicleFiles.Model}: the bogies have no wheelsets ({VehicleFiles.Axle}_1, ...).");
             return outline;
         }
 
@@ -141,7 +167,11 @@ public static partial class TrainChecker
     private static void CheckFiles(DirectoryInfo folder, List<string> problems)
     {
         if (!PackChecker.IsId(folder.Name)) problems.Add($"{folder.Name}: ids may only have small letters, digits and single hyphens.");
-        Look(folder, "", [VehicleInfo.FileName, VehicleInfo.PhysicsName, VehicleFiles.Model, "README.md"], below => below == VehicleInfo.Liveries);
+        Look(folder, "", [VehicleInfo.FileName, VehicleInfo.PhysicsName, VehicleFiles.Model, CabDefinition.FileName, "README.md"], below => below is VehicleInfo.Liveries or "cab");
+        var pictures = new DirectoryInfo(Path.Combine(folder.FullName, "cab"));
+        if (problems.Count == 0 && pictures.Exists)
+            foreach (var entry in pictures.EnumerateFileSystemInfos())
+                if (entry.LinkTarget is not null || entry is DirectoryInfo || !CabDefinition.IsPicture($"cab/{entry.Name}")) problems.Add($"cab/{entry.Name} does not belong there. Pictures for screens are called like cab/arrow.png.");
         var liveries = new DirectoryInfo(Path.Combine(folder.FullName, VehicleInfo.Liveries));
         if (problems.Count > 0 || !liveries.Exists) return;
         Look(liveries, VehicleInfo.Liveries + "/", [], PackChecker.IsId);

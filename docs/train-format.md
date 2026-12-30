@@ -9,6 +9,7 @@ vehicles/class-101/
   model.glb                    the 3D model with its textures inside
   vehicle.json                 name, kind, authors, licence
   physics.json                 mass, brakes, drive and measures, see vehicle-format.md
+  cab.json, cab/               what the levers and screens in the cab do, see cab-format.md (can be left out)
   liveries/
     wb-traffic-red/
       livery.json              name, authors, licence
@@ -32,8 +33,9 @@ its files are called after (`.png`, `.jpg` or `.webp`). So a new livery needs no
    the game rolls them. Without any of these names the whole model stays rigid, on simple bogies of the game.
 4. **Materials:** Principled BSDF with pictures for base colour, normal, roughness and metallic. Call the one that liveries change
    `paint` or the like: small letters, digits, `-` and `_`. Glass can be transparent (alpha).
-5. **Pantographs** are part of the body. The contact wire is 5.5 m above the rails.
-6. **Export:** File > Export > glTF 2.0, format *glTF Binary (.glb)*, "+Y Up" on, compression (Draco) off.
+5. **Cab:** levers, buttons, gauges and screens can work, see [cab-format.md](cab-format.md). Without that the driver sits in a plain cab.
+6. **Pantographs** are part of the body. The contact wire is 5.5 m above the rails.
+7. **Export:** File > Export > glTF 2.0, format *glTF Binary (.glb)*, "+Y Up" on, compression (Draco) off.
 
 At most 150 000 triangles, 4096 pixels for the side of a texture and 40 MB. Usually 20 000 to 60 000 triangles and textures of 2048 or
 4096 pixels are enough, since the vehicle may be in the train ten times. The game makes simpler versions for the distance, compresses

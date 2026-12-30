@@ -1,3 +1,4 @@
+using Weltgleis.Core.Simulation;
 using Weltgleis.Geo.Packs;
 using Weltgleis.Geo.Trains;
 
@@ -7,6 +8,8 @@ using Weltgleis.Geo.Trains;
 //   build <folder> <output>        an archive for each pack, and the index
 //   check-trains <folder>          one vehicle, or a folder with several of them
 //   build-trains <folder> <output> an archive for each vehicle and each livery, and the index
+
+//   variables                      everything that a cab can show or set
 
 switch (args)
 {
@@ -22,8 +25,12 @@ switch (args)
         var vehicles = TrainIndex.Build(folder, output).Vehicles;
         Console.WriteLine($"{vehicles.Length} vehicles in {vehicles.Sum(v => v.Liveries.Length)} liveries, {vehicles.Sum(v => v.Size + v.Liveries.Sum(l => l.Size)) / 1e6:0.0} MB");
         return 0;
+    case ["variables"]:
+        foreach (var v in WorldVariables.Example().All)
+            Console.WriteLine($"{v.Name,-36} {v.Kind.ToString().ToLowerInvariant(),-8} {v.Unit,-9} {(v.IsWritable ? $"can be set, {v.Minimum:0.##} to {v.Maximum:0.##}" : "")}".TrimEnd());
+        return 0;
     default:
-        Console.Error.WriteLine("Usage: check[-trains] <folder> | build[-trains] <folder with packs or vehicles> <output folder>");
+        Console.Error.WriteLine("Usage: check[-trains] <folder> | build[-trains] <folder with packs or vehicles> <output folder> | variables");
         return 2;
 }
 
