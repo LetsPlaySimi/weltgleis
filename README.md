@@ -49,7 +49,8 @@ them. The "Route Creator" then makes a route from any station to any other over 
 in the main menu. How that works and where it is rough is described in [docs/world.md](docs/world.md).
 
 A route is real track from OpenStreetMap on real terrain, with catenary, bridges, walls, tunnels, water, level crossings
-and signals. Woods, fields, parks, towns, roads and station platforms are where the map has them, as simple placeholders.
+and signals. Woods, fields, parks, towns, roads and station platforms are where the map has them. "Settings" in the main menu
+chooses how detailed all this looks, from plain colours to textured models, see [docs/models.md](docs/models.md#settings).
 While driving, M opens the map, where a click sets another destination, and Esc leads back to the menu.
 
 The signals (German H/V and Ks) work with a simple [block system](docs/signals.md): they clear for your route, go

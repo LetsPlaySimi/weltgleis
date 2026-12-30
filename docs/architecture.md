@@ -12,6 +12,8 @@
 | `api/` | Local HTTP and WebSocket server. | version 1 |
 | `tools/` | Command line tools. | importer, pack checker |
 
+What the things beside the line are made of, and why no two places look the same, is described in [models.md](models.md).
+
 ## Principles
 
 1. **The train is not an engine physics body.** It moves along the track curve, computed in `core/`
