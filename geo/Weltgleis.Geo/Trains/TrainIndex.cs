@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Weltgleis.Core.Vehicles;
@@ -6,7 +7,8 @@ using Weltgleis.Geo.Packs;
 namespace Weltgleis.Geo.Trains;
 
 /// <summary>A livery as the game can download it.</summary>
-public sealed record LiveryEntry(string Id, string Name, string[] Authors, string License, Paint Paint, string File, long Size, string Hash);
+/// <param name="Picture">Name of a picture from the side, beside the index, for vehicles with a model.</param>
+public sealed record LiveryEntry(string Id, string Name, string[] Authors, string License, Paint? Paint, string? Picture, string File, long Size, string Hash);
 
 /// <summary>A vehicle as the game can download it. It is of use only together with one of its liveries.</summary>
 /// <param name="Format">Of the vehicle. The game skips what is newer than itself.</param>
@@ -19,8 +21,13 @@ public sealed record VehicleEntry(string Id, string Name, string Description, Ve
     public bool IsKnownFormat => Format == VehicleInfo.CurrentFormat;
 
     internal bool IsValid => PackChecker.IsId(Id) && Name is not null && Authors is not null && File == PackArchive.NameOf(Id, Hash) && Shape is { IsPossible: true }
-        && Liveries is not null && Liveries.All(l => l is { Name: not null, Authors: not null, Paint: not null } && PackChecker.IsId(l.Id)
-            && l.File == PackArchive.NameOf(TrainArchive.KeyOf(Id, l.Id), l.Hash) && TrainChecker.IsPaint(l.Paint));
+        && Liveries is not null && Liveries.All(l => l is { Name: not null, Authors: not null } && PackChecker.IsId(l.Id)
+            && l.File == PackArchive.NameOf(VehicleFiles.KeyOf(Id, l.Id), l.Hash) && (l.Paint is null || TrainChecker.IsPaint(l.Paint))
+            && (l.Picture is null ? l.Paint is not null : l.Picture.StartsWith(VehicleFiles.KeyOf(Id, l.Id) + "-", StringComparison.Ordinal) && IsPicture(l.Picture)));
+
+    // The name goes into a path, and carries the checksum.
+    private static bool IsPicture(string name) => name.Length < 200 && name.EndsWith(".png", StringComparison.Ordinal) && name[..^4].All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c is '-' or '.')
+        && name.Length > 16 && name[^17] == '-';
 }
 
 /// <summary>The list of all vehicles and liveries.</summary>
@@ -53,6 +60,8 @@ public sealed record TrainIndex(int Format, VehicleEntry[] Vehicles)
         }
     }
 
+    internal static string PictureHash(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content))[..12];
+
     private sealed record Raw(int Format, JsonElement[]? Vehicles);
 
     /// <summary>Packs every folder below <paramref name="vehicles"/> and writes the index beside the archives.</summary>
@@ -61,9 +70,9 @@ public sealed record TrainIndex(int Format, VehicleEntry[] Vehicles)
         Directory.CreateDirectory(output);
         (string File, long Size, string Hash) Archive(string folder, string key)
         {
-            var hash = PackArchive.Hash(folder, TrainArchive.IsPart);
+            var hash = PackArchive.Hash(folder, VehicleFiles.IsPart);
             var file = PackArchive.NameOf(key, hash);
-            PackArchive.Create(folder, Path.Combine(output, file), TrainArchive.IsPart);
+            PackArchive.Create(folder, Path.Combine(output, file), VehicleFiles.IsPart);
             return (file, new FileInfo(Path.Combine(output, file)).Length, hash);
         }
 
@@ -74,8 +83,15 @@ public sealed record TrainIndex(int Format, VehicleEntry[] Vehicles)
             var liveries = Directory.EnumerateDirectories(Path.Combine(folder, VehicleInfo.Liveries)).Order(StringComparer.Ordinal).Select(path =>
             {
                 var livery = LiveryInfo.FromJson(File.ReadAllText(Path.Combine(path, LiveryInfo.FileName)));
-                var (name, bytes, checksum) = Archive(path, TrainArchive.KeyOf(info.Id, livery.Id));
-                return new LiveryEntry(livery.Id, livery.Name, livery.Authors, livery.License, livery.Paint, name, bytes, checksum);
+                var (name, bytes, checksum) = Archive(path, VehicleFiles.KeyOf(info.Id, livery.Id));
+                string? picture = null;
+                if (File.Exists(Path.Combine(path, VehicleFiles.Left)))
+                {
+                    var content = File.ReadAllBytes(Path.Combine(path, VehicleFiles.Left));
+                    picture = $"{VehicleFiles.KeyOf(info.Id, livery.Id)}-{PictureHash(content)}.png";
+                    File.WriteAllBytes(Path.Combine(output, picture), content);
+                }
+                return new LiveryEntry(livery.Id, livery.Name, livery.Authors, livery.License, livery.Paint, picture, name, bytes, checksum);
             }).ToArray();
             var (file, size, hash) = Archive(folder, info.Id);
             return new VehicleEntry(info.Id, info.Name, info.Description, info.Kind, info.Authors, info.License, info.Format, VehicleShape.Of(physics),
@@ -85,14 +101,4 @@ public sealed record TrainIndex(int Format, VehicleEntry[] Vehicles)
         File.WriteAllText(Path.Combine(output, FileName), index.ToJson());
         return index;
     }
-}
-
-/// <summary>What the archives of vehicles and liveries are called and may contain.</summary>
-public static class TrainArchive
-{
-    /// <summary>A name for a livery of a vehicle. Ids have no dots, so it cannot be mistaken for a vehicle.</summary>
-    public static string KeyOf(string vehicle, string livery) => $"{vehicle}.{livery}";
-
-    // Only files directly in the folder: the liveries of a vehicle have archives of their own.
-    internal static bool IsPart(string path) => path is VehicleInfo.FileName or VehicleInfo.PhysicsName or LiveryInfo.FileName;
 }

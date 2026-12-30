@@ -121,12 +121,12 @@ public static class PackArchive
     }
 
     /// <summary>Unpacks into a new folder. Throws if it is not exactly what the index promised.</summary>
-    public static void Extract(string file, string folder, string hash, Func<string, bool>? isPart = null)
+    public static void Extract(string file, string folder, string hash, Func<string, bool>? isPart = null, long largest = PackFiles.LargestPack)
     {
         using (var zip = ZipFile.OpenRead(file))
         {
             if (zip.Entries.Count > MostFiles) throw new InvalidDataException("The pack has too many files.");
-            var left = PackFiles.LargestPack;
+            var left = largest;
             var buffer = new byte[81920];
             foreach (var entry in zip.Entries)
             {

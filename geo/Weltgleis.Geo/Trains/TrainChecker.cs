@@ -9,7 +9,7 @@ namespace Weltgleis.Geo.Trains;
 public static partial class TrainChecker
 {
     private const int LongestText = 60, LongestDescription = 1000, MostBands = 20;
-    private const double Highest = 6; // m above the rails
+    private const double Highest = 6, LengthTolerance = 0.5; // m
 
     [GeneratedRegex("^#[0-9a-f]{6}$")]
     private static partial Regex ColourPattern();
@@ -17,6 +17,8 @@ public static partial class TrainChecker
     private static bool IsColour(string? colour) => colour is not null && ColourPattern().IsMatch(colour);
     private static bool IsPlain(string? text, int longest) => text is not null && text.Length <= longest && !text.Any(c => char.IsControl(c) && c != '\n');
     private static bool IsName(string? text) => IsPlain(text, LongestText) && text!.Trim().Length > 0;
+
+    private static bool IsSource(string? text) => text is null || IsPlain(text, 500) && text.Trim().Length > 0;
 
     internal static bool IsPaint(Paint paint) => IsColour(paint.Body) && IsColour(paint.Roof) && IsColour(paint.Underframe) && IsColour(paint.TextColour)
         && IsPlain(paint.Text, LongestText) && paint.Bands is { Length: <= MostBands } bands
@@ -43,6 +45,9 @@ public static partial class TrainChecker
         CheckOrigin("The vehicle", info.Authors, info.License);
         Need(VehicleShape.Of(physics).IsPossible, "physics.json: length and running gear do not fit together.");
         Need(info.Kind != VehicleKind.Locomotive || physics.Drive is not null, "A locomotive needs a drive in physics.json.");
+        Need(IsSource(info.Source), "The source of the vehicle is empty or too long.");
+        var model = Read(VehicleFiles.Model) is { } content ? CheckModel(content, physics) : null;
+        var hasModel = File.Exists(Path.Combine(folder, VehicleFiles.Model));
         Need(physics.TopSpeed is not null, "physics.json does not say how fast the vehicle may run (maxSpeed).");
 
         var liveries = new DirectoryInfo(Path.Combine(folder, VehicleInfo.Liveries));
@@ -60,9 +65,70 @@ public static partial class TrainChecker
             Need(path.Name == livery.Id, $"{name}: the folder has to be called {livery.Id}, like the id.");
             Need(IsName(livery.Name), $"{name} needs a name of at most {LongestText} characters.");
             CheckOrigin(name, livery.Authors, livery.License);
-            Need(livery.Paint is not null && IsPaint(livery.Paint), $"{name}: the paint is impossible. Colours are like #1a2b3c, bands lie between 0 and {Highest} m.");
+            Need(IsSource(livery.Source), $"{name}: the source is empty or too long.");
+            if (hasModel) CheckLook(path, name, livery, model);
+            else Need(livery.Paint is not null && IsPaint(livery.Paint), $"{name}: without a {VehicleFiles.Model} the vehicle needs a paint. Colours are like #1a2b3c, bands lie between 0 and {Highest} m.");
+            Need(SizeOf(path) <= VehicleFiles.LargestArchive, $"{name} is larger than {VehicleFiles.LargestArchive / 1_000_000} MB.");
         }
         return problems;
+
+        long SizeOf(DirectoryInfo place) => place.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
+
+        // The content of a file that is fine by itself, or null.
+        byte[]? Read(string path)
+        {
+            var file = new FileInfo(Path.Combine(folder, path));
+            if (!file.Exists) return null;
+            if (file.Length > VehicleFiles.LargestFile)
+            {
+                Need(false, $"{path} is larger than {VehicleFiles.LargestFile / 1_000_000} MB.");
+                return null;
+            }
+            var bytes = File.ReadAllBytes(file.FullName);
+            var wrong = PackFiles.Problems(path, bytes, VehicleFiles.LargestFile).ToList();
+            foreach (var problem in wrong) Need(false, problem);
+            return wrong.Count == 0 ? bytes : null;
+        }
+
+        ModelOutline? CheckModel(byte[] bytes, VehicleDefinition vehicle)
+        {
+            ModelOutline outline;
+            try
+            {
+                outline = ModelOutline.Read(bytes);
+            }
+            catch (Exception e) when (e is JsonException or InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException or FormatException)
+            {
+                Need(false, $"{VehicleFiles.Model} is damaged.");
+                return null;
+            }
+            var (low, high) = (outline.Low, outline.High);
+            var (length, width) = (high.Z - low.Z, high.X - low.X);
+            Need(Math.Abs(length - vehicle.Length) <= LengthTolerance, $"{VehicleFiles.Model} is {length:0.00} m long and {width:0.00} m wide, but physics.json says {vehicle.Length:0.00} m long. "
+                + "Check the unit (metres), and that the vehicle lies along the Y axis in Blender.");
+            Need(width is > 1.5f and < 4, $"{VehicleFiles.Model} is {width:0.00} m wide.");
+            Need(Math.Abs(low.Z + high.Z) / 2 < 0.3 && Math.Abs(low.X + high.X) / 2 < 0.3, $"{VehicleFiles.Model}: the origin has to be in the middle of the vehicle.");
+            Need(low.Y is > -0.1f and < 0.3f, $"{VehicleFiles.Model}: the lowest point is {low.Y:0.00} m high. The top of the rails has to be at 0.");
+            var (front, rear) = (outline.Nodes.Count(n => n == VehicleFiles.FrontBogie), outline.Nodes.Count(n => n == VehicleFiles.RearBogie));
+            Need(front == rear && front <= 1, $"{VehicleFiles.Model} needs one {VehicleFiles.FrontBogie} and one {VehicleFiles.RearBogie}, or none of them.");
+            Need(front == 0 || outline.Nodes.Any(n => n.StartsWith(VehicleFiles.Axle, StringComparison.Ordinal)), $"{VehicleFiles.Model}: the bogies have no wheelsets ({VehicleFiles.Axle}_1, ...).");
+            return outline;
+        }
+
+        void CheckLook(DirectoryInfo path, string name, LiveryInfo livery, ModelOutline? outline)
+        {
+            Need(livery.Paint is null, $"{name}: the vehicle has a model, so the livery is made of textures. Remove the paint.");
+            foreach (var side in new[] { VehicleFiles.Left, VehicleFiles.Right })
+                Need(File.Exists(Path.Combine(path.FullName, side)), $"{name}: {side} is missing. The game makes it: see docs/train-format.md.");
+            foreach (var file in path.EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                var inside = Path.GetRelativePath(path.FullName, file.FullName).Replace('\\', '/');
+                if (inside == LiveryInfo.FileName) continue;
+                Read($"{name}/{inside}");
+                if (VehicleFiles.MaterialOf(inside) is { } material && outline is not null)
+                    Need(outline.Materials.Contains(material), $"{name}/{inside}: the model has no material called {material}, only {string.Join(", ", outline.Materials)}.");
+            }
+        }
 
         void CheckOrigin(string what, string[]? authors, string license)
         {
@@ -75,12 +141,20 @@ public static partial class TrainChecker
     private static void CheckFiles(DirectoryInfo folder, List<string> problems)
     {
         if (!PackChecker.IsId(folder.Name)) problems.Add($"{folder.Name}: ids may only have small letters, digits and single hyphens.");
-        Look(folder, "", [VehicleInfo.FileName, VehicleInfo.PhysicsName, "README.md"], below => below == VehicleInfo.Liveries);
+        Look(folder, "", [VehicleInfo.FileName, VehicleInfo.PhysicsName, VehicleFiles.Model, "README.md"], below => below == VehicleInfo.Liveries);
         var liveries = new DirectoryInfo(Path.Combine(folder.FullName, VehicleInfo.Liveries));
         if (problems.Count > 0 || !liveries.Exists) return;
         Look(liveries, VehicleInfo.Liveries + "/", [], PackChecker.IsId);
         if (problems.Count > 0) return;
-        foreach (var livery in liveries.GetDirectories()) Look(livery, $"{VehicleInfo.Liveries}/{livery.Name}/", [LiveryInfo.FileName], _ => false);
+        foreach (var livery in liveries.GetDirectories())
+        {
+            Look(livery, $"{VehicleInfo.Liveries}/{livery.Name}/", [LiveryInfo.FileName, VehicleFiles.Left, VehicleFiles.Right], below => below == VehicleFiles.Textures);
+            var textures = new DirectoryInfo(Path.Combine(livery.FullName, VehicleFiles.Textures));
+            if (!textures.Exists) continue;
+            foreach (var entry in textures.EnumerateFileSystemInfos())
+                if (entry.LinkTarget is not null || entry is DirectoryInfo || VehicleFiles.MaterialOf($"{VehicleFiles.Textures}/{entry.Name}") is null)
+                    problems.Add($"{VehicleInfo.Liveries}/{livery.Name}/{VehicleFiles.Textures}/{entry.Name} does not belong there. Textures are called like the material that they are for: paint.png.");
+        }
 
         void Look(DirectoryInfo place, string path, string[] files, Func<string, bool> isFolder)
         {

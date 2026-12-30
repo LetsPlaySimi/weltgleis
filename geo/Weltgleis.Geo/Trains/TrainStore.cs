@@ -4,14 +4,24 @@ using Weltgleis.Geo.Packs;
 
 namespace Weltgleis.Geo.Trains;
 
+/// <summary>A livery with the folder of its files, or null if it has none.</summary>
+public sealed record StockLivery(LiveryInfo Info, string? Folder);
+
 /// <summary>A vehicle that can be put into a train, with the liveries that are there for it.</summary>
-public sealed record StockVehicle(VehicleInfo Info, VehicleDefinition Definition, IReadOnlyList<LiveryInfo> Liveries);
+/// <param name="Folder">Where its files are, or null if it comes with the game and has none.</param>
+/// <param name="Own">Whether somebody is working on it, so it is not from the internet.</param>
+public sealed record StockVehicle(VehicleInfo Info, VehicleDefinition Definition, IReadOnlyList<StockLivery> Liveries, string? Folder, bool Own = false)
+{
+    /// <summary>The file with the model, or null if the vehicle has none.</summary>
+    public string? Model => Folder is not null && Path.Combine(Folder, VehicleFiles.Model) is var file && File.Exists(file) ? file : null;
+}
 
 /// <summary>
 /// The vehicles on this computer. Vehicles and liveries lie beside each other, each in a folder of its own with its
-/// checksum in a file next to it, so that liveries can come and go one by one.
+/// checksum in a file next to it, so that liveries can come and go one by one. Vehicles that the player is working on are
+/// in another folder, laid out like the repository.
 /// </summary>
-public sealed class TrainStore(string folder)
+public sealed class TrainStore(string folder, string own)
 {
     private const string PlanName = "train.json", MarkEnd = ".hash";
 
@@ -50,40 +60,44 @@ public sealed class TrainStore(string folder)
         set => Write(Path.Combine(folder, PlanName), JsonSerializer.Serialize(value, PackJson.Indented));
     }
 
-    /// <summary>The vehicles that have at least one livery.</summary>
+    /// <summary>All vehicles that have at least one livery. Own ones come first and take the place of downloaded ones.</summary>
     /// <param name="problems">Told about those that cannot be read.</param>
     public IReadOnlyList<StockVehicle> Vehicles(Action<string>? problems = null)
     {
         var keys = Keys();
-        var vehicles = new List<StockVehicle>();
-        foreach (var id in keys.Where(PackChecker.IsId))
+        var mine = !Directory.Exists(own) ? [] : Directory.GetDirectories(own).Where(d => PackChecker.IsId(Path.GetFileName(d))).ToList();
+        var vehicles = mine.Select(d => TryLoad(d, Path.Combine(d, VehicleInfo.Liveries) is var l && Directory.Exists(l) ? Directory.GetDirectories(l) : [], true)).OfType<StockVehicle>().ToList();
+        vehicles.AddRange(keys.Where(k => PackChecker.IsId(k) && vehicles.All(v => v.Info.Id != k))
+            .Select(id => TryLoad(FolderOf(id), keys.Where(k => k.StartsWith(id + ".", StringComparison.Ordinal)).Select(FolderOf), false)).OfType<StockVehicle>().ToList());
+        return vehicles.OrderByDescending(v => v.Own).ThenBy(v => v.Info.Kind).ThenBy(v => v.Info.Name, StringComparer.CurrentCulture).ToList();
+
+        StockVehicle? TryLoad(string place, IEnumerable<string> liveries, bool isOwn)
         {
             try
             {
-                var info = VehicleInfo.FromJson(File.ReadAllText(Path.Combine(FolderOf(id), VehicleInfo.FileName)));
-                var definition = VehicleDefinition.FromJson(File.ReadAllText(Path.Combine(FolderOf(id), VehicleInfo.PhysicsName)));
+                var info = VehicleInfo.FromJson(File.ReadAllText(Path.Combine(place, VehicleInfo.FileName)));
+                var definition = VehicleDefinition.FromJson(File.ReadAllText(Path.Combine(place, VehicleInfo.PhysicsName)));
                 if (!VehicleShape.Of(definition).IsPossible) throw new JsonException("Impossible measures.");
-                var liveries = keys.Where(k => k.StartsWith(id + ".", StringComparison.Ordinal))
-                    .Select(k => LiveryInfo.FromJson(File.ReadAllText(Path.Combine(FolderOf(k), LiveryInfo.FileName))))
-                    .Where(l => l.Paint is not null && TrainChecker.IsPaint(l.Paint)).OrderBy(l => l.Name, StringComparer.CurrentCulture).ToList();
-                if (liveries.Count > 0) vehicles.Add(new(info, definition, liveries));
+                var there = liveries.Select(l => new StockLivery(LiveryInfo.FromJson(File.ReadAllText(Path.Combine(l, LiveryInfo.FileName))), l))
+                    .Where(l => l.Info.Paint is null || TrainChecker.IsPaint(l.Info.Paint)).OrderBy(l => l.Info.Name, StringComparer.CurrentCulture).ToList();
+                return there.Count > 0 ? new(info, definition, there, place, isOwn) : null;
             }
             catch (Exception e) when (e is JsonException or IOException or InvalidOperationException or FormatException or UnauthorizedAccessException)
             {
-                problems?.Invoke($"The vehicle {id} cannot be read: {e.Message}");
+                problems?.Invoke($"The vehicle {Path.GetFileName(place)} cannot be read: {e.Message}");
+                return null;
             }
         }
-        return vehicles.OrderBy(v => v.Info.Kind).ThenBy(v => v.Info.Name, StringComparer.CurrentCulture).ToList();
     }
 
     public bool Has(string vehicle) => HashOf(vehicle) is not null;
-    public bool Has(string vehicle, string livery) => Has(vehicle) && HashOf(TrainArchive.KeyOf(vehicle, livery)) is not null;
+    public bool Has(string vehicle, string livery) => Has(vehicle) && HashOf(VehicleFiles.KeyOf(vehicle, livery)) is not null;
 
     /// <summary>Deletes a livery, and the vehicle with its last one.</summary>
     public void Remove(string vehicle, string livery)
     {
         if (!PackChecker.IsId(vehicle) || !PackChecker.IsId(livery)) return;
-        Delete(TrainArchive.KeyOf(vehicle, livery));
+        Delete(VehicleFiles.KeyOf(vehicle, livery));
         if (!Keys().Any(k => k.StartsWith(vehicle + ".", StringComparison.Ordinal))) Delete(vehicle);
     }
 
@@ -106,7 +120,7 @@ public sealed class TrainStore(string folder)
         if (Directory.Exists(fresh)) Directory.Delete(fresh, recursive: true);
         try
         {
-            PackArchive.Extract(archive, fresh, hash, TrainArchive.IsPart);
+            PackArchive.Extract(archive, fresh, hash, VehicleFiles.IsPart, VehicleFiles.LargestArchive);
             Delete(key);
             Directory.Move(fresh, FolderOf(key));
             Write(FolderOf(key) + MarkEnd, hash);
@@ -116,6 +130,22 @@ public sealed class TrainStore(string folder)
             if (Directory.Exists(fresh)) Directory.Delete(fresh, recursive: true);
         }
     }
+
+    // ---- Pictures for the list of downloads
+
+    /// <summary>The file with the picture of a livery that is not downloaded yet. It may not be there.</summary>
+    public string? PictureOf(LiveryEntry livery) => livery.Picture is null ? null : Path.Combine(folder, ".pictures", livery.Picture);
+
+    /// <summary>Deletes the pictures that the index does not name any more.</summary>
+    internal void TidyPictures()
+    {
+        var place = Path.Combine(folder, ".pictures");
+        if (!Directory.Exists(place)) return;
+        var wanted = Index.Vehicles.SelectMany(v => v.Liveries).Select(l => l.Picture).ToHashSet();
+        foreach (var file in Directory.GetFiles(place)) if (!wanted.Contains(Path.GetFileName(file))) File.Delete(file);
+    }
+
+    // ---- Files
 
     private IReadOnlyList<string> Keys() => !Directory.Exists(folder) ? [] : Directory.GetFiles(folder, "*" + MarkEnd)
         .Select(f => Path.GetFileName(f)[..^MarkEnd.Length]).Where(k => k.Split('.') is { Length: 1 or 2 } parts && parts.All(PackChecker.IsId) && Directory.Exists(FolderOf(k)))

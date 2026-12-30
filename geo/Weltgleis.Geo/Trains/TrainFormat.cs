@@ -10,7 +10,9 @@ public enum VehicleKind { Locomotive, Coach, Wagon }
 /// <summary>A horizontal band on the sides of a vehicle. Heights are in metres above the rails.</summary>
 public sealed record PaintBand(double From, double To, string Colour);
 
-/// <summary>The colours of a livery as #rrggbb. Later bands cover earlier ones.</summary>
+/// <summary>
+/// A stand-in for vehicles without a model: the game draws a box in these colours (#rrggbb). Later bands cover earlier ones.
+/// </summary>
 public sealed record Paint
 {
     public required string Body { get; init; }
@@ -37,6 +39,8 @@ public sealed record VehicleInfo
     public required string[] Authors { get; init; }
     /// <summary>SPDX name.</summary>
     public required string License { get; init; }
+    /// <summary>Where the model is from, if somebody else made it.</summary>
+    public string? Source { get; init; }
 
     public static VehicleInfo FromJson(string json, bool strict = false) => PackJson.Read<VehicleInfo>(json, strict);
 }
@@ -51,7 +55,10 @@ public sealed record LiveryInfo
     public required string Name { get; init; }
     public required string[] Authors { get; init; }
     public required string License { get; init; }
-    public required Paint Paint { get; init; }
+    /// <summary>Where the textures are from, if somebody else made them.</summary>
+    public string? Source { get; init; }
+    /// <summary>Only for vehicles without a model.</summary>
+    public Paint? Paint { get; init; }
 
     public static LiveryInfo FromJson(string json, bool strict = false) => PackJson.Read<LiveryInfo>(json, strict);
 }
