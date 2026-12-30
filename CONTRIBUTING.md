@@ -18,6 +18,11 @@ issues, pull requests, documentation and in-game source strings.
 - Use SI units in the simulation (metres, seconds, kilograms, newtons, pascals).
   Convert only for display, and put the unit in the name where it is not SI (`speedKmh`).
 
+## Stations and landscape
+
+These do not belong here but in [weltgleis-world](https://github.com/LetsPlaySimi/weltgleis-world). The easiest way is the
+[editor](docs/editor.md) in the game.
+
 ## Assets
 
 Binary assets use [Git LFS](https://git-lfs.com). Run `git lfs install` once before adding any.

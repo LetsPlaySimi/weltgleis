@@ -289,6 +289,9 @@ internal static class SceneryMesh
         }
     }
 
+    /// <summary>A plant one metre high and one metre wide.</summary>
+    public static ArrayMesh Plant(PlantKind kind) => Models.Of[kind];
+
     /// <summary>Collects flat faces. Corners go counterclockwise as seen from outside.</summary>
     public sealed class Builder
     {

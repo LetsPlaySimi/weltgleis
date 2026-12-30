@@ -155,6 +155,58 @@ public sealed class TerrainGrid
         }
     }
 
+    /// <summary>A copy with hand-made changes, applied one after the other. This grid stays as it is.</summary>
+    public TerrainGrid Apply(IReadOnlyList<GroundEdit> edits)
+    {
+        if (edits.All(e => e.Tool == GroundTool.Cover)) return this;
+        var values = (short[])_values.Clone();
+        var water = (bool[]?)_water?.Clone();
+        // In full precision, because many weak strokes add up.
+        var changed = new Dictionary<int, double>();
+        double At(int i) => changed.TryGetValue(i, out var height) ? height : _values[i] is var v && v != Missing ? Base + v / 10.0 : Base;
+        foreach (var edit in edits)
+        {
+            if (edit.Tool == GroundTool.Cover) continue;
+            // A stroke between the corners of a coarse grid still has to do something.
+            var radius = Math.Max(edit.Radius, Cell);
+            var (left, right) = (Math.Max(0, (int)Math.Ceiling((edit.At.X - radius - MinX) / Cell)), Math.Min(Columns - 1, (int)Math.Floor((edit.At.X + radius - MinX) / Cell)));
+            var (top, bottom) = (Math.Max(0, (int)Math.Ceiling((edit.At.Z - radius - MinZ) / Cell)), Math.Min(Rows - 1, (int)Math.Floor((edit.At.Z + radius - MinZ) / Cell)));
+            var stroke = new List<(int, double)>();
+            var reach = Math.Clamp((int)Math.Round(radius / 4 / Cell), 1, 6); // corners whose mean smooths
+            for (var row = top; row <= bottom; row++)
+                for (var column = left; column <= right; column++)
+                {
+                    var i = row * Columns + column;
+                    var distance = new Network.Point(MinX + column * Cell - edit.At.X, MinZ + row * Cell - edit.At.Z).Length;
+                    if (distance > radius) continue;
+                    if (edit.Tool == GroundTool.Water)
+                    {
+                        (water ??= new bool[values.Length])[i] = true;
+                        stroke.Add((i, edit.Amount));
+                        continue;
+                    }
+                    var (height, strength) = (At(i), LandscapeEdits.Strength(distance, radius));
+                    if (strength <= 0) continue;
+                    if (edit.Tool == GroundTool.Smooth)
+                    {
+                        var sum = 0.0;
+                        for (var r = row - reach; r <= row + reach; r++)
+                            for (var c = column - reach; c <= column + reach; c++)
+                                sum += At(Math.Clamp(r, 0, Rows - 1) * Columns + Math.Clamp(c, 0, Columns - 1));
+                        stroke.Add((i, height + (sum / ((2 * reach + 1) * (2 * reach + 1)) - height) * strength));
+                        continue;
+                    }
+                    var after = edit.Tool == GroundTool.Raise ? height + edit.Amount * strength : height + (edit.Amount - height) * strength;
+                    if (water is not null && after > height + 0.05) water[i] = false;
+                    stroke.Add((i, after));
+                }
+            foreach (var (i, height) in stroke) changed[i] = height;
+        }
+        foreach (var (i, height) in changed)
+            values[i] = (short)Math.Clamp(Math.Round((height - Base) * 10), short.MinValue + 1, short.MaxValue);
+        return new TerrainGrid(MinX, MinZ, Cell, Columns, Rows, Base, values) { _water = water };
+    }
+
     /// <summary>Bilinear height. Outside the grid the edge continues; where there is no data it is Base.</summary>
     public double Height(double x, double z)
     {

@@ -33,7 +33,10 @@ public partial class TerrainView : Node3D
     /// <summary>The content of a mesh. Made in the background; only handing it to the graphics card is not.</summary>
     internal sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, int[] Indices);
 
-    private sealed record Computed(Square Square, Shape Near, Shape Far, List<Vector3> Wet, SceneryMesh.Computed Scenery);
+    /// <summary>What the tiles are made from. It is replaced as a whole when somebody edits the landscape.</summary>
+    private sealed record Model(TerrainGrid Grid, TerrainShaper Shaper, Planting Planting, int Version);
+
+    private sealed record Computed(Square Square, int Version, Shape Near, Shape Far, List<Vector3> Wet, SceneryMesh.Computed Scenery);
 
     private sealed record TileMeshes(Vector3 Centre, ArrayMesh Near, ArrayMesh Far, ArrayMesh? Water);
 
@@ -42,7 +45,9 @@ public partial class TerrainView : Node3D
 
     private sealed class Work : Plan
     {
-        public required TerrainGrid Grid { get; init; }
+        private volatile Model _model = null!;
+        public required Model Model { get => _model; set => _model = value; }
+        public required Dictionary<(int, int), Square> Squares { get; init; }
         /// <summary>Starts to compute what is not needed at once.</summary>
         public required Action Continue { get; init; }
         public required Computed[] First { get; init; }
@@ -53,6 +58,51 @@ public partial class TerrainView : Node3D
     }
 
     private readonly Work _work;
+    private readonly Dictionary<(int, int), Node3D> _tiles = [];
+    // Tiles that were edited must not be covered by older ones that are still being computed.
+    private readonly Dictionary<(int, int), int> _newest = [];
+
+    /// <summary>Edited tiles, computed and ready to be shown.</summary>
+    public abstract class Revision;
+
+    private sealed class Revised(Model model, Computed[] tiles) : Revision
+    {
+        public Model Model => model;
+        public Computed[] Tiles => tiles;
+    }
+
+    /// <summary>Computes the tiles around some places again. Meant for the background, one at a time.</summary>
+    /// <param name="places">Circles in which something has changed.</param>
+    internal Revision Revise(TerrainGrid grid, TerrainShaper shaper, Planting planting, IReadOnlyCollection<(Point At, double Radius)> places)
+    {
+        const double beside = 45; // m, how far banks, roads and the shading reach beyond a change
+        var model = new Model(grid, shaper, planting, _work.Model.Version + 1);
+        var tiles = new HashSet<(int, int)>();
+        foreach (var (at, radius) in places)
+            for (var column = (int)Math.Floor((at.X - radius - beside - grid.MinX) / Tile); column <= (at.X + radius + beside - grid.MinX) / Tile; column++)
+                for (var row = (int)Math.Floor((at.Z - radius - beside - grid.MinZ) / Tile); row <= (at.Z + radius + beside - grid.MinZ) / Tile; row++)
+                    tiles.Add((column, row));
+        var squares = tiles.Select(t => _work.Squares.GetValueOrDefault(t)).OfType<Square>().ToList();
+        var computed = new Computed[squares.Count];
+        Parallel.For(0, squares.Count, i =>
+        {
+            var square = squares[i];
+            // Roads and brushes need a finer mesh than an empty meadow.
+            computed[i] = Compute(model, square with { NearSteps = Math.Max(square.NearSteps, 40) });
+        });
+        return new Revised(model, computed);
+    }
+
+    internal void Show(Revision revision)
+    {
+        var revised = (Revised)revision;
+        _work.Model = revised.Model;
+        foreach (var tile in revised.Tiles)
+        {
+            _newest[(tile.Square.Column, tile.Square.Row)] = tile.Version;
+            Show(tile);
+        }
+    }
 
     private static readonly StandardMaterial3D Ground =
         new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1 };
@@ -83,11 +133,16 @@ public partial class TerrainView : Node3D
 
     private void Show(Computed computed)
     {
-        var tile = Meshes(_work.Grid, computed);
-        SceneryMesh.Show(this, computed.Scenery, tile.Centre);
-        AddChild(new MeshInstance3D { Mesh = tile.Near, Position = tile.Centre, VisibilityRangeEnd = FarAway });
-        AddChild(new MeshInstance3D { Mesh = tile.Far, Position = tile.Centre, VisibilityRangeBegin = FarAway });
-        if (tile.Water is not null) AddChild(new MeshInstance3D { Mesh = tile.Water, Position = tile.Centre });
+        var key = (computed.Square.Column, computed.Square.Row);
+        if (computed.Version < _newest.GetValueOrDefault(key)) return;
+        if (_tiles.Remove(key, out var old)) old.QueueFree();
+        var node = _tiles[key] = new Node3D();
+        AddChild(node);
+        var tile = Meshes(_work.Model.Grid, computed);
+        SceneryMesh.Show(node, computed.Scenery, tile.Centre);
+        node.AddChild(new MeshInstance3D { Mesh = tile.Near, Position = tile.Centre, VisibilityRangeEnd = FarAway });
+        node.AddChild(new MeshInstance3D { Mesh = tile.Far, Position = tile.Centre, VisibilityRangeBegin = FarAway });
+        if (tile.Water is not null) node.AddChild(new MeshInstance3D { Mesh = tile.Water, Position = tile.Centre });
     }
 
     /// <summary>Computes the tiles around the start and everything far away. Meant for the background.</summary>
@@ -121,8 +176,9 @@ public partial class TerrainView : Node3D
             .ToList();
         var first = plans.TakeWhile(p => Distance((p.Column, p.Row)) <= AtOnce).ToList();
 
+        var model = new Model(grid, shaper, planting, 0);
         var computed = new Computed[first.Count];
-        Parallel.For(0, first.Count, i => computed[i] = Compute(grid, shaper, planting, first[i]));
+        Parallel.For(0, first.Count, i => computed[i] = Compute(model, first[i]));
 
         // The rest, nearest first. Plain computation only: the meshes are made on the main thread.
         var (ready, stop) = (new ConcurrentQueue<Computed>(), new CancellationTokenSource());
@@ -131,16 +187,18 @@ public partial class TerrainView : Node3D
             MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2),
             CancellationToken = stop.Token,
         };
+        Work? work = null;
         void Continue() => _ = Task.Run(() => Parallel.ForEach(
                 Partitioner.Create(plans.Skip(first.Count), EnumerablePartitionerOptions.NoBuffering), options,
-                square => ready.Enqueue(Compute(grid, shaper, planting, square))))
+                square => ready.Enqueue(Compute(work!.Model, square))))
             .ContinueWith(t =>
             {
                 if (!stop.IsCancellationRequested) GD.PushError($"Terrain: {t.Exception}");
             }, TaskContinuationOptions.OnlyOnFaulted);
-        return new Work
+        return work = new Work
         {
-            Grid = grid,
+            Model = model,
+            Squares = plans.ToDictionary(p => (p.Column, p.Row)),
             Continue = Continue,
             First = computed,
             Surroundings = Surroundings(grid, shaper, planting, tiles),
@@ -149,8 +207,9 @@ public partial class TerrainView : Node3D
         };
     }
 
-    private static Computed Compute(TerrainGrid grid, TerrainShaper shaper, Planting planting, Square plan)
+    private static Computed Compute(Model model, Square plan)
     {
+        var (grid, shaper, planting) = (model.Grid, model.Shaper, model.Planting);
         var (x, z) = (grid.MinX + plan.Column * Tile, grid.MinZ + plan.Row * Tile);
         // One ring of extra points, so that the shading matches across tile edges.
         float[] Sample(int steps) =>
@@ -201,7 +260,7 @@ public partial class TerrainView : Node3D
             return tx + tz <= 1 ? At(i, j) + (At(i + 1, j) - At(i, j)) * tx + (At(i, j + 1) - At(i, j)) * tz
                 : At(i + 1, j + 1) + (At(i, j + 1) - At(i + 1, j + 1)) * (1 - tx) + (At(i + 1, j) - At(i + 1, j + 1)) * (1 - tz);
         }
-        return new Computed(plan, Patch(near, plan.NearSteps, inTunnel, Colour(far: false)), Patch(Sample(10), 10, null, Colour(far: true)), wet,
+        return new Computed(plan, model.Version, Patch(near, plan.NearSteps, inTunnel, Colour(far: false)), Patch(Sample(10), 10, null, Colour(far: true)), wet,
             SceneryMesh.Compute(planting, x, z, Tile, Height, grid.IsWater));
     }
 

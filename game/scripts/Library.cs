@@ -3,12 +3,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
+using Weltgleis.Geo.Packs;
 
 namespace Weltgleis.Game;
 
@@ -16,8 +19,7 @@ namespace Weltgleis.Game;
 public sealed class Library
 {
     /// <summary>A route in the main menu.</summary>
-    /// <param name="Made">Whether the player made it, so that it can be deleted.</param>
-    public sealed record Entry(string Id, string Name, string Details, bool Made);
+    public sealed record Entry(string Id, string Name, string Details);
 
     private readonly string _overrides = User("overrides");
     private readonly OverviewStore _overview = new(User("overview"));
@@ -26,6 +28,7 @@ public sealed class Library
     public SectionStore Sections { get; } = new(User("network"), User("cache/dem"));
     public ServiceAddresses Addresses { get; } = LoadAddresses();
     public MapTiles Tiles { get; }
+    public PackStore Packs { get; } = new(User("packs"), User("projects"));
 
     public Library() => Tiles = new MapTiles(User("cache/map"), Addresses.MapTiles);
 
@@ -33,47 +36,36 @@ public sealed class Library
 
     // ---- Routes
 
-    public IReadOnlyList<Entry> List() =>
-    [
-        .. BuiltIn().Select(id => new Entry(id, NameOf(id), "comes with the game", Made: false)),
-        .. Routes.List().Select(r => new Entry(r.Id, r.Name, $"{r.Length / 1000:0.0} km", Made: true)),
-    ];
+    public IReadOnlyList<Entry> List() => Routes.List().Select(r => new Entry(r.Id, r.Name, $"{r.Length / 1000:0.0} km")).ToList();
 
-    public bool Contains(string id) => BuiltIn().Contains(id) || Routes.Contains(id);
-
-    /// <summary>The ids of the routes in the game, in alphabetical order.</summary>
-    private static IEnumerable<string> BuiltIn() => typeof(Library).Assembly.GetManifestResourceNames()
-        .Where(n => n.StartsWith("routes.") && n.EndsWith(".json"))
-        .Select(n => n["routes.".Length..^".json".Length])
-        .Order(StringComparer.Ordinal);
-
-    private static string NameOf(string id)
-    {
-        using var stream = Stream($"routes.{id}.json");
-        using var document = JsonDocument.Parse(stream);
-        return document.RootElement.GetProperty("name").GetString()!;
-    }
+    public bool Contains(string id) => Routes.Contains(id);
 
     /// <summary>Reads a route. Takes seconds for long ones.</summary>
     /// <param name="progress">Told how far it is, from 0 to 1.</param>
-    public (TrackGraph Graph, TerrainGrid Terrain, Scenery Scenery) Read(string id, Action<double> progress)
+    internal RouteWorld Read(string id, NetworkData network, Action<double> progress)
     {
-        var network = LoadNetwork(id);
+        var (terrain, scenery) = (Routes.LoadTerrain(id), Routes.LoadScenery(id));
         progress(0.2);
-        var graph = new TrackGraph(network);
-        progress(0.7);
-        if (Routes.Contains(id)) return (graph, Routes.LoadTerrain(id), Routes.LoadScenery(id));
-        using var stream = Stream($"terrain.{id}");
-        using var scenery = Stream($"scenery.{id}");
-        return (graph, TerrainGrid.Read(stream), Scenery.Read(scenery));
+        var packs = Packs.For(network, problem => GD.PushWarning(problem));
+        return RouteWorld.Open(network, terrain, scenery, packs);
     }
 
-    /// <summary>The generated network, then the community corrections, then those on this computer.</summary>
-    private NetworkData LoadNetwork(string id)
+    /// <summary>Brings the packs for some lines onto this computer, unless the player has switched that off.</summary>
+    /// <returns>What to tell the player, empty if there was nothing new.</returns>
+    public async Task<string> FetchPacksAsync(IReadOnlyList<IEnumerable<GeoPoint>> lines, IProgress<BuildProgress> progress, CancellationToken cancel)
     {
-        var data = Routes.Contains(id) ? Routes.LoadNetwork(id) : NetworkData.FromJson(Text($"routes.{id}.json"));
-        if (typeof(Library).Assembly.GetManifestResourceNames().Contains($"overrides.{id}.json"))
-            data = data.Apply(NetworkOverrides.FromJson(Text($"overrides.{id}.json")));
+        if (!Packs.Settings.Automatic) return "";
+        using var downloader = new PackDownloader(Packs, Addresses);
+        await downloader.RefreshAsync(cancel);
+        var missing = downloader.Missing(lines);
+        await downloader.DownloadAsync(missing, progress, cancel);
+        return missing.Count == 0 ? "" : $"Extra scenery: {string.Join(", ", missing.Select(p => p.Name))}.";
+    }
+
+    /// <summary>The network of a route with the corrections on this computer.</summary>
+    public NetworkData LoadNetwork(string id)
+    {
+        var data = Routes.LoadNetwork(id);
 
         var local = Path.Combine(_overrides, id + ".json");
         if (!File.Exists(local)) return data;

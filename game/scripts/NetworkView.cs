@@ -5,6 +5,7 @@ using Godot;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Track;
+using Weltgleis.Geo.Packs;
 
 namespace Weltgleis.Game;
 
@@ -17,7 +18,10 @@ public partial class NetworkView : Node3D
     /// <summary>Everything that could be computed beforehand.</summary>
     internal sealed class Plan
     {
-        public required TrackGraph Graph { get; init; }
+        public required RouteWorld World { get; init; }
+        public TrackGraph Graph => World.Graph;
+        public required Planting Planting { get; init; }
+        public required HeightReference Heights { get; init; }
         public required TerrainShaper Shaper { get; init; }
         public required TerrainView.Plan Terrain { get; init; }
         public required IReadOnlyList<TrackPiece> Track { get; init; }
@@ -26,7 +30,16 @@ public partial class NetworkView : Node3D
         public required IReadOnlyList<PlatformPiece> Platforms { get; init; }
     }
 
-    private TerrainView? _terrain;
+    private TerrainView _terrain = null!;
+    private Node3D? _roads, _bridges, _stations, _walls;
+
+    /// <summary>The route as it is shown now.</summary>
+    internal RouteWorld World { get; private set; } = null!;
+    internal TerrainShaper Shaper { get; private set; } = null!;
+    internal Planting Planting { get; private set; } = null!;
+    internal HeightReference Heights { get; private set; } = null!;
+    /// <summary>What was placed, one node for each pack.</summary>
+    internal List<PackView> Packs { get; } = [];
 
     /// <summary>The platforms as they are drawn, for what stands on them.</summary>
     internal IReadOnlyList<PlatformPiece> Platforms { get; private set; } = [];
@@ -34,21 +47,25 @@ public partial class NetworkView : Node3D
     /// <summary>Takes seconds; meant for the background.</summary>
     /// <param name="start">Where the landscape has to be ready first.</param>
     /// <param name="progress">Told how far it is, from 0 to 1.</param>
-    internal static Plan Prepare(TrackGraph graph, TerrainGrid grid, Scenery scenery, Point start, Action<double> progress)
+    internal static Plan Prepare(RouteWorld world, Point start, Action<double> progress)
     {
+        var (graph, grid, scenery) = (world.Graph, world.Layered.Terrain, world.Layered.Scenery);
         var shaper = new TerrainShaper(grid, graph);
         var roads = new RoadLayout(scenery.Roads, graph, shaper.Height, shaper.Ground);
         progress(0.2);
-        var terrain = TerrainView.Prepare(grid, shaper, new Planting(scenery, graph, roads), graph, new Vector3((float)start.X, 0, (float)start.Z));
+        var planting = new Planting(scenery, graph, roads);
+        var terrain = TerrainView.Prepare(grid, shaper, planting, graph, new Vector3((float)start.X, 0, (float)start.Z));
         progress(0.5);
         var track = graph.Chains().ToList().AsParallel().AsOrdered()
-            .SelectMany(chain => TrackMesh.Compute(Poses(graph, chain), toFlatGround: false)).ToList();
+            .SelectMany(chain => TrackMesh.Compute(Poses(graph, chain))).ToList();
         progress(0.8);
         var catenary = Catenary.Build(graph);
         progress(1);
         return new Plan
         {
-            Graph = graph,
+            World = world,
+            Planting = planting,
+            Heights = new HeightReference(shaper, graph),
             Shaper = shaper,
             Terrain = terrain,
             Track = track,
@@ -62,19 +79,20 @@ public partial class NetworkView : Node3D
     internal IEnumerable<double> Build(Plan plan)
     {
         var graph = plan.Graph;
-        TrackMesh.AddScenery(this, flatGround: false);
+        (World, Shaper, Planting, Heights) = (plan.World, plan.Shaper, plan.Planting, plan.Heights);
+        TrackMesh.AddScenery(this);
         AddChild(_terrain = new TerrainView(plan.Terrain));
         foreach (var step in _terrain.BuildFirst()) yield return 0.3 * step;
         AddChild(new BridgeView(graph, plan.Shaper));
         yield return 0.35;
         AddChild(new TunnelView(graph, plan.Shaper));
         yield return 0.4;
-        AddChild(new CrossingRoadView(graph, plan.Shaper));
-        AddChild(new RoadBridgeView(plan.Roads, plan.Shaper));
+        AddChild(_roads = new CrossingRoadView(graph, plan.Shaper));
+        AddChild(_bridges = new RoadBridgeView(plan.Roads, plan.Shaper));
         yield return 0.45;
         Platforms = plan.Platforms;
-        AddChild(new StationView(plan.Platforms, Library.LoadStationStyles()));
-        AddChild(new WallView(graph.Data.Walls ?? [], graph.Data.OriginHeight));
+        AddChild(_stations = new StationView(plan.Platforms, Library.LoadStationStyles()));
+        AddChild(_walls = new WallView(graph.Data.Walls ?? [], graph.Data.OriginHeight));
         yield return 0.5;
         for (var i = 0; i < plan.Track.Count; i++)
         {
@@ -94,11 +112,56 @@ public partial class NetworkView : Node3D
                 PixelSize = 0.04f,
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             });
+        foreach (var pack in plan.World.Packs)
+        {
+            var view = new PackView(pack);
+            AddChild(view);
+            Packs.Add(view);
+            foreach (var _ in view.Build(this)) yield return 0.99;
+        }
         yield return 1;
     }
 
+    /// <summary>The route after an edit, computed and ready to be shown.</summary>
+    internal sealed record Revision(RouteWorld World, TerrainShaper Shaper, Planting Planting, HeightReference Heights, RoadLayout Roads,
+        IReadOnlyList<PlatformPiece> Platforms, TerrainView.Revision Terrain, IReadOnlyCollection<(Point At, double Radius)> Places);
+
+    /// <summary>Computes the landscape again where it has changed. Meant for the background, one at a time.</summary>
+    /// <param name="places">Circles in which something has changed.</param>
+    internal Revision Revise(IReadOnlyList<Pack> packs, IReadOnlyCollection<(Point At, double Radius)> places)
+    {
+        var world = World.With(packs);
+        var (grid, scenery) = (world.Layered.Terrain, world.Layered.Scenery);
+        var shaper = new TerrainShaper(grid, world.Graph);
+        var roads = new RoadLayout(scenery.Roads, world.Graph, shaper.Height, shaper.Ground);
+        var planting = new Planting(scenery, world.Graph, roads);
+        var platforms = ReferenceEquals(scenery.Platforms, World.Layered.Scenery.Platforms) ? Platforms : PlatformLayout.Build(scenery.Platforms, world.Graph);
+        return new(world, shaper, planting, Heights.With(shaper), roads, platforms, _terrain.Revise(grid, shaper, planting, places), places);
+    }
+
+    internal void Show(Revision revision)
+    {
+        (World, Shaper, Planting, Heights) = (revision.World, revision.Shaper, revision.Planting, revision.Heights);
+        _terrain.Show(revision.Terrain);
+        Replace(ref _roads, new CrossingRoadView(World.Graph, Shaper));
+        Replace(ref _bridges, new RoadBridgeView(revision.Roads, Shaper));
+        if (!ReferenceEquals(Platforms, revision.Platforms))
+        {
+            Platforms = revision.Platforms;
+            Replace(ref _stations, new StationView(Platforms, Library.LoadStationStyles()));
+        }
+        Replace(ref _walls, new WallView(World.Network.Walls ?? [], World.Network.OriginHeight));
+        foreach (var pack in Packs) pack.Settle(this, revision.Places);
+    }
+
+    private void Replace(ref Node3D? old, Node3D @new)
+    {
+        old?.QueueFree();
+        AddChild(old = @new);
+    }
+
     /// <summary>Ends the work that still goes on in the background, when the route is left.</summary>
-    public void Stop() => _terrain?.Stop();
+    public void Stop() => _terrain?.Stop(); // null if opening failed
 
     private static List<TrackPose> Poses(TrackGraph graph, List<int> chain) => chain.Select((point, i) =>
     {

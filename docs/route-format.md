@@ -1,12 +1,12 @@
 # Route files and corrections
 
-A route file in `content/routes/` holds a track network imported from OpenStreetMap. The game applies two
-layers of corrections on top: `content/overrides/<route>.json` (shared by everyone) and
-`overrides/<route>.json` in the game's user folder (only on your computer). Later layers win.
+A route file holds a track network imported from OpenStreetMap. The game comes without any; the
+[Route Creator](world.md) makes them and puts them into `routes/` in the user folder. Corrections in
+`overrides/<route>.json` beside it are applied on top.
 
 ## Importing
 
-The easiest way is the [Route Creator](world.md) in the game. The steps below make the built-in routes, with more control.
+Players use the Route Creator. The steps below make the files one by one, for tests and for working on the import.
 
 1. Download the area from the Overpass API (south, west, north, east):
 
@@ -18,7 +18,7 @@ curl -o area.json -A weltgleis-import https://overpass.private.coffee/api/interp
 2. Convert it. The last two arguments are the station names where a run starts and ends, as written in OSM:
 
 ```sh
-dotnet run --project tools/Weltgleis.Import -- area.json content/routes/my-route.json "My route" "Station A" "Station B" \
+dotnet run --project tools/Weltgleis.Import -- area.json data/my-route.json "My route" "Station A" "Station B" \
   --dem data/dem/nrw --download
 ```
 
@@ -33,8 +33,9 @@ curl -o water.json -A weltgleis-import https://overpass.private.coffee/api/inter
   'data=[out:json][timeout:90];(way["natural"="water"](50.045,7.70,50.165,7.80);relation["natural"="water"](50.045,7.70,50.165,7.80););out geom;'
 ```
 
-Every `.json` file in `content/routes/` is built into the game and listed in the main menu, and
-`godot-mono --path game -- --route <file name without .json>` starts with a particular one.
+The main menu lists the routes in `routes/` in the user folder that also have a `<route>.info.json` with name, length and
+ends, which the Route Creator writes last. `godot-mono --path game -- --route <file name without .json>` starts with a
+particular one. For an example see the [route of the tests](../tests/Weltgleis.Core.Tests/Routes/README.md).
 
 The file keeps the points as they are on the map. A curve there is a row of straight pieces, often 100 m long; the game
 lays an arc over each of them so that one runs into the next without a corner, and may move the points by a few
@@ -82,7 +83,7 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
 Overpass for the area with `out geom` (the filters are in `OverpassClient.LandAsync` and `RoadsAsync`) and add the answers:
 
 ```sh
-dotnet run --project tools/Weltgleis.Import -- land content/routes/my-route.json land.json roads.json
+dotnet run --project tools/Weltgleis.Import -- land data/my-route.json land.json roads.json
 ```
 
 - **Land cover** on a grid of 10 m or coarser: meadow, field, broadleaf, conifer and mixed forest, scrub, heath, wetland,
@@ -145,6 +146,9 @@ Objects keep their OpenStreetMap id, so corrections survive a new import as long
 `speed` is in m/s and applies to both directions. Node offsets are in metres. `"keepLeft": true` next to `ways`
 makes trains keep to the left on lines with two tracks. Signals can be corrected too, see
 [signals.md](signals.md#correcting-signals).
+
+These files stay on your computer. A mistake of the map is better corrected in OpenStreetMap. Landscape and stations are changed in the
+[editor](editor.md) and shared as [packs](pack-format.md).
 
 ## What the import does not have yet
 

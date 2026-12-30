@@ -20,10 +20,11 @@ public sealed record BoardStyle(string Shape, string Background, string Text);
 /// <summary>
 /// A kind of signal: either lamps with aspects, or a board. A shunting signal stops trains too, but does not end
 /// a block. WithSignal marks boards whose speed is part of what the main signal on the same mast says; other
-/// boards stand for themselves.
+/// boards stand for themselves. Key is the OpenStreetMap key that the type belongs to, for example "main", and Title what
+/// the editor calls it; types without them cannot be chosen there.
 /// </summary>
 public sealed record SignalType(AspectRule[]? Aspects = null, BoardStyle? Board = null, bool Shunting = false,
-    bool WithSignal = false);
+    bool WithSignal = false, string? Key = null, string? Title = null);
 
 /// <summary>
 /// The signals of one country as data, see docs/signals.md. Types are keyed by the OpenStreetMap value, for

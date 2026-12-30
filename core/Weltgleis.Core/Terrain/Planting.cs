@@ -29,6 +29,7 @@ public sealed class Planting
     // Places on roads and platforms, and how far around each nothing grows.
     private readonly Dictionary<(int, int), List<(Point At, double Reach)>> _roads = [];
     private readonly Dictionary<(int, int), List<RoadPiece>> _pieces = [];
+    private readonly Dictionary<(int, int), List<(Point At, double Radius)>> _treeless = [];
 
     /// <param name="roads">The roads of the scenery, if they are laid out already.</param>
     public Planting(Scenery scenery, TrackGraph graph, RoadLayout? roads = null)
@@ -53,6 +54,13 @@ public sealed class Planting
             foreach (var (left, right) in platform.Left.Zip(platform.Right)) KeepFree((left + right) * 0.5, (right - left).Length + 2);
         void KeepFree(Point at, double width) => Add(_roads, at, (at, Math.Min(width / 2 + RoadClearance, 20)));
 
+        // A large circle is entered in every bucket that it touches, so that a tree only has to look into its own.
+        foreach (var circle in scenery.Treeless)
+        {
+            var (low, high) = (BucketOf(circle.At.X - circle.Radius, circle.At.Z - circle.Radius), BucketOf(circle.At.X + circle.Radius, circle.At.Z + circle.Radius));
+            for (var x = low.Item1; x <= high.Item1; x++)
+                for (var z = low.Item2; z <= high.Item2; z++) Add(_treeless, new((x + 0.5) * Bucket, (z + 0.5) * Bucket), circle);
+        }
         foreach (var building in scenery.Buildings)
             if (!StandsOnTrack(building)) Add(_buildings, new(building.X, building.Z), building);
         foreach (var tree in scenery.Trees) Add(_trees, tree, tree);
@@ -182,6 +190,7 @@ public sealed class Planting
 
     private bool IsFree(Point place, bool single)
     {
+        if (_treeless.TryGetValue(BucketOf(place.X, place.Z), out var circles) && circles.Any(c => (c.At - place).Length < c.Radius)) return false;
         // A tree that is on the map stands where it stands, only not in the way of trains.
         var clearance = single ? TrackClearance / 2 : TrackClearance;
         if (Around(_track, place, TrackClearance).Any(p => (p - place).Length < clearance)) return false;

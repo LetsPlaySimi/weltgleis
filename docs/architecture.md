@@ -8,9 +8,9 @@
 | `tests/` | Automated tests. | started |
 | `game/` | Godot project: rendering, sound, input, menus, editor. | test drive |
 | `content/` | Vehicles, routes, corrections and assets. | started |
-| `geo/` | Import of map, elevation and land cover data. | OSM, heights, land use, making routes |
+| `geo/` | Import of map, elevation and land cover data; scenery packs. | OSM, heights, land use, making routes, packs |
 | `api/` | Local HTTP and WebSocket server. | version 1 |
-| `tools/` | Command line tools. | importer |
+| `tools/` | Command line tools. | importer, pack checker |
 
 ## Principles
 
@@ -20,6 +20,8 @@
 3. **One variable registry.** Cab controls, displays, input devices and the API all read and write the
    same named values. What is not registered does not exist.
 4. **The world is layered:** generated data, then community packs, then local changes.
+   Packs only say what is different, so better generated data also reaches places with a pack. See
+   [pack-format.md](pack-format.md).
 5. **Country rules are modules.** Signalling and train protection for one country are never hard-coded
    into the core.
 6. **Floating origin** keeps large worlds precise without a custom engine build.

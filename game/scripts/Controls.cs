@@ -19,11 +19,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
     private double Get(string name) => registry[name].Value;
     private void Set(string name, double value) => registry[name].TryWrite(value);
     private void Add(string name, double change) => Set(name, Get(name) + change);
-    private void Toggle(string name)
-    {
-        // Not every line has every variable, for example the switch of the test track.
-        if (registry.TryGet(name, out _)) Set(name, Get(name) == 0 ? 1 : 0);
-    }
+    private void Toggle(string name) => Set(name, Get(name) == 0 ? 1 : 0);
     private void Valve(BrakeValvePosition position) => Set("cab.brake_valve.position", (int)position);
 
     /// <summary>Levers that move while a key or stick is held.</summary>
@@ -73,7 +69,6 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case Key.P: Toggle("cab.parking_brake"); break;
                     case Key.G: Toggle("cab.sander"); break;
                     case Key.L: Set("world.rail_condition", (Get("world.rail_condition") + 1) % 3); break;
-                    case Key.T: Toggle("track.switch.diverging"); break;
                     case Key.C: cameras.Toggle(); break;
                     case Key.M: actions.ToggleMap(); break;
                     case Key.N: actions.HoldNextSignal(); break;
@@ -93,7 +88,6 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case JoyButton.B: Valve(BrakeValvePosition.Emergency); break;
                     case JoyButton.A: Set("cab.combined_lever", 0); break;
                     case JoyButton.Y: cameras.Toggle(); break;
-                    case JoyButton.X: Toggle("track.switch.diverging"); break;
                     case JoyButton.DpadUp: Add("cab.afb.speed_kmh", 10); break;
                     case JoyButton.DpadDown: Add("cab.afb.speed_kmh", -10); break;
                     case JoyButton.DpadRight: Add("cab.reverser", 1); break;

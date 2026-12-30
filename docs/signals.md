@@ -54,6 +54,7 @@ set one by one, and no timetable. There are no other trains yet.
 - `shunting` marks signals that stop trains but do not end a block.
 - `withSignal` marks boards whose speed is part of what the main signal on the same mast says (Zs 3). Others, such as
   Lf 7, stand for themselves.
+- `key` and `title` put a type into the lists of the [editor](editor.md): the key it belongs to, such as `main`, and what to call it.
 - Boards show a speed divided by `digitUnitKmh`. `shape` is `square` or `triangle`.
 
 The German rules follow the Eisenbahn-Signalordnung for H/V and Ks signals, simplified. Comments are allowed in
@@ -85,7 +86,7 @@ are side by side there, because there is no room for one above the other. All th
 
 ## Correcting signals
 
-OpenStreetMap has gaps and mistakes. A file in `content/overrides/` (see [route-format.md](route-format.md)) can
+OpenStreetMap has gaps and mistakes. The [editor](editor.md) can change, remove and add signals. By hand, a file in `overrides/` in the user folder (see [route-format.md](route-format.md)) can
 change the tags of a signal or remove it; a tag set to `null` is removed.
 
 ```json

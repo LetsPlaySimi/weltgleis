@@ -77,7 +77,7 @@ public sealed class RouteStore(string folder)
         return "my-" + string.Join('-', network.Stops.Select(Part));
     }
 
-    private static string Slug(string name)
+    internal static string Slug(string name)
     {
         var plain = name.ToLowerInvariant()
             .Replace("ä", "ae").Replace("ö", "oe").Replace("ü", "ue").Replace("ß", "ss").Normalize(NormalizationForm.FormD);

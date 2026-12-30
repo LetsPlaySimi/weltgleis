@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -26,7 +26,6 @@
 
   <ItemGroup>
     <None Include="..\..\content\vehicles\*.json" Link="vehicles\%(Filename).json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\content\routes\*.json" Link="routes\%(Filename).json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

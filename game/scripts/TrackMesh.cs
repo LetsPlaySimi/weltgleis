@@ -14,7 +14,6 @@ internal sealed record TrackPiece(Vector3 Centre, Vector3[] Bed, Vector3[] BedNo
 /// <summary>Rails, sleepers, ballast and sky: the placeholder look shared by all lines.</summary>
 internal static class TrackMesh
 {
-    public const float Ground = -0.9f;
     private const int PieceLength = 100;                      // poses
     private const float SeesSleepers = 900, SeesTrack = 4000; // m, further away they are not drawn
 
@@ -30,8 +29,8 @@ internal static class TrackMesh
         return material;
     }
 
-    /// <summary>Sky and sun, and a flat ground for lines without terrain.</summary>
-    public static void AddScenery(Node3D parent, bool flatGround)
+    /// <summary>Sky and sun.</summary>
+    public static void AddScenery(Node3D parent)
     {
         parent.AddChild(new WorldEnvironment
         {
@@ -52,19 +51,13 @@ internal static class TrackMesh
             ShadowEnabled = true,
             DirectionalShadowMaxDistance = 300,
         });
-        if (!flatGround) return;
-        parent.AddChild(new MeshInstance3D
-        {
-            Mesh = new PlaneMesh { Size = new Vector2(12000, 12000), Material = Draw.Material(new Color(0.24f, 0.36f, 0.16f)) },
-            Position = new Vector3(0, Ground, 0),
-        });
     }
 
     /// <summary>
-    /// The track running through the poses, in pieces that can be drawn or left out one by one. Without terrain the
-    /// ballast reaches down to the flat ground as an embankment, otherwise it is a low bed that the terrain carries.
+    /// The track running through the poses, in pieces that can be drawn or left out one by one. The ballast is a low
+    /// bed that the terrain carries.
     /// </summary>
-    public static IEnumerable<TrackPiece> Compute(IReadOnlyList<TrackPose> poses, bool toFlatGround)
+    public static IEnumerable<TrackPiece> Compute(IReadOnlyList<TrackPose> poses)
     {
         var nextSleeper = 0f;
         for (var first = 0; first + 1 < poses.Count; first += PieceLength)
@@ -77,7 +70,7 @@ internal static class TrackMesh
             {
                 var (from, to) = (Draw.ToTransform(poses[i]), Draw.ToTransform(poses[i + 1]));
                 (from.Origin, to.Origin) = (from.Origin - centre, to.Origin - centre);
-                AddStep(from, to, Ground - centre.Y, toFlatGround, bed, rails);
+                AddStep(from, to, bed, rails);
 
                 var length = from.Origin.DistanceTo(to.Origin);
                 for (; nextSleeper < length; nextSleeper += 0.6f)
@@ -94,24 +87,17 @@ internal static class TrackMesh
         }
     }
 
-    private static void AddStep(Transform3D from, Transform3D to, float ground, bool toFlatGround, Faces bed, Faces rails)
+    private static void AddStep(Transform3D from, Transform3D to, Faces bed, Faces rails)
     {
-        // Ballast and embankment down to the ground.
-        var (top, toeA, toeB) = (toFlatGround ? 2.6f : 1.9f, 3.0f, 3.0f);
-        if (toFlatGround) toeA = 2.6f + 1.5f * (from.Origin.Y - ground);
-        if (toFlatGround) toeB = 2.6f + 1.5f * (to.Origin.Y - ground);
+        const float top = 1.9f, toe = 3; // m from the middle of the track
         bed.Quad(from * new Vector3(-top, -0.35f, 0), to * new Vector3(-top, -0.35f, 0),
             to * new Vector3(top, -0.35f, 0), from * new Vector3(top, -0.35f, 0));
         foreach (var side in new[] { -1f, 1f })
         {
             var topA = from * new Vector3(side * top, -0.35f, 0);
             var topB = to * new Vector3(side * top, -0.35f, 0);
-            var footA = toFlatGround
-                ? from * new Vector3(side * toeA, 0, 0) with { Y = ground }
-                : from * new Vector3(side * toeA, -1.0f, 0);
-            var footB = toFlatGround
-                ? to * new Vector3(side * toeB, 0, 0) with { Y = ground }
-                : to * new Vector3(side * toeB, -1.0f, 0);
+            var footA = from * new Vector3(side * toe, -1, 0);
+            var footB = to * new Vector3(side * toe, -1, 0);
             if (side > 0) bed.Quad(topA, topB, footB, footA);
             else bed.Quad(footA, footB, topB, topA);
         }

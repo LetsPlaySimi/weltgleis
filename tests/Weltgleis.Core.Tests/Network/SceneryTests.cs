@@ -62,14 +62,11 @@ public class SceneryTests
         Assert.Equal(new Point(-7.5, 8.1), Assert.Single(copy.Trees));
     }
 
-    [Theory]
-    [InlineData("de-moenchengladbach-rheydt")]
-    [InlineData("de-bacharach-st-goar")]
-    public void TheRoutesOfTheGameHaveScenery(string route)
+    [Fact]
+    public void ARealRouteHasHousesAndAClearTrack()
     {
-        var file = Path.Combine(Repository.Root, "content", "routes", route);
-        using var stream = File.OpenRead(file + ".scenery");
-        var graph = new TrackGraph(NetworkData.FromJson(File.ReadAllText(file + ".json")));
+        using var stream = File.OpenRead(Repository.Route + ".scenery");
+        var graph = new TrackGraph(NetworkData.FromJson(File.ReadAllText(Repository.Route + ".json")));
         var planting = new Planting(Scenery.Read(stream), graph);
         Assert.True(planting.Buildings(-10_000, -10_000, 20_000).Count() > 1000);
         var station = graph.Data.Stations[0];

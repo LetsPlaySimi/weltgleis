@@ -71,11 +71,37 @@ public sealed record Scenery
     public double Cell { get; }
     public int Columns { get; }
     public int Rows { get; }
-    public IReadOnlyList<Building> Buildings { get; }
+    public IReadOnlyList<Building> Buildings { get; init; }
     /// <summary>Trees that are on the map one by one.</summary>
     public IReadOnlyList<Point> Trees { get; }
     public IReadOnlyList<Road> Roads { get; init; } = [];
     public IReadOnlyList<Platform> Platforms { get; init; } = [];
+    /// <summary>Circles without trees. Hand-made, not part of the file.</summary>
+    public IReadOnlyList<(Point At, double Radius)> Treeless { get; init; } = [];
+
+    /// <summary>The same with an empty grid over a landscape, if it has none because the route is an old one.</summary>
+    public Scenery Over(TerrainGrid terrain)
+    {
+        if (Columns > 1 || Rows > 1) return this;
+        const double cell = 10;
+        var (columns, rows) = ((int)Math.Ceiling((terrain.MaxX - terrain.MinX) / cell), (int)Math.Ceiling((terrain.MaxZ - terrain.MinZ) / cell));
+        return new Scenery(terrain.MinX, terrain.MinZ, cell, columns, rows, new byte[columns * rows], Buildings, Trees)
+        { Roads = Roads, Platforms = Platforms, Treeless = Treeless };
+    }
+
+    /// <summary>A copy with other land cover where the strokes say so.</summary>
+    internal Scenery Paint(IReadOnlyList<GroundEdit> edits)
+    {
+        var strokes = edits.Where(e => e.Tool == GroundTool.Cover).ToList();
+        if (strokes.Count == 0) return this;
+        var cover = (byte[])_cover.Clone();
+        foreach (var edit in strokes)
+            for (var row = Math.Max(0, (int)((edit.At.Z - edit.Radius - MinZ) / Cell)); row < Rows && MinZ + row * Cell <= edit.At.Z + edit.Radius; row++)
+                for (var column = Math.Max(0, (int)((edit.At.X - edit.Radius - MinX) / Cell)); column < Columns && MinX + column * Cell <= edit.At.X + edit.Radius; column++)
+                    if ((new Point(MinX + (column + 0.5) * Cell, MinZ + (row + 0.5) * Cell) - edit.At).Length <= Math.Max(edit.Radius, Cell * 0.75))
+                        cover[row * Columns + column] = (byte)edit.Cover;
+        return new Scenery(MinX, MinZ, Cell, Columns, Rows, cover, Buildings, Trees) { Roads = Roads, Platforms = Platforms, Treeless = Treeless };
+    }
 
     /// <summary>The land cover at a place, unknown outside the grid.</summary>
     public LandCover CoverAt(double x, double z)

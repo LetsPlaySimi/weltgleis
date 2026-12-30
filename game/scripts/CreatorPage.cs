@@ -3,11 +3,12 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Weltgleis.Geo;
+using Weltgleis.Geo.Packs;
 
 namespace Weltgleis.Game;
 
 /// <summary>Makes routes over the downloaded sections: the stations in the order in which the train passes them.</summary>
-public partial class CreatorPage(Library library, Action back, Action<string?, string> drive) : Page(library, "Route Creator")
+public partial class CreatorPage(Library library, Action back, Action<string, string> drive) : Page(library, "Route Creator")
 {
     private readonly List<NetworkStation> _stops = [];
     private readonly JobBar _job = new();
@@ -117,7 +118,8 @@ public partial class CreatorPage(Library library, Action back, Action<string?, s
         Job.Start(async (progress, cancel) =>
         {
             _made = await new RouteBuilder(Library.Routes, Library.Sections, Library.Addresses).BuildAsync(stops, progress, cancel);
-            return $"{_made.Name} is ready: {_made.Length / 1000:0.0} km. It is in the main menu now.";
+            var news = await Library.FetchPacksAsync(PackStore.LineOf(Library.LoadNetwork(_made.Id)), progress, cancel);
+            return $"{_made.Name} is ready: {_made.Length / 1000:0.0} km. It is in the main menu now. {news}".TrimEnd();
         });
     }
 }
