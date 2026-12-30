@@ -203,6 +203,21 @@ public sealed class RouteBuilderTests : IDisposable
     }
 
     [Fact]
+    public async Task SectionsFromBeforeAnExtensionStillWorkAndCanBeUpdated()
+    {
+        await Download(new Server(World), [South, Middle]);
+        Assert.False(Assert.Single(Sections.List()).Outdated);
+        Sections.Save(Sections.List()[0] with { Content = 0 });
+        Assert.True(Sections.List()[0].Outdated);
+        Assert.Single(Sections.Network().Sections);
+
+        var server = new Server(World);
+        await Download(server, [South, Middle]);
+        Assert.Single(server.Requests, r => r.Method == HttpMethod.Post);
+        Assert.False(Sections.List()[0].Outdated);
+    }
+
+    [Fact]
     public async Task DeletingASectionKeepsTheHeightsThatOthersNeed()
     {
         await Download(new Server(World), [South, North]);

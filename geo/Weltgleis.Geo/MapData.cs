@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Weltgleis.Geo;
 
@@ -29,6 +30,11 @@ public sealed record SectionInfo
     public long[][] Reversals { get; init; } = [];
     /// <summary>False as long as something is missing.</summary>
     public bool Complete { get; init; }
+    /// <summary>What its map contains, see <see cref="OverpassClient.SectionContent"/>.</summary>
+    public int Content { get; init; }
+    /// <summary>Complete, but from before the game knew everything that it uses now. It still works.</summary>
+    [JsonIgnore]
+    public bool Outdated => Complete && Content < OverpassClient.SectionContent;
     /// <summary>The height tiles it needs, relative to the folder of the heights. Neighbours share some.</summary>
     public string[] Heights { get; init; } = [];
 

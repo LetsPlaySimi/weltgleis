@@ -11,6 +11,9 @@ takes everything between it and the last one. Then download what you chose, or d
 - Dark blue: has an overhead line. Brown: has none, so it takes the diesel locomotive.
 - Green: on this computer. Yellow: not complete yet, "Continue the unfinished download" goes on from there.
 
+When a new version of the game uses more of the map, "Update the map data" fetches it for the sections you have. Make
+a route again to see it there; finished routes stay as they were.
+
 A download can be stopped at any time, and a large file continues in the middle. It runs on while you drive.
 
 Outside Germany, zoom in and press "Load the railways of this area". That adds everything in view to your overview.
@@ -28,8 +31,8 @@ Finished routes do not need the downloads any more. Deleting a section leaves th
 
 1. **Overview.** Made from all main and branch lines in OpenStreetMap. Stations with the same name close together
    are one. It knows where trains cannot run through without changing direction.
-2. **Section.** All tracks up to 350 m beside the line, signals, stations, switches, rivers and lakes come from
-   OpenStreetMap, and the heights for the same strip from the best terrain model, see below.
+2. **Section.** All tracks up to 350 m beside the line, signals, stations, switches, level crossings, rivers,
+   lakes and the coast come from OpenStreetMap, and the heights for the same strip from the best terrain model, see below.
 3. **Route.** The line through the stations is searched on the real tracks. Tracks more than 300 m beside it are left
    out. The landscape reaches 600 m on each side.
 
@@ -111,5 +114,7 @@ keep them. Routes are derived from OpenStreetMap and fall under the
 - The earth is drawn flat around the middle of the route, which makes places far north or south of it slightly too
   wide or narrow: up to about 0.35 % for 18 km.
 - Signals only work where a rule set exists, so far for Germany. Elsewhere none are shown.
-- The sea is not drawn as water; only areas tagged `natural=water` are.
+- The sea is always at height zero, without tides. Mud flats are under water.
+- Level crossings close about 40 seconds before the train arrives at the speed limit, in every country (an estimate).
+  Barriers stand on the right-hand side of the road.
 - No change of direction on the way, and no routes across the 180th meridian.

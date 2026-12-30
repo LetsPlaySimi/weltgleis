@@ -34,5 +34,8 @@ track point number moves the destination there if it can be reached without reve
 Real lines have signals: `track.signal.next.*` and, for every main signal, `world.signal.<id>.state` and the
 writable `world.signal.<id>.hold`. See [signals.md](signals.md#variables).
 
+Level crossings: `track.crossing.next.distance` is the distance to the next one on the route in metres (-1 if there is
+none), `world.crossing.<id>.closed` goes from 0 (barriers open) to 1 (down).
+
 `world.download.active` is 1 while a [download](world.md) runs or a route is being made, `world.download.progress`
 goes from 0 to 1.

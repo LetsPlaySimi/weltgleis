@@ -12,6 +12,9 @@ public sealed class WaterAreas
     // number of rings.
     private readonly List<List<(Point A, Point B)>> _areas = [];
 
+    /// <summary>The shore of the sea, if it is near.</summary>
+    public Coastline? Sea { get; private set; }
+
     /// <summary>Reads an Overpass answer with "out geom" for natural=water ways and relations.</summary>
     public static WaterAreas FromOverpass(string json, double originLatitude, double originLongitude)
     {
@@ -22,20 +25,17 @@ public sealed class WaterAreas
     /// <summary>The same from a list of elements, in which there may be other things than water.</summary>
     public static WaterAreas FromElements(IEnumerable<JsonElement> elements, double originLatitude, double originLongitude)
     {
-        var result = new WaterAreas();
-        Point Project(JsonElement point) => new(
-            (point.GetProperty("lon").GetDouble() - originLongitude) * Math.PI / 180
-                * Math.Cos(originLatitude * Math.PI / 180) * EarthRadius,
-            -(point.GetProperty("lat").GetDouble() - originLatitude) * Math.PI / 180 * EarthRadius);
+        var list = elements.ToList();
+        var result = new WaterAreas { Sea = Coastline.FromElements(list, originLatitude, originLongitude) };
         List<(Point, Point)> Edges(JsonElement geometry)
         {
-            var points = geometry.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Object).Select(Project).ToList();
+            var points = geometry.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Object).Select(p => Project(p, originLatitude, originLongitude)).ToList();
             return points.Zip(points.Skip(1)).ToList();
         }
 
-        foreach (var element in elements)
+        foreach (var element in list)
         {
-            if (OsmImporter.IsTrack(element)) continue;
+            if (OsmImporter.Tag(element, "natural") != "water") continue;
             if (element.TryGetProperty("members", out var members))
             {
                 result._areas.Add(members.EnumerateArray()
@@ -51,6 +51,11 @@ public sealed class WaterAreas
         }
         return result;
     }
+
+    internal static Point Project(JsonElement point, double originLatitude, double originLongitude) => new(
+        (point.GetProperty("lon").GetDouble() - originLongitude) * Math.PI / 180
+            * Math.Cos(originLatitude * Math.PI / 180) * EarthRadius,
+        -(point.GetProperty("lat").GetDouble() - originLatitude) * Math.PI / 180 * EarthRadius);
 
     /// <summary>Which corners of a grid are wet, row by row.</summary>
     public bool[] Rasterize(double minX, double minZ, double cell, int columns, int rows)

@@ -52,6 +52,16 @@ public sealed class TerrainGrid
         _water = Array.IndexOf(water, true) >= 0 ? water : null;
     }
 
+    /// <summary>Adds the sea, which is at height zero everywhere. Tides are not taken into account.</summary>
+    /// <param name="sea">One value per corner, row by row.</param>
+    public void MarkSea(bool[] sea)
+    {
+        _water ??= new bool[_values.Length];
+        var level = (short)Math.Clamp(Math.Round(-Base * 10), short.MinValue + 1, short.MaxValue);
+        for (var i = 0; i < sea.Length; i++)
+            if (sea[i]) (_water[i], _values[i]) = (true, level);
+    }
+
     public bool HasWater => _water is not null;
 
     /// <summary>Whether the nearest corner is on water.</summary>

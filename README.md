@@ -39,7 +39,7 @@ See [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUT
 
 The main menu lists the routes. Two come with the game: Mönchengladbach Hbf to Rheydt Hbf, and the Middle Rhine from
 Bacharach to St. Goar. Both are real track from OpenStreetMap on real terrain, with catenary, bridges, walls,
-tunnels, water and signals; there are no buildings yet. There is also a small test track with a switch and a gradient.
+tunnels, water, level crossings and signals; there are no buildings yet. There is also a small test track with a switch and a gradient.
 While driving, M opens the map, where a click sets another destination, and Esc leads back to the menu.
 
 For other lines, open "Downloads", click sections of the railway network and download them. The "Route Creator" then

@@ -62,6 +62,28 @@ public sealed record SignalData
     public required Dictionary<string, string> Tags { get; init; }
 }
 
+/// <summary>A road, way or path that crosses one or more tracks on the level.</summary>
+public sealed record CrossingData
+{
+    public required long Id { get; init; }
+    /// <summary>The nodes at which it crosses a track.</summary>
+    public required long[] Nodes { get; init; }
+    /// <summary>The course of the road as x and z, some metres further than the tracks on both sides.</summary>
+    public required double[][] Road { get; init; }
+    /// <summary>In metres.</summary>
+    public required double Width { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Unpaved { get; init; }
+    /// <summary>"half" closes only the lane towards the tracks, "full" the whole road. Null without barriers.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Barrier { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Lights { get; init; }
+    /// <summary>Whether crosses warn those on the road, as on public roads.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Crosses { get; init; }
+}
+
 /// <summary>A track network as stored in a route file. See docs/route-format.md.</summary>
 public sealed record NetworkData
 {
@@ -94,6 +116,8 @@ public sealed record NetworkData
     public WallData[]? Walls { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SignalData[]? Signals { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CrossingData[]? Crossings { get; init; }
 
     private static readonly JsonSerializerOptions Options = new()
     {

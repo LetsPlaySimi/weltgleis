@@ -85,7 +85,7 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
         foreach (var info in infos)
         {
             var id = info.Section.Id;
-            var size = $"{info.Section.Length / 1000:0.0} km, {Library.Sections.SizeOf(info) / 1e6:0} MB{(info.Complete ? "" : ", unfinished")}";
+            var size = $"{info.Section.Length / 1000:0.0} km, {Library.Sections.SizeOf(info) / 1e6:0} MB{(info.Outdated ? ", update available" : info.Complete ? "" : ", unfinished")}";
             _list.AddChild(Row(Button($"{info.Name}\n{size}", () => Map.LookAt(info.Section.Points)), DeleteButton("Delete", () => Delete([id]))));
         }
         if (infos.Count == 0) _list.AddChild(Text("Nothing yet."));
@@ -114,7 +114,8 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
         var busy = Job.IsBusy;
         _download.Disabled = _delete.Disabled = _continue.Disabled = busy;
         foreach (var row in _list.GetChildren().OfType<HBoxContainer>()) row.GetChild<Button>(1).Disabled = busy;
-        _continue.Visible = !busy && _there.Values.Any(i => !i.Complete);
+        _continue.Visible = !busy && _there.Values.Any(i => !i.Complete || i.Outdated);
+        _continue.Text = _there.Values.Any(i => !i.Complete) ? "Continue the unfinished download" : "Update the map data (level crossings, sea)";
         var view = Map.View();
         var small = view.North - view.South < LargestArea;
         _area.Disabled = busy || !small;

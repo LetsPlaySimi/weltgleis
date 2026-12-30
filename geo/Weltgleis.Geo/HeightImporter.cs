@@ -31,8 +31,8 @@ public sealed class HeightImporter(IElevation elevation)
             return elevation.Height(place.Latitude, place.Longitude);
         }
 
-        var nodes = data.Nodes.ToDictionary(n => n.Id);
-        var ways = data.Ways.Select(way => way with { Ground = Along(way, nodes, Height) }).ToArray();
+        var curves = new TrackCurves(data);
+        var ways = data.Ways.Select(way => way with { Ground = Along(way, curves, Height) }).ToArray();
 
         var near = Corridor(data, margin).ToHashSet();
         var (minX, minZ) = (near.Min(b => b.X) * Block, near.Min(b => b.Z) * Block);
@@ -56,6 +56,9 @@ public sealed class HeightImporter(IElevation elevation)
             var wet = water.Rasterize(minX, minZ, cell, columns, rows);
             terrain.MarkWater((x, z) => wet[(int)Math.Round((z - minZ) / cell) * columns + (int)Math.Round((x - minX) / cell)]);
             terrain.LevelWater();
+            var sea = water.Sea?.Rasterize(minX, minZ, cell, columns, rows, (column, row) =>
+                near.Contains(((int)Math.Floor((minX + column * cell) / Block), (int)Math.Floor((minZ + row * cell) / Block))));
+            if (sea is not null) terrain.MarkSea(sea);
         }
 
         var network = data with
@@ -94,10 +97,9 @@ public sealed class HeightImporter(IElevation elevation)
         return blocks;
     }
 
-    private static double?[] Along(WayData way, Dictionary<long, NodeData> nodes, Func<double, double, double?> height)
+    private static double?[] Along(WayData way, TrackCurves curves, Func<double, double, double?> height)
     {
-        var points = way.Nodes.Select(id => nodes[id]).ToArray();
-        var lengths = points.Zip(points.Skip(1), (a, b) => Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z))).ToArray();
+        var lengths = way.Nodes.Zip(way.Nodes.Skip(1), (a, b) => (curves[b] - curves[a]).Length).ToArray();
         var total = lengths.Sum();
         var count = Math.Max(2, (int)Math.Ceiling(total / GroundSpacing) + 1);
         var result = new double?[count];
@@ -107,8 +109,9 @@ public sealed class HeightImporter(IElevation elevation)
             var target = total * i / (count - 1);
             while (segment < lengths.Length - 1 && before + lengths[segment] < target) before += lengths[segment++];
             var t = lengths[segment] == 0 ? 0 : Math.Clamp((target - before) / lengths[segment], 0, 1);
-            var (a, b) = (points[segment], points[segment + 1]);
-            result[i] = height(a.X + (b.X - a.X) * t, a.Z + (b.Z - a.Z) * t) is { } h ? Math.Round(h, 2) : null;
+            var place = way.Nodes[segment] == way.Nodes[segment + 1] ? curves[way.Nodes[segment]]
+                : curves.At(way.Nodes[segment], way.Nodes[segment + 1], t);
+            result[i] = height(place.X, place.Z) is { } h ? Math.Round(h, 2) : null;
         }
         return result;
     }

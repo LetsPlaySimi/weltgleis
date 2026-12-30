@@ -53,6 +53,7 @@ public static class OsmImporter
             }).ToArray(),
             Ways = ways.Select(ReadWay).ToArray(),
             Signals = ReadSignals(elements, ways, positions, Project),
+            Crossings = CrossingReader.Read(elements, positions.ContainsKey, Project) is { Length: > 0 } crossings ? crossings : null,
             Stations = elements
                 .Where(IsStation)
                 .Select(e =>
@@ -152,9 +153,9 @@ public static class OsmImporter
         return Math.Round(SpeedConversion.ToMetresPerSecond(kmh), 4);
     }
 
-    private static string Type(JsonElement e) => e.GetProperty("type").GetString()!;
+    internal static string Type(JsonElement e) => e.GetProperty("type").GetString()!;
     private static double Number(JsonElement e, string key) => e.GetProperty(key).GetDouble();
 
-    private static string? Tag(JsonElement e, string key) =>
+    internal static string? Tag(JsonElement e, string key) =>
         e.TryGetProperty("tags", out var tags) && tags.TryGetProperty(key, out var value) ? value.GetString() : null;
 }

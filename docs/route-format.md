@@ -36,6 +36,10 @@ curl -o water.json -A weltgleis-import https://overpass.private.coffee/api/inter
 Every `.json` file in `content/routes/` is built into the game and listed in the main menu, and
 `godot-mono --path game -- --route <file name without .json>` starts with a particular one.
 
+The file keeps the points as they are on the map. A curve there is a row of straight pieces, often 100 m long; the game
+lays an arc over each of them so that one runs into the next without a corner, and may move the points by a few
+decimetres for that (`TrackCurves`). Heights are measured along the arcs.
+
 ## Heights and landscape
 
 The heights come from DGM1, the 1 m terrain model of the German state surveys. Two states are supported:
@@ -61,6 +65,9 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
   on the left. With `cut` the wall holds back higher ground beside the track, otherwise it holds up the track.
 - `signals` lists the signals on the tracks: OpenStreetMap node id, `x`, `z`, the direction of travel they are
   meant for (`dx`, `dz`), `ref` and `tags`, the OSM keys after `railway:signal:`. See [signals.md](signals.md).
+- `crossings` lists the level crossings: `id`, the `nodes` at which the road crosses a track, `road` (its course as x
+  and z, up to 45 m beyond the last track), `width` in metres, `unpaved`, `barrier` (`half` or `full`), `lights` and
+  `crosses`. Where OpenStreetMap has no width, it is a usual one for the kind of road (an estimate).
 - Ways with `tunnel` become vaults with a portal at each end; tracks up to 6.5 m apart share one bore. Where the
   measured hill is too thin to hide a tunnel, the game puts earth over it.
 
@@ -82,7 +89,7 @@ Objects keep their OpenStreetMap id, so corrections survive a new import as long
 
 - Detailed heights outside North Rhine-Westphalia and Rhineland-Palatinate, land use, buildings, streams drawn only as
   lines. Bridges are plain decks on piers, all portals look the same.
-- Platforms and level crossings. Signals without `railway:signal:direction` or off the tracks are left out.
+- Platforms. Roads, except where they cross the tracks on the level. Signals without `railway:signal:direction` or off the tracks are left out.
 - Where OpenStreetMap has no speed limit, the game shows "unknown".
 
 ## Licence

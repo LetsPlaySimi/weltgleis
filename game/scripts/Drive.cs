@@ -31,6 +31,7 @@ public partial class Drive : Node3D
     private TrackLayout? _testTrack;
     private RouteLine? _route;
     private Interlocking? _signals;
+    private LevelCrossings? _crossings;
     private MapView? _map;
     private Control _pause = null!;
     private TrainSimulation _train = null!;
@@ -73,6 +74,9 @@ public partial class Drive : Node3D
             UpdateSignals();
             AddChild(new SignalView(_signals, rules));
             AddStopBoard(_route!);
+            _crossings = new LevelCrossings(_route!);
+            CrossingVariables.Register(_registry, _crossings, _train);
+            AddChild(new CrossingView(_crossings, _graph!));
         }
         RegisterDownload();
 
@@ -159,7 +163,9 @@ public partial class Drive : Node3D
         {
             _controls.Update(delta);
             // A stalled frame must not make the train jump.
-            _train.Advance(Math.Min(delta, 0.1));
+            var step = Math.Min(delta, 0.1);
+            _train.Advance(step);
+            _crossings?.Update(_train.Position, _train.Length, _train.Speed, step);
         }
 
         UpdateSignals();

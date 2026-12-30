@@ -45,6 +45,8 @@ public static class RouteCutter
             Nodes = data.Nodes.Where(n => kept.Contains(n.Id)).ToArray(),
             Stations = search.Stations.Where(s => stops.Contains(s.Id) || IsNear(s.X, s.Z)).ToArray(),
             Signals = data.Signals?.Where(s => kept.Contains(s.Id)).ToArray(),
+            Crossings = data.Crossings?.Select(c => c with { Nodes = c.Nodes.Where(kept.Contains).ToArray() })
+                .Where(c => c.Nodes.Length > 0).ToArray(),
         };
     }
 

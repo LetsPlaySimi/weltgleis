@@ -54,6 +54,7 @@ public partial class NetworkView : Node3D
         yield return 0.35;
         AddChild(new TunnelView(graph, plan.Shaper));
         yield return 0.4;
+        AddChild(new CrossingRoadView(graph, plan.Shaper));
         AddChild(new WallView(graph.Data.Walls ?? [], graph.Data.OriginHeight));
         yield return 0.5;
         for (var i = 0; i < plan.Track.Count; i++)

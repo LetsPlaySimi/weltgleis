@@ -28,6 +28,78 @@ public class NetworkTests
     private static int Nearest(TrackGraph graph, double x, double z) => Enumerable.Range(0, graph.Count)
         .MinBy(i => (graph[i] - new Point(x, z)).Length);
 
+    /// <summary>1 km straight, then half a kilometre of a curve with a corner every <paramref name="step"/> metres, then straight again.</summary>
+    private static NetworkData StraightCurveStraight(double radius, double step)
+    {
+        var points = new List<Point> { new(-1000, 0) };
+        var turn = 500 / radius;
+        var count = (int)(500 / step);
+        for (var i = 0; i <= count; i++)
+            points.Add(new(radius * Math.Sin(turn * i / count), radius * (1 - Math.Cos(turn * i / count))));
+        points.Add(points[^1] + new Point(Math.Cos(turn), Math.Sin(turn)) * 1000);
+        var nodes = points.Select((p, i) => new NodeData(i + 1, p.X, p.Z)).ToArray();
+        return Network(nodes, Way(1, nodes.Select(n => n.Id).ToArray()));
+    }
+
+    [Theory]
+    [InlineData(800, 100)]
+    [InlineData(500, 60)]
+    [InlineData(2000, 125)]
+    public void CurvesAreRoundBetweenFarApartPoints(double radius, double step)
+    {
+        var graph = new TrackGraph(StraightCurveStraight(radius, step));
+        var centre = new Point(0, radius);
+        var end = 500 / radius;
+        for (var i = 0; i < graph.Count; i++)
+        {
+            var p = graph[i];
+            // The straight before the curve stays straight, even though its nearest point is a kilometre away.
+            if (p.X < -50) Assert.InRange(p.Z, -0.5, 0.5);
+            var angle = Math.Atan2(p.X, radius - p.Z);
+            if (p.X <= 0 || angle > end) continue;
+            Assert.InRange((p - centre).Length - radius, -0.7, 0.7);
+            // No corners: the bend is about the same everywhere inside the curve.
+            if (angle * radius < 60 || (end - angle) * radius < 60 || graph.Neighbours(i).Count < 2) continue;
+            var (a, b) = (graph[graph.Neighbours(i)[0]], graph[graph.Neighbours(i)[1]]);
+            var bend = Point.Angle(p - a, b - p) * Math.PI / 180 / TrackGraph.Spacing;
+            Assert.InRange(bend * radius, 0.7, 1.4);
+        }
+    }
+
+    [Fact]
+    public void ACrossingClosesBeforeTheTrainAndOpensBehindIt()
+    {
+        var data = StraightCurveStraight(800, 100) with
+        {
+            Stations = [new(1, "A", -1000, 0), new(2, "B", 1200, 600)],
+            Crossings = [new CrossingData { Id = 2, Nodes = [2], Road = [[0, -40], [0, 40]], Width = 6, Barrier = "half" }],
+        };
+        var line = RouteLine.Between(new TrackGraph(data));
+        var times = new CrossingTimes { Approach = 40, Warning = 8, Moving = 7 };
+        var crossings = new LevelCrossings(line, times);
+        var crossing = Assert.Single(crossings.All);
+        var at = crossing.RouteDistance!.Value;
+        Assert.Same(crossing, crossings.Next(at - 10));
+
+        const double speed = 20;
+        void Run(double from, double to)
+        {
+            for (var front = from; front < to; front += speed * 0.1) crossings.Update(front, 100, speed, 0.1);
+        }
+        Run(at - 900, at - 41 * speed);
+        Assert.False(crossing.Warning);
+        Run(at - 40 * speed, at - 34 * speed);
+        Assert.True(crossing.Warning);
+        Assert.Equal(0, crossing.Closed);
+        Run(at - 34 * speed, at - 24 * speed);
+        Assert.Equal(1, crossing.Closed, 3);
+        Run(at - 24 * speed, at + 105);
+        Assert.Equal(1, crossing.Closed, 3);
+        Run(at + 115, at + 300);
+        Assert.Equal(0, crossing.Closed, 3);
+        Assert.False(crossing.Warning);
+    }
+
     [Fact]
     public void SmoothingTurnsACornerPolylineIntoABelievableCurve()
     {

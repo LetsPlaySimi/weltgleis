@@ -34,12 +34,12 @@ public sealed class SectionDownloader(SectionStore store, ServiceAddresses addre
             });
     }
 
-    /// <summary>Completes all sections that are wanted.</summary>
+    /// <summary>Completes all sections that are wanted, and brings those up to date that are from before an extension.</summary>
     public async Task DownloadAsync(IProgress<BuildProgress> progress, CancellationToken cancel)
     {
         using var downloader = new Downloader(handler);
         var overpass = new OverpassClient(downloader, addresses);
-        var wanted = store.List().Where(i => !i.Complete).ToList();
+        var wanted = store.List().Where(i => !i.Complete || i.Outdated).ToList();
         var (total, before) = (wanted.Sum(i => i.Section.Length + 1), 0.0);
         for (var i = 0; i < wanted.Count; i++)
         {
@@ -49,8 +49,11 @@ public sealed class SectionDownloader(SectionStore store, ServiceAddresses addre
                 new($"{info.Name} ({i + 1} of {wanted.Count})\n{stage}", (before + share * fraction), downloader.Received));
 
             Report("Tracks, signals and water", 0.02);
-            if (!store.HasMap(info.Section.Id))
+            if (!store.HasMap(info.Section.Id) || info.Content < OverpassClient.SectionContent)
+            {
                 store.SaveMap(info.Section.Id, await overpass.SectionAsync(info.Section, cancel));
+                store.Save(info = info with { Content = OverpassClient.SectionContent });
+            }
 
             NetworkData network;
             using (var map = new MapData([store.LoadMap(info.Section.Id)]))
