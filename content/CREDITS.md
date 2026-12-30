@@ -7,7 +7,7 @@ no manufacturer names and no logos.
 | File | Author | Source | License | Changes |
 |------|--------|--------|---------|---------|
 | network/germany.json.gz | OpenStreetMap contributors | https://www.openstreetmap.org | ODbL 1.0 | stations and simplified course of the lines between them |
-| ../game/assets/materials/ballast_\*.jpg | ambientCG | https://ambientcg.com/view?id=Gravel022 | CC0 1.0 | less colour, gaps darkened, maps packed |
+| ../game/assets/materials/ballast_\*.jpg | ambientCG, pebbles scanned by rubberduck | https://ambientcg.com/view?id=Gravel022, https://blendswap.com/blend/19712 | CC0 1.0 | less colour, gaps darkened, maps packed |
 | ../game/assets/materials/concrete_\*.jpg | ambientCG | https://ambientcg.com/view?id=Concrete034 | CC0 1.0 | more contrast, maps packed |
 | ../game/assets/materials/rust_color.jpg, rust_surface.jpg | ambientCG | https://ambientcg.com/view?id=Rust007 | CC0 1.0 | maps packed |
 | ../game/assets/materials/rust_dark_\*.jpg | Dimitrios Savva, Rico Cilliers (Poly Haven) | https://polyhaven.com/a/rust_coarse_01 | CC0 1.0 | less colour, maps packed |
