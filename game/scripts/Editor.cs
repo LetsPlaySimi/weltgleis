@@ -380,10 +380,12 @@ public partial class Editor : Node3D
             }
         }
         foreach (var view in _route.Packs)
-            foreach (var (thing, node, pick) in view.Things)
+            foreach (var (thing, made) in view.Things)
             {
                 if (ReferenceEquals(thing, except)) continue;
-                var origin = from - node.Position;
+                var (origin, pick) = (from - made.Node.Position, made.Pick);
+                var toBall = made.Ball.Centre - origin;
+                if ((toBall - direction * Math.Max(0, toBall.Dot(direction))).Length() > made.Ball.Radius) continue;
                 for (var i = 0; i < pick.Indices.Length; i += 3)
                     if (Meets(origin, direction, pick.Vertices[pick.Indices[i]], pick.Vertices[pick.Indices[i + 1]], pick.Vertices[pick.Indices[i + 2]]) is { } t)
                         Better(t, () => new Hit(from + direction * t, t, thing, view));

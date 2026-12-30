@@ -20,8 +20,7 @@ public partial class PackView : Node3D
 
     internal Pack Pack { get; private set; }
 
-    internal IEnumerable<(PackObject Thing, Node3D Node, TerrainView.Shape Pick)> Things =>
-        _shown.Where(s => s.Value is not null).Select(s => (s.Key, s.Value!.Node, s.Value.Pick));
+    internal IEnumerable<(PackObject Thing, ObjectMesh.Result Made)> Things => _shown.Where(s => s.Value is not null).Select(s => (s.Key, s.Value!));
 
     internal ObjectMesh.Result? Find(PackObject thing) => _shown.GetValueOrDefault(thing);
 

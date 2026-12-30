@@ -146,6 +146,9 @@ Objects keep their OpenStreetMap id, so corrections survive a new import as long
 makes trains keep to the left on lines with two tracks. Signals can be corrected too, see
 [signals.md](signals.md#correcting-signals).
 
+These files are for tracks and for the routes in this repository. Landscape and stations are changed in the
+[editor](editor.md) and shared as [packs](pack-format.md).
+
 ## What the import does not have yet
 
 - Detailed heights outside North Rhine-Westphalia and Rhineland-Palatinate, streams drawn only as

@@ -80,6 +80,14 @@ In the user folder of the game (`~/.local/share/godot/app_userdata/Weltgleis` on
   for each GLO-30 tile, which covers one degree. Deleting a section also deletes the heights that no other one needs.
 - `overview/`: railways loaded for other areas.
 - `cache/map/`: pictures of the map.
+- `packs/`: downloaded [scenery packs](pack-format.md) and the settings for them. `projects/`: those made in the
+  [editor](editor.md). Nothing else has a copy of `projects/` until you share them.
+
+## Scenery
+
+What others have built by hand along a line comes by itself: when a route is opened, after downloading a section and
+after making a route. Without a connection the game uses what is there. "Scenery" in the main menu shows all packs and
+switches single ones off.
 
 ## The servers and their rules
 
@@ -88,6 +96,7 @@ In the user folder of the game (`~/.local/share/godot/app_userdata/Weltgleis` on
 | Map pictures | tile.openstreetmap.org | [Tile usage policy](https://operations.osmfoundation.org/policies/tiles/): only tiles in view, never in advance; kept at least 7 days; own user agent; attribution always visible |
 | Railways, water | overpass.private.coffee | [Listed as open to applications](https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances), unlike overpass-api.de; ovp.dresel.systems when that one is busy. One query per section or area, one at a time |
 | Heights | state surveys, [Copernicus on AWS](https://registry.opendata.aws/copernicus-dem/) | One file at a time, each only once |
+| Scenery packs | [weltgleis-world](https://github.com/LetsPlaySimi/weltgleis-world) on GitHub | The index when a route is opened, waiting six seconds at most; each version of a pack only once |
 
 The game waits when a server is busy and tries again up to five times. If a server moves, write other addresses to `services.json`
 in the user folder; `{z}`, `{x}` and `{y}` stand for the tile:
@@ -96,11 +105,15 @@ in the user folder; `{z}`, `{x}` and `{y}` stand for the tile:
 {
   "overpass": "https://example.org/api/interpreter",
   "mapTiles": "https://example.org/{z}/{x}/{y}.png",
-  "glo30": "https://example.org/copernicus-dem-30m/"
+  "glo30": "https://example.org/copernicus-dem-30m/",
+  "packs": "https://example.org/packs/",
+  "packsRepository": "somebody/another-world"
 }
 ```
 
 The servers see your IP address and the area you look at, as with any map in a browser. Nothing else is sent.
+GitHub sees which packs you download, but not your route: the game reads the list of all packs and compares it itself.
+"Scenery" in the main menu can switch the automatic download off.
 
 ## Attribution
 

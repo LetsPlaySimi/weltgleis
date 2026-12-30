@@ -12,7 +12,19 @@ namespace Weltgleis.Game;
 internal sealed class ObjectMesh(NetworkData network, HeightReference heights, PackFileCache files)
 {
     /// <param name="Pick">The surface for clicking on it and for putting things on it, around the position of the node.</param>
-    public sealed record Result(Node3D Node, TerrainView.Shape Pick);
+    public sealed record Result(Node3D Node, TerrainView.Shape Pick)
+    {
+        /// <summary>A ball that everything is in, to find out quickly that a click missed it.</summary>
+        public (Vector3 Centre, float Radius) Ball { get; } = BallOf(Pick.Vertices);
+
+        private static (Vector3, float) BallOf(Vector3[] vertices)
+        {
+            if (vertices.Length == 0) return default;
+            var (low, high) = (vertices[0], vertices[0]);
+            foreach (var v in vertices) (low, high) = (low.Min(v), high.Max(v));
+            return ((low + high) / 2, (high - low).Length() / 2);
+        }
+    }
 
     private const float SeenFrom = 2500, SmallSeenFrom = 600, TextSeenFrom = 300;
     private const double Fine = 4; // m between the points of a line that follows the ground

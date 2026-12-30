@@ -11,7 +11,7 @@ test train.
 - Realistic driving and braking physics.
 - Lines generated from OpenStreetMap, elevation models and land cover data.
   Germany comes first; the design works worldwide.
-- Community packs to improve stations and lines by hand.
+- Community packs to improve stations and lines by hand, made and downloaded inside the game.
 - A local API for every value and control, for example to run a cab display on a tablet.
 - Windows, Linux and macOS.
 
@@ -27,6 +27,13 @@ godot-mono --path game              # start the game (the binary may be called `
 ```
 
 See [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Building the world
+
+Press "Edit" beside a route to place buildings, platforms, signs and signals, shape the ground, plant trees or bring in own
+models: see [docs/editor.md](docs/editor.md). What you share is collected in
+[weltgleis-world](https://github.com/LetsPlaySimi/weltgleis-world), and the game downloads it by itself for everybody who
+drives there.
 
 ## License
 
