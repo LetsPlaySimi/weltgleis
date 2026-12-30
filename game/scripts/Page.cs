@@ -4,7 +4,7 @@ using Weltgleis.Geo;
 
 namespace Weltgleis.Game;
 
-/// <summary>A page of the main menu: a panel on the left and the map beside it.</summary>
+/// <summary>A page of the main menu: a panel on the left and the map beside it, or a panel that fills the window.</summary>
 public abstract partial class Page : Control
 {
     protected const float PanelWidth = 440;
@@ -14,11 +14,13 @@ public abstract partial class Page : Control
     protected static readonly Color Downloaded = new(0.05f, 0.6f, 0.2f), Chosen = new(0.95f, 0.35f, 0);
 
     private readonly string _title;
+    private readonly bool _wide;
 
-    protected Page(Library library, string title)
+    /// <param name="wide">Fills the window. There is no map then.</param>
+    protected Page(Library library, string title, bool wide = false)
     {
-        (Library, _title) = (library, title);
-        Map = CreateMap();
+        (Library, _title, _wide) = (library, title, wide);
+        Map = wide ? null! : CreateMap();
     }
 
     protected Library Library { get; }
@@ -33,11 +35,11 @@ public abstract partial class Page : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(Map);
+        if (!_wide) AddChild(Map);
         var panel = new PanelContainer { CustomMinimumSize = new Vector2(PanelWidth, 0), MouseFilter = MouseFilterEnum.Stop };
         panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.12f, 0.13f, 0.15f) });
         AddChild(panel);
-        panel.SetAnchorsAndOffsetsPreset(LayoutPreset.LeftWide);
+        panel.SetAnchorsAndOffsetsPreset(_wide ? LayoutPreset.FullRect : LayoutPreset.LeftWide);
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 12);
         panel.AddChild(margin);

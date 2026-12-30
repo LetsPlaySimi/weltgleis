@@ -1,19 +1,22 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Core.Network;
+using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Packs;
+using Weltgleis.Game.Trains;
 
 namespace Weltgleis.Game;
 
 /// <summary>
 /// The game: shows the main menu, opens routes behind a loading screen and lets the player drive. Options after
-/// "--" skip the menu: --route ID (with --edit in the editor). Others: --coaches N, --diesel, --electric,
-/// --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra or a file, for this start only),
+/// "--" skip the menu: --route ID (with --edit in the editor). It takes the train of the last time,
+/// or a test train with --coaches N, --diesel or --electric. Others: --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra or a file, for this start only),
 /// --showcase (see <see cref="Models.Showcase"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
 /// </summary>
 public partial class Main : Node
@@ -24,21 +27,23 @@ public partial class Main : Node
     private Node? _shown;
     // The route that is open. Its picture stays when the drive starts again from the beginning.
     private NetworkView? _view;
+    private string _name = "";
+    // Null takes a test train that suits the line.
+    private IReadOnlyList<Carriage>? _train;
     private bool _opening;
 
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
-        if (int.TryParse(Option("--coaches"), out var coaches)) RoutesPage.Train = RoutesPage.Train with { Coaches = Math.Clamp(coaches, 0, 8) };
-        if (args.Contains("--diesel")) RoutesPage.Train = RoutesPage.Train with { Diesel = true };
-        if (args.Contains("--electric")) RoutesPage.Train = RoutesPage.Train with { Diesel = false };
-
         Graphics.Apply(GetViewport());
         GD.Print("Weltgleis started."); // the export check in CI looks for this line
         if (args.Contains("--bake-trees")) _ = BakeTrees();
         else if (args.Contains("--showcase")) Show(new Models.Showcase());
         else if (Option("--route") is { } route)
         {
+            var last = _library.Find(_library.Trains.Plan);
+            var test = new[] { "--coaches", "--diesel", "--electric" }.Any(args.Contains);
+            if (!test && new Consist(last.Select(c => c.Coupled).ToArray()).Problem is null) _train = last;
             if (_library.Contains(route)) _ = Open(route, route, args.Contains("--edit"));
             else ShowMenu($"There is no route {route}.");
         }
@@ -71,7 +76,11 @@ public partial class Main : Node
     private void ShowMenu(string message)
     {
         CloseRoute();
-        Show(new Menu(_library, (id, name) => _ = Open(id, name), (id, name) => _ = Open(id, name, edit: true), message));
+        Show(new Menu(_library, (id, name, train) =>
+        {
+            _train = train;
+            _ = Open(id, name);
+        }, (id, name) => _ = Open(id, name, edit: true), message));
     }
 
     private void CloseRoute()
@@ -116,10 +125,10 @@ public partial class Main : Node
                 await NextFrame();
                 clock.Restart();
             }
-            _view = view;
+            (_view, _name) = (view, name);
             await NextFrame();
             if (edit) StartEditor(null);
-            else StartDrive(RoutesPage.Train);
+            else StartDrive();
             if (OS.GetCmdlineUserArgs().Contains("--check"))
             {
                 for (var i = 0; i < 10; i++) await NextFrame();
@@ -177,16 +186,41 @@ public partial class Main : Node
             at = pose.TranslatedLocal(new Vector3(18, 14, 35));
         }
         Show(new Editor(view, _library, at.Value.Origin, at.Value.Basis.GetEuler().Y, new Editor.Actions(
-            Drive: () => Callable.From(() => StartDrive(RoutesPage.Train)).CallDeferred(),
+            Drive: () => Callable.From(() => StartDrive()).CallDeferred(),
             Leave: () => Callable.From(() => ShowMenu("")).CallDeferred())));
     }
 
     private SignalAwaiter NextFrame() => ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-    /// <summary>A train changed on the way is for this route only, because the next one may have no overhead line.</summary>
-    private void StartDrive(TrainChoice train) => Show(new Drive(_view!.World.Graph, _view.Platforms, train, new Drive.Actions(
-        // Deferred, because the drive that asks for this goes away.
-        Restart: other => Callable.From(() => StartDrive(other)).CallDeferred(),
-        Leave: () => Callable.From(() => ShowMenu("")).CallDeferred(),
-        Edit: at => Callable.From(() => StartEditor(at)).CallDeferred())));
+    private void StartDrive()
+    {
+        var graph = _view!.World.Graph;
+        var args = OS.GetCmdlineUserArgs();
+        var train = _train ?? _library.TestTrain(
+            args.Contains("--diesel") || !args.Contains("--electric") && !RouteLine.Between(graph).HasCatenary(),
+            int.TryParse(Option("--coaches"), out var coaches) ? Math.Clamp(coaches, 0, 8) : 0);
+        Show(new Drive(graph, _view.Platforms, train, new Drive.Actions(
+            // Deferred, because the drive that asks for this goes away.
+            Restart: () => Callable.From(StartDrive).CallDeferred(),
+            ChangeTrain: () => Callable.From(ChangeTrain).CallDeferred(),
+            Leave: () => Callable.From(() => ShowMenu("")).CallDeferred(),
+            Edit: at => Callable.From(() => StartEditor(at)).CallDeferred())));
+    }
+
+    /// <summary>Puts another train together for the route that is open.</summary>
+    private void ChangeTrain()
+    {
+        var graph = _view!.World.Graph;
+        void Drive() => Callable.From(StartDrive).CallDeferred();
+        var page = new TrainPage(_library, Drive, train =>
+        {
+            _train = train;
+            Drive();
+        }, more: null);
+        var layer = new CanvasLayer();
+        layer.AddChild(page);
+        Show(layer);
+        page.Open();
+        page.SetRoute(_name, () => RouteLine.Between(graph).HasCatenary());
+    }
 }

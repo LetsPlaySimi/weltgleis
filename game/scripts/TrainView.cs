@@ -5,10 +5,13 @@ using Weltgleis.Core.Braking;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
+using Weltgleis.Core.Vehicles;
+using Weltgleis.Game.Trains;
+using Weltgleis.Geo.Trains;
 
 namespace Weltgleis.Game;
 
-/// <summary>Boxes on bogies, plus a very rough cab in the leading vehicle.</summary>
+/// <summary>Boxes on bogies in the colours of the liveries, plus a very rough cab in the leading vehicle.</summary>
 public partial class TrainView : Node3D
 {
     private sealed record Unit(Vehicle Vehicle, Node3D Body, Node3D[] Bogies, List<Node3D> Wheelsets);
@@ -19,30 +22,27 @@ public partial class TrainView : Node3D
     private Node3D _combinedLever = null!, _brakeLever = null!, _directLever = null!;
     private Label3D _cabSpeed = null!;
 
-    public TrainView(TrainSimulation train, ILine track)
+    /// <param name="carriages">The vehicles of the train in the same order.</param>
+    public TrainView(TrainSimulation train, ILine track, IReadOnlyList<Carriage> carriages)
     {
         _train = train;
         _track = track;
         var steel = Draw.Material(new Color(0.12f, 0.12f, 0.13f), 0.5f);
         var mark = Draw.Material(new Color(0.9f, 0.9f, 0.9f));
 
-        foreach (var vehicle in train.Vehicles)
+        for (var i = 0; i < train.Vehicles.Count; i++)
         {
+            var (vehicle, carriage) = (train.Vehicles[i], carriages[i]);
             var gear = vehicle.Definition.RunningGear;
-            var lead = vehicle == train.Leader;
             var body = new Node3D();
             var bogies = new[] { new Node3D(), new Node3D() };
             var wheelsets = new List<Node3D>();
             AddChild(body);
             var length = (float)vehicle.Definition.Length - 0.6f;
-            var paint = Draw.Material(lead ? new Color(0.75f, 0.12f, 0.1f) : new Color(0.15f, 0.3f, 0.6f), 0.4f);
-            var shell = new Node3D { Name = "Shell" };
+            // Turned vehicles run with their rear in front.
+            var shell = new Node3D { Name = "Shell", RotationDegrees = new Vector3(0, vehicle.Turned ? 180 : 0, 0) };
             body.AddChild(shell);
-            Draw.Box(shell, new Vector3(2.9f, 2.8f, length), new Vector3(0, 2.7f, 0), paint);
-            // A yellow face marks the front.
-            if (lead)
-                Draw.Box(shell, new Vector3(2.5f, 1, 0.05f), new Vector3(0, 2.1f, -length / 2 - 0.02f),
-                    Draw.Material(Colors.Yellow));
+            AddShell(shell, length, vehicle.Definition.Cabs, carriage.Vehicle.Info.Kind, carriage.Livery.Paint);
 
             var radius = (float)gear.WheelDiameter / 2;
             foreach (var bogie in bogies)
@@ -114,6 +114,40 @@ public partial class TrainView : Node3D
         }, 0, 0);
         _directLever.RotationDegrees = new Vector3(35 * (float)controls.DirectBrake, 0, 0);
         _cabSpeed.Text = $"{Math.Abs(_train.Speed) * 3.6:0} km/h";
+    }
+
+    /// <summary>A box with the bands and the writing of the livery, and dark glass where the windows are.</summary>
+    private static void AddShell(Node3D shell, float length, Cabs cabs, VehicleKind kind, Paint paint)
+    {
+        const float width = 2.9f, floor = 1.3f, eaves = 3.7f, roof = 4.1f;
+        // Every layer stands out a little more than the one before, so that they do not flicker.
+        void Layer(float from, float to, float thickness, Material material, float share = 1) =>
+            Draw.Box(shell, new Vector3(width + thickness, to - from, length * share + thickness), new Vector3(0, (from + to) / 2, 0), material);
+
+        Layer(floor, eaves, 0, Draw.Material(Color.FromHtml(paint.Body), 0.4f));
+        Draw.Box(shell, new Vector3(width - 0.3f, roof - eaves, length - 0.3f), new Vector3(0, (eaves + roof) / 2, 0), Draw.Material(Color.FromHtml(paint.Roof)));
+        for (var i = 0; i < paint.Bands.Length; i++)
+        {
+            var (from, to) = (Math.Clamp((float)paint.Bands[i].From, floor, eaves), Math.Clamp((float)paint.Bands[i].To, floor, eaves));
+            if (to > from) Layer(from, to, 0.02f + 0.01f * i, Draw.Material(Color.FromHtml(paint.Bands[i].Colour), 0.4f));
+        }
+        var glass = Draw.Material(new Color(0.06f, 0.08f, 0.1f), 0.1f);
+        if (kind == VehicleKind.Coach) Draw.Box(shell, new Vector3(width + 0.3f, 0.95f, length - 5), new Vector3(0, 2.75f, 0), glass);
+        foreach (var end in cabs switch { Cabs.Both => new[] { -1f, 1f }, Cabs.Front => [-1f], _ => [] })
+            Draw.Box(shell, new Vector3(2.4f, 0.95f, 0.05f), new Vector3(0, 2.9f, end * (length / 2 + 0.15f)), glass);
+        if (paint.Text.Length == 0) return;
+        foreach (var side in new[] { -1f, 1f })
+            shell.AddChild(new Label3D
+            {
+                Text = paint.Text,
+                Modulate = Color.FromHtml(paint.TextColour),
+                OutlineSize = 0,
+                FontSize = 96,
+                PixelSize = kind == VehicleKind.Coach ? 0.005f : 0.01f,
+                Position = new Vector3(side * (width / 2 + 0.18f), kind == VehicleKind.Coach ? 1.75f : 2.3f, 0),
+                RotationDegrees = new Vector3(0, side * 90, 0),
+                DoubleSided = false,
+            });
     }
 
     private static void AddPantograph(Node3D shell, float length, Material steel)

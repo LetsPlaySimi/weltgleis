@@ -13,6 +13,8 @@ using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Packs;
+using Weltgleis.Geo.Trains;
+using Weltgleis.Game.Trains;
 
 namespace Weltgleis.Game;
 
@@ -30,6 +32,7 @@ public sealed class Library
     public ServiceAddresses Addresses { get; } = LoadAddresses();
     public MapTiles Tiles { get; }
     public PackStore Packs { get; } = new(User("packs"), User("projects"));
+    public TrainStore Trains { get; } = new(User("trains"));
 
     public Library() => Tiles = new MapTiles(User("cache/map"), Addresses.MapTiles);
 
@@ -97,9 +100,40 @@ public sealed class Library
 
     public OverviewStore Overview => _overview;
 
-    // ---- Vehicles and signals
+    // ---- Vehicles
 
-    public static VehicleDefinition Vehicle(string name) => VehicleDefinition.FromJson(Text($"vehicles.{name}.json"));
+    /// <summary>Everything that a train can be made of: the downloaded vehicles, and the plain ones that come with the game.</summary>
+    public IReadOnlyList<StockVehicle> Stock() => [.. Trains.Vehicles(problem => GD.PushWarning(problem)), .. TestVehicles.Value];
+
+    /// <summary>The vehicles of a planned train, without those that are not on this computer any more.</summary>
+    public IReadOnlyList<Carriage> Find(IReadOnlyList<PlannedVehicle> plan)
+    {
+        var stock = plan.Count == 0 ? [] : Stock();
+        return plan.Select(p => stock.FirstOrDefault(v => v.Info.Id == p.Vehicle) is { } vehicle && vehicle.Liveries.FirstOrDefault(l => l.Id == p.Livery) is { } livery
+            ? new Carriage(vehicle, livery, p.Turned) : null).OfType<Carriage>().ToArray();
+    }
+
+    /// <summary>A train that is always there.</summary>
+    public IReadOnlyList<Carriage> TestTrain(bool diesel, int coaches) =>
+        new[] { diesel ? "test-diesel" : "test-locomotive" }.Concat(Enumerable.Repeat("test-coach", coaches))
+            .Select(id => TestVehicles.Value.First(v => v.Info.Id == id)).Select(v => new Carriage(v, v.Liveries[0])).ToArray();
+
+    private static readonly Lazy<IReadOnlyList<StockVehicle>> TestVehicles = new(() => new[]
+    {
+        ("test-locomotive", VehicleKind.Locomotive, "#bf1f1a"), ("test-diesel", VehicleKind.Locomotive, "#c97b1c"),
+        ("test-coach", VehicleKind.Coach, "#264d99"), ("test-freight-wagon", VehicleKind.Wagon, "#7a4a32"),
+    }.Select(v =>
+    {
+        var (id, kind, colour) = v;
+        var definition = VehicleDefinition.FromJson(Text($"vehicles.{id}.json"));
+        string[] authors = ["Weltgleis"];
+        const string license = "CC-BY-SA-4.0";
+        return new StockVehicle(
+            new() { Format = VehicleInfo.CurrentFormat, Id = id, Name = definition.Name, Description = "Comes with the game", Kind = kind, Authors = authors, License = license }, definition,
+            [new() { Format = VehicleInfo.CurrentFormat, Id = "plain", Name = "Plain", Authors = authors, License = license, Paint = new() { Body = colour, Roof = "#6b7075" } }]);
+    }).ToArray());
+
+    // ---- Signals and looks
 
     public static SignalRules LoadSignalRules() => SignalRules.Combine(typeof(Library).Assembly.GetManifestResourceNames()
         .Where(n => n.StartsWith("signals."))
