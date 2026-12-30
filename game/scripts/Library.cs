@@ -56,15 +56,16 @@ public sealed class Library
 
     /// <summary>Reads a route. Takes seconds for long ones.</summary>
     /// <param name="progress">Told how far it is, from 0 to 1.</param>
-    public (TrackGraph Graph, TerrainGrid Terrain) Read(string id, Action<double> progress)
+    public (TrackGraph Graph, TerrainGrid Terrain, Scenery Scenery) Read(string id, Action<double> progress)
     {
         var network = LoadNetwork(id);
         progress(0.2);
         var graph = new TrackGraph(network);
         progress(0.7);
-        if (Routes.Contains(id)) return (graph, Routes.LoadTerrain(id));
+        if (Routes.Contains(id)) return (graph, Routes.LoadTerrain(id), Routes.LoadScenery(id));
         using var stream = Stream($"terrain.{id}");
-        return (graph, TerrainGrid.Read(stream));
+        using var scenery = Stream($"scenery.{id}");
+        return (graph, TerrainGrid.Read(stream), Scenery.Read(scenery));
     }
 
     /// <summary>The generated network, then the community corrections, then those on this computer.</summary>

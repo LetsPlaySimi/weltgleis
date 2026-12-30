@@ -1,4 +1,5 @@
 using Weltgleis.Core.Network;
+using Weltgleis.Core.Terrain;
 using Weltgleis.Geo;
 
 if (args is ["build", var folder, var overviewFile, .. { Length: > 1 } names])
@@ -44,6 +45,21 @@ if (args is ["network", var target, .. var answers])
     return 0;
 }
 
+if (args is ["land", var routeFile, .. { Length: > 0 } landAnswers])
+{
+    // Adds what stands and grows beside the line to a finished route.
+    var route = NetworkData.FromJson(File.ReadAllText(routeFile));
+    TerrainGrid ground;
+    using (var stream = File.OpenRead(Path.ChangeExtension(routeFile, ".terrain"))) ground = TerrainGrid.Read(stream);
+    var land = new LandReader(route.OriginLatitude, route.OriginLongitude);
+    foreach (var answer in landAnswers) land.Add(File.ReadAllText(answer));
+    var scenery = land.Build(route, ground);
+    var sceneryFile = Path.ChangeExtension(routeFile, ".scenery");
+    using (var stream = File.Create(sceneryFile)) scenery.Write(stream);
+    Console.WriteLine($"{scenery.Buildings.Count} buildings, {scenery.Trees.Count} single trees, {new FileInfo(sceneryFile).Length / 1024} KiB.");
+    return 0;
+}
+
 var arguments = args.ToList();
 string? Option(string name)
 {
@@ -64,6 +80,7 @@ if (arguments.Count != 5 || source is null)
     Console.Error.WriteLine(
         "Usage: build <folder> <network.json.gz> <start> [<via> ...] <destination>\n"
         + "   or: network <network.json.gz> <overpass.json> ...\n"
+        + "   or: land <route.json> <overpass.json> ...\n"
         + "   or: <overpass.json> <route.json> <route name> <from station> <to station>\n"
         + "       [--dem <folder> [--source nrw|rp] [--download] [--water <overpass.json>] [--margin <metres>]]");
     return 1;

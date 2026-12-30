@@ -29,11 +29,11 @@ public partial class NetworkView : Node3D
     /// <summary>Takes seconds; meant for the background.</summary>
     /// <param name="start">Where the landscape has to be ready first.</param>
     /// <param name="progress">Told how far it is, from 0 to 1.</param>
-    internal static Plan Prepare(TrackGraph graph, TerrainGrid grid, Point start, Action<double> progress)
+    internal static Plan Prepare(TrackGraph graph, TerrainGrid grid, Scenery scenery, Point start, Action<double> progress)
     {
         var shaper = new TerrainShaper(grid, graph);
         progress(0.2);
-        var terrain = TerrainView.Prepare(grid, shaper, graph, new Vector3((float)start.X, 0, (float)start.Z));
+        var terrain = TerrainView.Prepare(grid, shaper, new Planting(scenery, graph), graph, new Vector3((float)start.X, 0, (float)start.Z));
         progress(0.5);
         var track = graph.Chains().ToList().AsParallel().AsOrdered()
             .SelectMany(chain => TrackMesh.Compute(Poses(graph, chain), toFlatGround: false)).ToList();

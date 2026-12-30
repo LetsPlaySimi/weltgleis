@@ -25,16 +25,14 @@ public partial class TerrainView : Node3D
     private const float FarAway = 800, Skirt = 12;
     private const int TilesPerFrame = 3;
 
-    private static readonly Color Meadow = new(0.24f, 0.36f, 0.16f);
-    private static readonly Color Earth = new(0.34f, 0.29f, 0.19f);
     private static readonly Color Water = new(0.14f, 0.22f, 0.25f);
 
     private sealed record Square(int Column, int Row, int NearSteps);
 
     /// <summary>The content of a mesh. Made in the background; only handing it to the graphics card is not.</summary>
-    private sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, int[] Indices);
+    internal sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, int[] Indices);
 
-    private sealed record Computed(Square Square, Shape Near, Shape Far, List<Vector3> Wet);
+    private sealed record Computed(Square Square, Shape Near, Shape Far, List<Vector3> Wet, SceneryMesh.Computed Scenery);
 
     private sealed record TileMeshes(Vector3 Centre, ArrayMesh Near, ArrayMesh Far, ArrayMesh? Water);
 
@@ -66,10 +64,10 @@ public partial class TerrainView : Node3D
     /// <summary>Makes the meshes around the start, step by step, and starts on the others.</summary>
     public IEnumerable<double> BuildFirst()
     {
-        AddChild(new MeshInstance3D { Mesh = Mesh(_work.Surroundings) });
+        AddChild(new MeshInstance3D { Mesh = Mesh(_work.Surroundings, Ground) });
         for (var i = 0; i < _work.First.Length; i++)
         {
-            Show(Meshes(_work.Grid, _work.First[i]));
+            Show(_work.First[i]);
             yield return (i + 1.0) / _work.First.Length;
         }
         _work.Continue();
@@ -79,18 +77,20 @@ public partial class TerrainView : Node3D
 
     public override void _Process(double delta)
     {
-        for (var i = 0; i < TilesPerFrame && _work.Ready.TryDequeue(out var computed); i++) Show(Meshes(_work.Grid, computed));
+        for (var i = 0; i < TilesPerFrame && _work.Ready.TryDequeue(out var computed); i++) Show(computed);
     }
 
-    private void Show(TileMeshes tile)
+    private void Show(Computed computed)
     {
+        var tile = Meshes(_work.Grid, computed);
+        SceneryMesh.Show(this, computed.Scenery, tile.Centre);
         AddChild(new MeshInstance3D { Mesh = tile.Near, Position = tile.Centre, VisibilityRangeEnd = FarAway });
         AddChild(new MeshInstance3D { Mesh = tile.Far, Position = tile.Centre, VisibilityRangeBegin = FarAway });
         if (tile.Water is not null) AddChild(new MeshInstance3D { Mesh = tile.Water, Position = tile.Centre });
     }
 
     /// <summary>Computes the tiles around the start and everything far away. Meant for the background.</summary>
-    public static Plan Prepare(TerrainGrid grid, TerrainShaper shaper, TrackGraph graph, Vector3 start)
+    public static Plan Prepare(TerrainGrid grid, TerrainShaper shaper, Planting planting, TrackGraph graph, Vector3 start)
     {
         HashSet<(int, int)> TilesWithin(IEnumerable<(double X, double Z)> places, double reach)
         {
@@ -120,7 +120,7 @@ public partial class TerrainView : Node3D
         var first = plans.TakeWhile(p => Distance((p.Column, p.Row)) <= AtOnce).ToList();
 
         var computed = new Computed[first.Count];
-        Parallel.For(0, first.Count, i => computed[i] = Compute(grid, shaper, first[i]));
+        Parallel.For(0, first.Count, i => computed[i] = Compute(grid, shaper, planting, first[i]));
 
         // The rest, nearest first. Plain computation only: the meshes are made on the main thread.
         var (ready, stop) = (new ConcurrentQueue<Computed>(), new CancellationTokenSource());
@@ -131,7 +131,7 @@ public partial class TerrainView : Node3D
         };
         void Continue() => _ = Task.Run(() => Parallel.ForEach(
                 Partitioner.Create(plans.Skip(first.Count), EnumerablePartitionerOptions.NoBuffering), options,
-                square => ready.Enqueue(Compute(grid, shaper, square))))
+                square => ready.Enqueue(Compute(grid, shaper, planting, square))))
             .ContinueWith(t =>
             {
                 if (!stop.IsCancellationRequested) GD.PushError($"Terrain: {t.Exception}");
@@ -141,13 +141,13 @@ public partial class TerrainView : Node3D
             Grid = grid,
             Continue = Continue,
             First = computed,
-            Surroundings = Surroundings(grid, shaper, tiles),
+            Surroundings = Surroundings(grid, shaper, planting, tiles),
             Ready = ready,
             Stop = stop,
         };
     }
 
-    private static Computed Compute(TerrainGrid grid, TerrainShaper shaper, Square plan)
+    private static Computed Compute(TerrainGrid grid, TerrainShaper shaper, Planting planting, Square plan)
     {
         var (x, z) = (grid.MinX + plan.Column * Tile, grid.MinZ + plan.Row * Tile);
         // One ring of extra points, so that the shading matches across tile edges.
@@ -184,7 +184,20 @@ public partial class TerrainView : Node3D
             inTunnel = (a, b, c) => shaper.BlocksTunnel((cx + a.X, cz + a.Z, a.Y), (cx + b.X, cz + b.Z, b.Y),
                 (cx + c.X, cz + c.Z, c.Y));
         }
-        return new Computed(plan, Patch(Sample(plan.NearSteps), plan.NearSteps, inTunnel), Patch(Sample(10), 10, null), wet);
+        Func<Vector3, Vector3, Color> Colour(bool far) =>
+            (at, normal) => SceneryMesh.GroundColour(planting, x + Tile / 2 + at.X, z + Tile / 2 + at.Z, normal, far);
+        var near = Sample(plan.NearSteps);
+        // Between the corners of the fine mesh, so that houses and trees stand on the ground as it is drawn.
+        double Height(double px, double pz)
+        {
+            var (fx, fz) = ((px - x) / Tile * plan.NearSteps, (pz - z) / Tile * plan.NearSteps);
+            var (i, j) = (Math.Min((int)fx, plan.NearSteps - 1), Math.Min((int)fz, plan.NearSteps - 1));
+            var (tx, tz) = (fx - i, fz - j);
+            double At(int column, int row) => near[(row + 1) * (plan.NearSteps + 3) + column + 1];
+            return (At(i, j) * (1 - tx) + At(i + 1, j) * tx) * (1 - tz) + (At(i, j + 1) * (1 - tx) + At(i + 1, j + 1) * tx) * tz;
+        }
+        return new Computed(plan, Patch(near, plan.NearSteps, inTunnel, Colour(far: false)), Patch(Sample(10), 10, null, Colour(far: true)), wet,
+            SceneryMesh.Compute(planting, x, z, Tile, Height, grid.IsWater));
     }
 
     private static TileMeshes Meshes(TerrainGrid grid, Computed c)
@@ -205,14 +218,15 @@ public partial class TerrainView : Node3D
             }
             water = surface.Commit();
         }
-        return new TileMeshes(centre, Mesh(c.Near), Mesh(c.Far), water);
+        return new TileMeshes(centre, Mesh(c.Near, Ground), Mesh(c.Far, Ground), water);
     }
 
     /// <summary>
     /// A square of steps x steps cells around the origin, with a skirt that hides gaps between tiles. Triangles
     /// that would stand inside a tunnel are left out.
     /// </summary>
-    private static Shape Patch(float[] heights, int steps, Func<Vector3, Vector3, Vector3, bool>? inTunnel)
+    private static Shape Patch(float[] heights, int steps, Func<Vector3, Vector3, Vector3, bool>? inTunnel,
+        Func<Vector3, Vector3, Color> ground)
     {
         var cell = (float)(Tile / steps);
         var side = steps + 1;
@@ -229,8 +243,7 @@ public partial class TerrainView : Node3D
                     At(column, row - 1) - At(column, row + 1)).Normalized();
                 vertices.Add(new Vector3(column * cell - (float)Tile / 2, At(column, row), row * cell - (float)Tile / 2));
                 normals.Add(normal);
-                // Steep banks show more earth than meadow.
-                colours.Add(Meadow.Lerp(Earth, Mathf.Clamp((1 - normal.Y) * 8, 0, 1)));
+                colours.Add(ground(vertices[^1], normal));
             }
 
         void Triangle(int a, int b, int c)
@@ -265,7 +278,7 @@ public partial class TerrainView : Node3D
         return new Shape([.. vertices], [.. normals], [.. colours], [.. indices]);
     }
 
-    private static ArrayMesh Mesh(Shape shape)
+    internal static ArrayMesh Mesh(Shape shape, Material material)
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Godot.Mesh.ArrayType.Max);
@@ -275,12 +288,12 @@ public partial class TerrainView : Node3D
         arrays[(int)Godot.Mesh.ArrayType.Index] = shape.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
-        mesh.SurfaceSetMaterial(0, Ground);
+        mesh.SurfaceSetMaterial(0, material);
         return mesh;
     }
 
     /// <summary>Everything around the tiles, in cells of 100 m. Beyond the measured area the edge continues.</summary>
-    private static Shape Surroundings(TerrainGrid grid, TerrainShaper shaper, HashSet<(int, int)> tiles)
+    private static Shape Surroundings(TerrainGrid grid, TerrainShaper shaper, Planting planting, HashSet<(int, int)> tiles)
     {
         var minX = grid.MinX - Around;
         var minZ = grid.MinZ - Around;
@@ -299,7 +312,7 @@ public partial class TerrainView : Node3D
                     (float)(shaper.Ground(x, z - Outer) - shaper.Ground(x, z + Outer))).Normalized();
                 vertices.Add(new Vector3((float)x, height - 0.5f, (float)z));
                 normals.Add(normal);
-                colours.Add(grid.IsWater(x, z) ? Water : Meadow.Lerp(Earth, Mathf.Clamp((1 - normal.Y) * 8, 0, 1)));
+                colours.Add(grid.IsWater(x, z) ? Water : SceneryMesh.GroundColour(planting, x, z, normal, far: true));
             }
 
         for (var row = 0; row + 1 < rows; row++)

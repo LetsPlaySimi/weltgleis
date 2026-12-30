@@ -25,7 +25,7 @@ public sealed class RouteBuilder(RouteStore store, SectionStore sections, Servic
         void Report(string stage, double fraction) => progress.Report(new(stage, fraction, downloader.Received));
 
         Report("Finding the line", 0.02);
-        var (network, water) = await Task.Run(() => Prepare(stops), cancel);
+        var (network, water, path) = await Task.Run(() => Prepare(stops), cancel);
         cancel.ThrowIfCancellationRequested();
 
         // Usually everything is there. Only a route that mixes detailed and coarse heights needs more.
@@ -40,18 +40,29 @@ public sealed class RouteBuilder(RouteStore store, SectionStore sections, Servic
                 fraction =>
                 {
                     cancel.ThrowIfCancellationRequested();
-                    Report("Building the landscape", 0.4 + 0.5 * Math.Min(1, fraction));
+                    Report("Building the landscape", 0.4 + 0.4 * Math.Min(1, fraction));
                 });
+
+            Report("Planting trees and building houses", 0.8);
+            var land = new LandReader(network.OriginLatitude, network.OriginLongitude);
+            for (var i = 0; i < path.Count; i++)
+            {
+                foreach (var piece in sections.LoadLand(path[i])) land.Add(piece);
+                cancel.ThrowIfCancellationRequested();
+                Report("Planting trees and building houses", 0.8 + 0.1 * (i + 1) / path.Count);
+            }
+            var scenery = land.Build(withHeights, terrain);
 
             Report("Saving", 0.92);
             var line = RouteLine.Between(new TrackGraph(withHeights));
-            var info = store.Save(withHeights, terrain, line.Destination - line.Origin);
+            var info = store.Save(withHeights, terrain, scenery, line.Destination - line.Origin);
             Report("Ready", 1);
             return info;
         }, cancel);
     }
 
-    private (NetworkData, WaterAreas) Prepare(IReadOnlyList<long> stops)
+    /// <returns>The network without heights, its water and the ids of the sections it runs over.</returns>
+    private (NetworkData, WaterAreas, IReadOnlyList<string>) Prepare(IReadOnlyList<long> stops)
     {
         var overview = sections.Network();
         string Name(long id) => overview.Stations.FirstOrDefault(s => s.Id == id)?.Name ?? "a station that is not downloaded";
@@ -74,6 +85,6 @@ public sealed class RouteBuilder(RouteStore store, SectionStore sections, Servic
             throw new RouteException($"That is too long. Up to {LongestRoute / 1000:0} km are possible for now.");
         using var map = new MapData(path.Select(s => sections.LoadMap(s.Id)));
         var network = RouteCutter.Cut(OsmImporter.Import(map.Elements, "", "", ""), stops);
-        return (network, WaterAreas.FromElements(map.Elements, network.OriginLatitude, network.OriginLongitude));
+        return (network, WaterAreas.FromElements(map.Elements, network.OriginLatitude, network.OriginLongitude), path.Select(s => s.Id).Distinct().ToList());
     }
 }

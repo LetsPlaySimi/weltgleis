@@ -63,6 +63,7 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
   above `base`, each stored as the difference to the value before it. -32768 means no data. If there is water,
   one bit per cell corner follows, in the same order, lowest bit first. The height of a water corner is the
   level of the water; the game digs the bed 1.5 m below it (an estimate, only for the looks).
+- `<route>.scenery` holds what stands and grows there, see [below](#woods-towns-and-houses).
 - `walls` in the route file lists retaining walls. The import finds them in the terrain model: where the ground
   next to the line drops or rises faster than 1:1, too steep for an earth bank, a wall holds it. Each point is
   x, z, height of the foot and height of the top (metres above sea level). Seen along the points, the track is
@@ -74,6 +75,31 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
   `crosses`. Where OpenStreetMap has no width, it is a usual one for the kind of road (an estimate).
 - Ways with `tunnel` become vaults with a portal at each end; tracks up to 6.5 m apart share one bore. Where the
   measured hill is too thin to hide a tunnel, the game puts earth over it.
+
+## Woods, towns and houses
+
+`<route>.scenery` is made from OpenStreetMap. The Route Creator does it by itself. For a route made with the tool, ask
+Overpass for the area with `out geom` (the filters are in `OverpassClient.LandAsync`) and add the answer:
+
+```sh
+dotnet run --project tools/Weltgleis.Import -- land content/routes/my-route.json land.json
+```
+
+- **Land cover** on a grid of 10 m or coarser: meadow, field, broadleaf, conifer and mixed forest, scrub, heath, wetland,
+  park, gardens, orchard, vineyard, town, works, sand and rock. Where areas overlap, the smallest one counts.
+- **Buildings** as boxes of the same ground area as on the map, with a flat or gabled roof. Heights come from `height` or
+  `building:levels`; without them they are guessed from the kind and size of the building (estimates).
+- **Made up houses** fill residential areas and villages that have no building on the map within 120 m.
+- **Single trees** and rows of trees. All others are not stored: the game places them by the land cover, always in the
+  same way (`Planting`). None stand within 8 m of a track, on a road at a level crossing or in a building.
+  Buildings that would stand on the track are left out, which includes halls over stations.
+
+The file is gzip, little endian: the bytes `WGSC`, the format (int32, now 1), `minX`, `minZ`, `cell` (float64), `columns`,
+`rows` (int32), one byte of land cover per cell from north to south, the number of buildings (int32), then for each `x`,
+`z` (int32), width, depth, turn, height of the walls, height of the roof (uint16) and use (byte), then the number of trees
+(int32) and for each `x`, `z` (int32). Lengths are in decimetres and a full turn is 65536. The numbers of the kinds are
+those of `LandCover` and `BuildingUse` in the core. Routes without this file still work and are bare meadow with a few
+trees.
 
 ## Corrections
 
@@ -92,9 +118,9 @@ makes trains keep to the left on lines with two tracks. Signals can be corrected
 
 ## What the import does not have yet
 
-- Detailed heights outside North Rhine-Westphalia and Rhineland-Palatinate, land use, buildings, streams drawn only as
-  lines. Bridges are plain decks on piers, all portals look the same.
-- Platforms. Roads, except where they cross the tracks on the level. Signals without `railway:signal:direction` or off the tracks are left out.
+- Detailed heights outside North Rhine-Westphalia and Rhineland-Palatinate, streams drawn only as
+  lines. A wood or town whose edge is more than 1 km away on all sides is not found. Bridges are plain decks on piers, all portals look the same.
+- Platforms. The real shape of buildings. Roads, except where they cross the tracks on the level. Signals without `railway:signal:direction` or off the tracks are left out.
 - Where OpenStreetMap has no speed limit, the game shows "unknown".
 
 ## Licence

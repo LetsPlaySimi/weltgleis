@@ -94,11 +94,11 @@ public partial class Main : Node
             {
                 var (graph, plan) = await Task.Run(() =>
                 {
-                    var (graph, terrain) = _library.Read(id, p => screen.Report(0.4 * p));
+                    var (graph, terrain, scenery) = _library.Read(id, p => screen.Report(0.4 * p));
                     screen.Report(0.4);
                     var line = RouteLine.Between(graph);
                     var start = line.PoseAt(line.Origin);
-                    return (graph, NetworkView.Prepare(graph, terrain, new Point(start.X, start.Z), p => screen.Report(0.4 + 0.3 * p)));
+                    return (graph, NetworkView.Prepare(graph, terrain, scenery, new Point(start.X, start.Z), p => screen.Report(0.4 + 0.3 * p)));
                 });
                 AddChild(view);
                 var clock = Stopwatch.StartNew();

@@ -75,7 +75,7 @@ public sealed class HeightImporter(IElevation elevation)
     }
 
     /// <summary>The blocks of the plane that lie within the margin of a track.</summary>
-    private static IEnumerable<(int X, int Z)> Corridor(NetworkData data, double margin)
+    internal static IEnumerable<(int X, int Z)> Corridor(NetworkData data, double margin)
     {
         var nodes = data.Nodes.ToDictionary(n => n.Id);
         var blocks = new HashSet<(int, int)>();

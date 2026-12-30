@@ -6,11 +6,15 @@ namespace Weltgleis.Geo;
 /// <summary>Asks an Overpass API for OpenStreetMap data.</summary>
 public sealed class OverpassClient(Downloader downloader, ServiceAddresses addresses)
 {
-    /// <summary>Counts up when a section needs more than before. Those downloaded earlier are then fetched again.</summary>
-    public const int SectionContent = 2;
+    /// <summary>
+    /// Counts up when a section needs more than before. Those downloaded earlier then get what they lack: up to
+    /// <see cref="MapContent"/> it is the map of the railway, after that the land beside it.
+    /// </summary>
+    public const int SectionContent = 3, MapContent = 2;
 
     // All distances in metres.
-    private const int Tracks = 350, Nodes = 500, Water = 1000, AtTheEnds = 1200;
+    private const int Tracks = 350, Nodes = 500, Water = 1000, AtTheEnds = 1200, Buildings = 600, Land = 1000;
+    private const double LandPiece = 8000; // of the line in one question about the land, because towns are large
     private const double Course = 60; // so far the course in a question may be off, to keep it short
 
     /// <summary>
@@ -27,8 +31,6 @@ public sealed class OverpassClient(Downloader downloader, ServiceAddresses addre
     /// </summary>
     public Task<string> SectionAsync(NetworkSection section, CancellationToken cancel)
     {
-        static string Places(IEnumerable<GeoPoint> points) => string.Join(',', points.SelectMany(p => new[] { p.Latitude, p.Longitude })
-            .Select(d => d.ToString("0.#####", CultureInfo.InvariantCulture)));
         var course = Places(RailNetworkBuilder.Simplify([.. section.Points], Course));
         var ends = new[] { Places([section.Points[0]]), Places([section.Points[^1]]) };
         const string track = "way[\"railway\"=\"rail\"]", node = "node[\"railway\"~\"^(signal|station|halt|switch|level_crossing|crossing)$\"]";
@@ -39,6 +41,46 @@ public sealed class OverpassClient(Downloader downloader, ServiceAddresses addre
             + $"way[\"natural\"=\"coastline\"](around:{Water},{course}););out geom;",
             cancel);
     }
+
+    /// <summary>The course of a section in pieces short enough for one question about the land each.</summary>
+    public static IReadOnlyList<IReadOnlyList<GeoPoint>> LandPieces(NetworkSection section)
+    {
+        var (pieces, piece, length) = (new List<IReadOnlyList<GeoPoint>>(), new List<GeoPoint> { section.Points[0] }, 0.0);
+        foreach (var (from, to) in section.Points.Zip(section.Points.Skip(1)))
+        {
+            // A straight line may have no points for kilometres.
+            var (step, done) = (from.DistanceTo(to), 0.0);
+            while (length + step - done > LandPiece)
+            {
+                done += LandPiece - length;
+                var cut = new GeoPoint(from.Latitude + (to.Latitude - from.Latitude) * done / step,
+                    from.Longitude + (to.Longitude - from.Longitude) * done / step);
+                piece.Add(cut);
+                pieces.Add(piece);
+                (piece, length) = ([cut], 0);
+            }
+            piece.Add(to);
+            length += step - done;
+        }
+        pieces.Add(piece);
+        return pieces;
+    }
+
+    /// <summary>What stands and grows beside a piece of the line: buildings, trees, land use and villages.</summary>
+    public Task<string> LandAsync(IReadOnlyList<GeoPoint> piece, CancellationToken cancel)
+    {
+        var course = Places(RailNetworkBuilder.Simplify([.. piece], Course));
+        string Areas(string filter, int reach) =>
+            $"way{filter}(around:{reach},{course});relation{filter}[\"type\"=\"multipolygon\"](around:{reach},{course});";
+        return AskAsync("(" + Areas("[\"building\"]", Buildings) + Areas("[\"landuse\"]", Land)
+            + Areas("[\"natural\"~\"^(wood|scrub|shrubbery|heath|wetland|grassland|fell|beach|sand|dune|shoal|bare_rock|scree|shingle)$\"]", Land)
+            + Areas("[\"leisure\"~\"^(park|golf_course|garden|pitch)$\"]", Land)
+            + $"way[\"natural\"=\"tree_row\"](around:{Land},{course});node[\"natural\"=\"tree\"](around:{Land},{course});"
+            + $"node[\"place\"~\"^(town|village|hamlet)$\"](around:{Land},{course}););out geom qt;", cancel);
+    }
+
+    private static string Places(IEnumerable<GeoPoint> points) => string.Join(',', points.SelectMany(p => new[] { p.Latitude, p.Longitude })
+        .Select(d => d.ToString("0.#####", CultureInfo.InvariantCulture)));
 
     private async Task<string> AskAsync(string query, CancellationToken cancel)
     {

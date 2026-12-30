@@ -81,18 +81,34 @@ public sealed class SectionStore(string folder, string heights)
 
     public bool HasMap(string id) => File.Exists(Path.Combine(FolderOf(id), MapName));
 
-    public void SaveMap(string id, string answer)
+    public void SaveMap(string id, string answer) => SaveAnswer(Path.Combine(FolderOf(id), MapName), answer);
+
+    public string LoadMap(string id) => LoadAnswer(Path.Combine(FolderOf(id), MapName));
+
+    /// <summary>What is beside the line, in pieces along it, see <see cref="OverpassClient.LandPieces"/>.</summary>
+    public bool HasLand(string id, int piece) => File.Exists(LandFile(id, piece));
+
+    public void SaveLand(string id, int piece, string answer) => SaveAnswer(LandFile(id, piece), answer);
+
+    /// <summary>All pieces one after the other, because together they may be large. None for older sections.</summary>
+    public IEnumerable<string> LoadLand(string id)
     {
-        var file = Path.Combine(FolderOf(id), MapName);
+        for (var piece = 0; HasLand(id, piece); piece++) yield return LoadAnswer(LandFile(id, piece));
+    }
+
+    private string LandFile(string id, int piece) => Path.Combine(FolderOf(id), $"land-{piece}.json.gz");
+
+    private static void SaveAnswer(string file, string answer)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         using (var zip = new GZipStream(File.Create(file + ".part"), CompressionLevel.Optimal))
         using (var writer = new StreamWriter(zip)) writer.Write(answer);
         File.Move(file + ".part", file, overwrite: true);
     }
 
-    public string LoadMap(string id)
+    private static string LoadAnswer(string file)
     {
-        using var reader = new StreamReader(new GZipStream(File.OpenRead(Path.Combine(FolderOf(id), MapName)), CompressionMode.Decompress));
+        using var reader = new StreamReader(new GZipStream(File.OpenRead(file), CompressionMode.Decompress));
         return reader.ReadToEnd();
     }
 
