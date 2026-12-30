@@ -55,7 +55,7 @@ public partial class ViewTour : Node3D
         {
             var at = view.Numbers;
             Transform3D PlaceAt(double along) => _poseAt(along) * new Transform3D(Basis.FromEuler(new Vector3(Mathf.DegToRad(at[4]), Mathf.DegToRad(at[3]), 0)), new Vector3(at[1], at[2], 0));
-            _camera.GlobalTransform = PlaceAt(at[0]);
+            _camera.Transform = PlaceAt(at[0]);
             _camera.Fov = at.Length > 5 ? at[5] : 60;
             _camera.Current = true;
             await Wait(Settle);
@@ -63,7 +63,7 @@ public partial class ViewTour : Node3D
             var speed = at.Length > 6 ? at[6] : 0;
             while (Time.GetTicksUsec() - start < (speed > 0 ? 10 : Measure) * 1e6)
             {
-                if (speed > 0) _camera.GlobalTransform = PlaceAt(at[0] + speed * (Time.GetTicksUsec() - start) / 1e6);
+                if (speed > 0) _camera.Transform = PlaceAt(at[0] + speed * (Time.GetTicksUsec() - start) / 1e6);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 frames++;
                 (worst, last) = (Math.Max(worst, (Time.GetTicksUsec() - last) / 1e3), Time.GetTicksUsec());

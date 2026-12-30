@@ -25,7 +25,7 @@ internal partial class NearLabels : Node3D
     public override void _Process(double delta)
     {
         if (GetViewport().GetCamera3D() is not { } camera) return;
-        var eye = camera.GlobalPosition;
+        var eye = ToLocal(camera.GlobalPosition);
         if (_lookedAt.DistanceSquaredTo(eye) < Step * Step) return; // false if it is not a number
         _lookedAt = eye;
         var count = 0;

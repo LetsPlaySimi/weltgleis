@@ -45,10 +45,16 @@ public partial class Drive : Node3D
     private Hud _hud = null!;
     private Controls _controls = null!;
     private ApiServer? _api;
+    private readonly WorldOrigin _origin;
 
-    /// <param name="graph">The network to drive on.</param>
-    internal Drive(TrackGraph graph, IReadOnlyList<PlatformPiece> platforms, IReadOnlyList<Carriage> carriages, VehicleModels models, Actions actions) =>
-        (_graph, _platforms, _carriages, _models, _actions) = (graph, platforms, carriages, models, actions);
+    /// <param name="view">The network to drive on, as it is shown.</param>
+    internal Drive(NetworkView view, IReadOnlyList<Carriage> carriages, VehicleModels models, Actions actions)
+    {
+        (_graph, _platforms, _carriages, _models, _actions) = (view.World.Graph, view.Platforms, carriages, models, actions);
+        _origin = new WorldOrigin(view.Frame, view, this);
+        // Before everything that looks where the camera is.
+        ProcessPriority = -1;
+    }
 
     public override void _Ready()
     {
@@ -136,7 +142,7 @@ public partial class Drive : Node3D
                      ("Continue", () => shade.Visible = false),
                      ("Start again", _actions.Restart),
                      ("Change the train", _actions.ChangeTrain),
-                     ("Edit the surroundings", () => _actions.Edit(_trainView.LeadBody.GlobalTransform.TranslatedLocal(new Vector3(14, 12, 30)))),
+                     ("Edit the surroundings", () => _actions.Edit(_trainView.LeadBody.Transform.TranslatedLocal(new Vector3(14, 12, 30)))),
                      ("Main menu", _actions.Leave),
                      ("Quit", () => GetTree().Quit()),
                  })
@@ -170,11 +176,16 @@ public partial class Drive : Node3D
         UpdateSignals();
         _api?.Pump();
         _trainView.Update(delta);
+        _origin.Follow(_trainView.LeadBody.Position);
         _cameras.Update(delta);
         _hud.Update();
     }
 
-    public override void _ExitTree() => _api?.Dispose();
+    public override void _ExitTree()
+    {
+        _api?.Dispose();
+        _origin.Reset();
+    }
 
     private void UpdateSignals() => _signals.Update(_train.Position, _route.Destination + _train.Length / 2);
 

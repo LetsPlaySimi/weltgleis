@@ -117,7 +117,7 @@ public partial class SignalView : Node3D
     {
         _time += delta;
         var blink = _time % 1 < 0.5;
-        var eye = GetViewport().GetCamera3D()?.GlobalPosition ?? Vector3.Zero;
+        var eye = ToLocal(GetViewport().GetCamera3D()?.GlobalPosition ?? Vector3.Zero);
         foreach (var view in _views)
         {
             var (signal, root) = (view.Signal, view.Root);

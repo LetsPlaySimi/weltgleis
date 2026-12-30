@@ -6,7 +6,8 @@ namespace Weltgleis.Game;
 public partial class CameraRig : Node3D
 {
     private readonly TrainView _train;
-    private readonly Camera3D _camera = new() { Far = 5000, Current = true };
+    // On its own, because its place among the others would be rounded to that of the route.
+    private readonly Camera3D _camera = new() { Far = 5000, Current = true, TopLevel = true };
     private float _yaw = 0.35f, _pitch = 0.3f, _distance = 28, _cabFov = WidestCab;
     private Vector2 _look;
     private const float WidestCab = 70, NarrowestCab = 20;
