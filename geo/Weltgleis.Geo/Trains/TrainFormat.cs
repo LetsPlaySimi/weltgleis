@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
 
@@ -41,6 +42,12 @@ public sealed record VehicleInfo
     public required string License { get; init; }
     /// <summary>Where the model is from, if somebody else made it.</summary>
     public string? Source { get; init; }
+    /// <summary>How dirty and worn it usually is. A livery can say it differently.</summary>
+    public WearRange? Wear { get; init; }
+
+    /// <summary>For vehicles that do not say it. Estimates: freight wagons are hardly ever washed.</summary>
+    [JsonIgnore]
+    public WearRange UsualWear => Wear ?? Kind switch { VehicleKind.Wagon => new(0.4, 1), VehicleKind.Coach => new(0.1, 0.5), _ => new(0.1, 0.6) };
 
     public static VehicleInfo FromJson(string json, bool strict = false) => PackJson.Read<VehicleInfo>(json, strict);
 }
@@ -61,6 +68,8 @@ public sealed record LiveryInfo
     public Paint? Paint { get; init; }
     /// <summary>The language of the screens in the cab, such as "de". It has to be one of those in cab.json. English if left out.</summary>
     public string? Language { get; init; }
+    /// <summary>How dirty and worn vehicles in this livery are, if it is not what is usual for the vehicle.</summary>
+    public WearRange? Wear { get; init; }
 
     public static LiveryInfo FromJson(string json, bool strict = false) => PackJson.Read<LiveryInfo>(json, strict);
 }

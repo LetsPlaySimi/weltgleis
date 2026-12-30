@@ -1,3 +1,4 @@
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Trains;
 
@@ -9,5 +10,7 @@ public sealed record Carriage(StockVehicle Vehicle, StockLivery Livery, bool Tur
     public VehicleDefinition Definition => Vehicle.Definition;
     public CoupledVehicle Coupled => new(Definition, Turned);
     public PlannedVehicle Planned => new(Vehicle.Info.Id, Livery.Info.Id, Turned);
+    /// <summary>How dirty and worn it usually is.</summary>
+    public WearRange Wear => Livery.Info.Wear ?? Vehicle.Info.UsualWear;
     public string Name => $"{Vehicle.Info.Name}, {Livery.Info.Name}";
 }

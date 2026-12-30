@@ -39,6 +39,7 @@ public partial class SettingsPage(Library library, Action back) : Page(library, 
         Switch(list, "Signals", s => s.Signals, (s, on) => s with { Signals = on });
         Switch(list, "Platforms, roofs and shelters", s => s.Platforms, (s, on) => s with { Platforms = on });
         Switch(list, "Houses, roads, walls and bridges", s => s.Buildings, (s, on) => s with { Buildings = on });
+        Switch(list, "Dirt and wear on trains", s => s.Wear, (s, on) => s with { Wear = on });
 
         list.AddChild(new HSeparator());
         list.AddChild(new Label { Text = "How much effort" });

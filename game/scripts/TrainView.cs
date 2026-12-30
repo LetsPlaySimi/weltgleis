@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using Godot;
 using Weltgleis.Core.Cabin;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
@@ -36,6 +38,7 @@ public partial class TrainView : Node3D
         var mark = Draw.Material(new Color(0.9f, 0.9f, 0.9f));
 
         Node3D? leadModel = null;
+        var coats = new List<Action>();
         for (var i = 0; i < train.Vehicles.Count; i++)
         {
             var (vehicle, carriage) = (train.Vehicles[i], carriages[i]);
@@ -55,6 +58,20 @@ public partial class TrainView : Node3D
             if (parts is null && vehicle.Definition.Drive is { NeedsCatenary: true }) AddPantograph(shell, length, steel);
             var unit = new Unit(vehicle, body, bogies, wheelsets, parts?.Bogies is not null);
             _units.Add(unit);
+            if (Graphics.Current.Wear)
+            {
+                // Thrown anew for every vehicle, each time a train appears.
+                var range = double.TryParse(Main.Option("--wear"), CultureInfo.InvariantCulture, out var chosen) && chosen is >= 0 and <= 1 ? new WearRange(chosen, chosen) : carriage.Wear;
+                var half = (float)gear.BogieSpacing / 2;
+                var coat = new WearView.Coat(parts?.Form ?? VehicleForm.Usual, VehicleWear.Throw(range, Random.Shared), new((float)vehicle.Definition.Length / 2, half));
+                coats.Add(() =>
+                {
+                    foreach (var part in shell.GetChildren()) if (part is Node3D node) WearView.Cover(node, node.Transform, coat);
+                    for (var end = 0; end < 2; end++)
+                        if (parts?.Bogies is { } loose) WearView.Cover(loose[end], new(Basis.Identity, new(0, 0, end == 0 ? -half : half)), coat);
+                        else WearView.Cover(bogies[end], new(Basis.Identity, new(0, 0, end == 0 ? -half : half)), coat);
+                });
+            }
             if (parts?.Bogies is { } own)
             {
                 foreach (var bogie in bogies) AddChild(bogie);
@@ -94,6 +111,8 @@ public partial class TrainView : Node3D
             }
         }
         BuildCab(carriages[0], leadModel, registry);
+        // Last, because the cab takes its lamps and screens out of the model.
+        foreach (var cover in coats) cover();
     }
 
     public Node3D LeadBody => _units[0].Body;

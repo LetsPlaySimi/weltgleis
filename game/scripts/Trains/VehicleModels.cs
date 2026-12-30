@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
 using Weltgleis.Geo.Trains;
@@ -19,9 +20,10 @@ public sealed class VehicleModels
     /// <param name="Body">With its origin between the bogies at the top of the rails.</param>
     /// <param name="Bogies">Front and rear, each with its origin at the pivot at the top of the rails.</param>
     /// <param name="Wheelsets">Turned about X, they roll.</param>
-    public sealed record Parts(Node3D Body, Node3D[]? Bogies, IReadOnlyList<Node3D> Wheelsets);
+    /// <param name="Form">Where dirt collects on it.</param>
+    public sealed record Parts(Node3D Body, Node3D[]? Bogies, IReadOnlyList<Node3D> Wheelsets, VehicleForm Form);
 
-    private sealed record Original(Node3D Body, Node3D[]? Bogies)
+    private sealed record Original(Node3D Body, Node3D[]? Bogies, VehicleForm Form)
     {
         public void Free()
         {
@@ -56,8 +58,19 @@ public sealed class VehicleModels
             foreach (var vehicle in wanted.Where(c => !_liveries.ContainsKey(KeyOf(c))).GroupBy(c => c.Vehicle.Folder).ToList())
             {
                 var model = Read(vehicle.First());
+                VehicleForm? form = null;
                 foreach (var carriage in vehicle)
-                    _liveries[KeyOf(carriage)] = model is null ? null : Split(Paint(model, carriage), carriage.Definition);
+                {
+                    if (model is null)
+                    {
+                        _liveries[KeyOf(carriage)] = null;
+                        continue;
+                    }
+                    var (body, bogies) = Split(Paint(model, carriage), carriage.Definition);
+                    // All liveries have the same shape.
+                    form ??= WearView.FormOf(body);
+                    _liveries[KeyOf(carriage)] = new(body, bogies, form.Value);
+                }
                 model?.Free();
             }
         }
@@ -74,7 +87,7 @@ public sealed class VehicleModels
         if (original is null) return null;
         var bogies = original.Bogies?.Select(b => (Node3D)b.Duplicate()).ToArray();
         return new((Node3D)original.Body.Duplicate(), bogies,
-            (bogies ?? []).SelectMany(b => b.GetChildren()).OfType<Node3D>().Where(n => n.Name.ToString().StartsWith(Wheelset, StringComparison.Ordinal)).ToList());
+            (bogies ?? []).SelectMany(b => b.GetChildren()).OfType<Node3D>().Where(n => n.Name.ToString().StartsWith(Wheelset, StringComparison.Ordinal)).ToList(), original.Form);
     }
 
     // ---- Reading
@@ -218,7 +231,7 @@ public sealed class VehicleModels
     /// Separates the bogies from the body and the wheelsets from the bogies, because each of them moves by itself. The
     /// front of a glTF model faces +Z, that of a train here -Z.
     /// </summary>
-    private static Original Split(Node3D model, VehicleDefinition vehicle)
+    private static (Node3D Body, Node3D[]? Bogies) Split(Node3D model, VehicleDefinition vehicle)
     {
         var turn = new Transform3D(new Basis(Vector3.Up, Mathf.Pi), Vector3.Zero);
         var half = (float)vehicle.RunningGear.BogieSpacing / 2;
@@ -229,7 +242,7 @@ public sealed class VehicleModels
         var body = new Node3D { Name = "Body" };
         body.AddChild(model);
         model.Transform = turn * model.Transform;
-        return new(body, bogies);
+        return (body, bogies);
 
         // Where a part is in the whole vehicle. The model is in no scene yet, so nobody else could say it.
         Transform3D PlaceOf(Node3D part)
