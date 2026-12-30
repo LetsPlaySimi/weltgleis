@@ -11,7 +11,7 @@ public static class TrainVariables
     public static void Register(VariableRegistry registry, TrainSimulation train)
     {
         var controls = train.Controls;
-        var loco = train.Leader;
+        var (loco, cab) = (train.Motor, train.Leader);
 
         void Read(string name, string unit, Func<double> read) =>
             registry.Add(new Variable(name, VariableKind.Number, unit, read));
@@ -41,13 +41,15 @@ public static class TrainVariables
         Read("train.acceleration", "m/s2", () => train.Acceleration);
         Read("train.mass", "kg", () => train.Mass);
         Read("train.length", "m", () => train.Length);
+        Read("train.traction_force", "N", () => Math.Abs(train.TractiveForce));
+        Read("train.dynamic_brake_force", "N", () => train.DynamicBrakeForce);
         Read("loco.speed_kmh", "km/h", () => Math.Abs(SpeedConversion.ToKilometresPerHour(train.Speed)));
         Read("loco.wheel_speed_kmh", "km/h", () => Math.Abs(SpeedConversion.ToKilometresPerHour(loco.WheelSpeed)));
         Read("loco.traction_force", "N", () => Math.Abs(loco.TractiveForce));
         Read("loco.dynamic_brake_force", "N", () => loco.DynamicBrakeForce);
-        Read("loco.brake.pipe_pressure", "bar", () => loco.PipePressure);
-        Read("loco.brake.cylinder_pressure", "bar", () => loco.CylinderPressure);
-        Flag("loco.wheel_slip", () => loco.IsSlipping);
+        Read("loco.brake.pipe_pressure", "bar", () => cab.PipePressure);
+        Read("loco.brake.cylinder_pressure", "bar", () => cab.CylinderPressure);
+        Flag("loco.wheel_slip", () => train.Vehicles.Any(v => v.IsSlipping && v.Definition.Drive is not null));
         registry.Add(new Variable("loco.traction_lock", VariableKind.Integer, "", () => (int)train.TractionLock));
     }
 }
