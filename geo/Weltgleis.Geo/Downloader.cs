@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 
@@ -53,10 +54,16 @@ public sealed class Downloader : IDisposable
         await Persist(async () =>
         {
             var address = addresses[turn++ % addresses.Count];
-            using var response = await _http.PostAsync(address, new FormUrlEncodedContent(form), cancel);
+            using var request = new HttpRequestMessage(HttpMethod.Post, address) { Content = new FormUrlEncodedContent(form) };
+            // Map data shrinks to a seventh.
+            request.Headers.AcceptEncoding.ParseAdd("gzip");
+            using var response = await _http.SendAsync(request, cancel);
             Check(response, address);
-            answer = await response.Content.ReadAsStringAsync(cancel);
-            Received += answer.Length;
+            var body = await response.Content.ReadAsByteArrayAsync(cancel);
+            Received += body.Length;
+            Stream text = new MemoryStream(body);
+            if (response.Content.Headers.ContentEncoding.Contains("gzip")) text = new GZipStream(text, CompressionMode.Decompress);
+            using (var reader = new StreamReader(text)) answer = await reader.ReadToEndAsync(cancel);
             if (!answer.AsSpan().TrimStart().StartsWith("{")) throw new BusyException(response.StatusCode, null);
         }, addresses[0], cancel);
         return answer;

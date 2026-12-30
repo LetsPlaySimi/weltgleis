@@ -10,6 +10,7 @@
 *.png filter=lfs diff=lfs merge=lfs -text
 *.jpg filter=lfs diff=lfs merge=lfs -text
 
-# Generated terrain grids and network overviews, gzip compressed
+# Generated terrain grids, scenery and network overviews, gzip compressed
 *.terrain binary
+*.scenery binary
 *.gz binary

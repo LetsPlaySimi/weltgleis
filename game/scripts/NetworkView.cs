@@ -22,25 +22,40 @@ public partial class NetworkView : Node3D
         public required TerrainView.Plan Terrain { get; init; }
         public required IReadOnlyList<TrackPiece> Track { get; init; }
         public required CatenaryLayout Catenary { get; init; }
+        public required RoadLayout Roads { get; init; }
+        public required IReadOnlyList<PlatformPiece> Platforms { get; init; }
     }
 
     private TerrainView? _terrain;
 
+    /// <summary>The platforms as they are drawn, for what stands on them.</summary>
+    internal IReadOnlyList<PlatformPiece> Platforms { get; private set; } = [];
+
     /// <summary>Takes seconds; meant for the background.</summary>
     /// <param name="start">Where the landscape has to be ready first.</param>
     /// <param name="progress">Told how far it is, from 0 to 1.</param>
-    internal static Plan Prepare(TrackGraph graph, TerrainGrid grid, Point start, Action<double> progress)
+    internal static Plan Prepare(TrackGraph graph, TerrainGrid grid, Scenery scenery, Point start, Action<double> progress)
     {
         var shaper = new TerrainShaper(grid, graph);
+        var roads = new RoadLayout(scenery.Roads, graph, shaper.Height, shaper.Ground);
         progress(0.2);
-        var terrain = TerrainView.Prepare(grid, shaper, graph, new Vector3((float)start.X, 0, (float)start.Z));
+        var terrain = TerrainView.Prepare(grid, shaper, new Planting(scenery, graph, roads), graph, new Vector3((float)start.X, 0, (float)start.Z));
         progress(0.5);
         var track = graph.Chains().ToList().AsParallel().AsOrdered()
             .SelectMany(chain => TrackMesh.Compute(Poses(graph, chain), toFlatGround: false)).ToList();
         progress(0.8);
         var catenary = Catenary.Build(graph);
         progress(1);
-        return new Plan { Graph = graph, Shaper = shaper, Terrain = terrain, Track = track, Catenary = catenary };
+        return new Plan
+        {
+            Graph = graph,
+            Shaper = shaper,
+            Terrain = terrain,
+            Track = track,
+            Catenary = catenary,
+            Roads = roads,
+            Platforms = PlatformLayout.Build(scenery.Platforms, graph)
+        };
     }
 
     /// <summary>Makes the nodes. Each step takes some milliseconds and returns how far it is, from 0 to 1.</summary>
@@ -55,6 +70,10 @@ public partial class NetworkView : Node3D
         AddChild(new TunnelView(graph, plan.Shaper));
         yield return 0.4;
         AddChild(new CrossingRoadView(graph, plan.Shaper));
+        AddChild(new RoadBridgeView(plan.Roads, plan.Shaper));
+        yield return 0.45;
+        Platforms = plan.Platforms;
+        AddChild(new StationView(plan.Platforms, Library.LoadStationStyles()));
         AddChild(new WallView(graph.Data.Walls ?? [], graph.Data.OriginHeight));
         yield return 0.5;
         for (var i = 0; i < plan.Track.Count; i++)

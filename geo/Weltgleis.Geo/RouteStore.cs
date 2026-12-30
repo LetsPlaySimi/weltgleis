@@ -30,7 +30,15 @@ public sealed class RouteStore(string folder)
         return TerrainGrid.Read(stream);
     }
 
-    public RouteInfo Save(NetworkData network, TerrainGrid terrain, double length)
+    /// <summary>Empty for routes from before there was any.</summary>
+    public Scenery LoadScenery(string id)
+    {
+        if (!File.Exists(SceneryFile(id))) return Scenery.Empty;
+        using var stream = File.OpenRead(SceneryFile(id));
+        return Scenery.Read(stream);
+    }
+
+    public RouteInfo Save(NetworkData network, TerrainGrid terrain, Scenery scenery, double length)
     {
         GeoPoint At(string name)
         {
@@ -42,6 +50,7 @@ public sealed class RouteStore(string folder)
         Directory.CreateDirectory(folder);
         File.Delete(InfoFile(info.Id));
         using (var stream = File.Create(TerrainFile(info.Id))) terrain.Write(stream);
+        using (var stream = File.Create(SceneryFile(info.Id))) scenery.Write(stream);
         File.WriteAllText(NetworkFile(info.Id), network.ToJson());
         File.WriteAllText(InfoFile(info.Id), JsonSerializer.Serialize(info, Options));
         return info;
@@ -50,7 +59,7 @@ public sealed class RouteStore(string folder)
     public void Delete(string id)
     {
         if (!IsId(id)) return;
-        foreach (var file in new[] { InfoFile(id), NetworkFile(id), TerrainFile(id) }) File.Delete(file);
+        foreach (var file in new[] { InfoFile(id), NetworkFile(id), TerrainFile(id), SceneryFile(id) }) File.Delete(file);
     }
 
     /// <summary>Bytes in a folder and everything below it.</summary>
@@ -99,4 +108,5 @@ public sealed class RouteStore(string folder)
     private string InfoFile(string id) => Path.Combine(folder, id + InfoEnd);
     private string NetworkFile(string id) => Path.Combine(folder, id + ".json");
     private string TerrainFile(string id) => Path.Combine(folder, id + ".terrain");
+    private string SceneryFile(string id) => Path.Combine(folder, id + ".scenery");
 }

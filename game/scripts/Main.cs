@@ -94,11 +94,11 @@ public partial class Main : Node
             {
                 var (graph, plan) = await Task.Run(() =>
                 {
-                    var (graph, terrain) = _library.Read(id, p => screen.Report(0.4 * p));
+                    var (graph, terrain, scenery) = _library.Read(id, p => screen.Report(0.4 * p));
                     screen.Report(0.4);
                     var line = RouteLine.Between(graph);
                     var start = line.PoseAt(line.Origin);
-                    return (graph, NetworkView.Prepare(graph, terrain, new Point(start.X, start.Z), p => screen.Report(0.4 + 0.3 * p)));
+                    return (graph, NetworkView.Prepare(graph, terrain, scenery, new Point(start.X, start.Z), p => screen.Report(0.4 + 0.3 * p)));
                 });
                 AddChild(view);
                 var clock = Stopwatch.StartNew();
@@ -135,7 +135,7 @@ public partial class Main : Node
     private SignalAwaiter NextFrame() => ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
     /// <summary>A train changed on the way is for this route only, because the next one may have no overhead line.</summary>
-    private void StartDrive(TrainChoice train) => Show(new Drive(_session!.Graph, train, new Drive.Actions(
+    private void StartDrive(TrainChoice train) => Show(new Drive(_session!.Graph, _session.View?.Platforms ?? [], train, new Drive.Actions(
         // Deferred, because the drive that asks for this goes away.
         Restart: other => Callable.From(() => StartDrive(other)).CallDeferred(),
         Leave: () => Callable.From(() => ShowMenu("")).CallDeferred())));

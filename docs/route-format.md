@@ -63,6 +63,7 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
   above `base`, each stored as the difference to the value before it. -32768 means no data. If there is water,
   one bit per cell corner follows, in the same order, lowest bit first. The height of a water corner is the
   level of the water; the game digs the bed 1.5 m below it (an estimate, only for the looks).
+- `<route>.scenery` holds what stands and grows there, see [below](#woods-towns-roads-and-stations).
 - `walls` in the route file lists retaining walls. The import finds them in the terrain model: where the ground
   next to the line drops or rises faster than 1:1, too steep for an earth bank, a wall holds it. Each point is
   x, z, height of the foot and height of the top (metres above sea level). Seen along the points, the track is
@@ -74,6 +75,61 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
   `crosses`. Where OpenStreetMap has no width, it is a usual one for the kind of road (an estimate).
 - Ways with `tunnel` become vaults with a portal at each end; tracks up to 6.5 m apart share one bore. Where the
   measured hill is too thin to hide a tunnel, the game puts earth over it.
+
+## Woods, towns, roads and stations
+
+`<route>.scenery` is made from OpenStreetMap. The Route Creator does it by itself. For a route made with the tool, ask
+Overpass for the area with `out geom` (the filters are in `OverpassClient.LandAsync` and `RoadsAsync`) and add the answers:
+
+```sh
+dotnet run --project tools/Weltgleis.Import -- land content/routes/my-route.json land.json roads.json
+```
+
+- **Land cover** on a grid of 10 m or coarser: meadow, field, broadleaf, conifer and mixed forest, scrub, heath, wetland,
+  park, gardens, orchard, vineyard, town, works, sand and rock. Where areas overlap, the smallest one counts.
+- **Buildings** as boxes of the same ground area as on the map, with a flat or gabled roof. Heights come from `height` or
+  `building:levels`; without them they are guessed from the kind and size of the building (estimates).
+- **Made up houses** fill residential areas and villages that have no building on the map within 120 m.
+- **Single trees** and rows of trees. All others are not stored: the game places them by the land cover, always in the
+  same way (`Planting`). None stand within 8 m of a track, on a road at a level crossing or in a building.
+  Buildings that would stand on the track are left out, which includes halls over stations.
+- **Roads** up to about 300 m from the tracks, further away houses and trees hide them. They lie on the ground, which is
+  levelled below them, stop at a track and go through under its bridges. Bridges for roads run straight from end to end and
+  at least 7 m above the rails (estimate). Terrain models leave out bridges and often the ends of their ramps, so the roads that
+  lead to a bridge are taken up to it on a bank, at most 8 % steep, or 35 % for paths (estimates). Road tunnels and pavements beside a road are left out.
+- **Platforms** as cuts at right angles to them. The game moves their edges to 1.7 m from the middle of the track as it lays
+  it, and takes the height from the rails. The roof is where the map has one (`covered`, or a roof or station building
+  over it). In stations with three or more platforms, long ones without that information get a roof over the middle half
+  (estimate). Platforms without any roof get a shelter. Underground platforms are left out.
+
+The file is gzip, little endian: the bytes `WGSC`, the format (int32, now 2), `minX`, `minZ`, `cell` (float64), `columns`,
+`rows` (int32), one byte of land cover per cell from north to south, the number of buildings (int32), then for each `x`,
+`z` (int32), width, depth, turn, height of the walls, height of the roof (uint16) and use (byte), then the number of trees
+(int32) and for each `x`, `z` (int32). Format 2 goes on with the number of roads and for each width (uint16), surface (byte), bridge
+(byte), the number of points and the points; then the number of platforms and for each the station, the track numbers and the
+country (strings, each with its length in front), height above the rails, begin and end of the roof from 0 to 1 (float32), the
+number of cuts, all left ends and all right ends. Lengths are in decimetres if not said otherwise and a full turn is 65536.
+The numbers of the kinds are those of `LandCover`, `BuildingUse` and `RoadSurface` in the core. Routes without this file still work and are bare meadow with a few
+trees.
+
+### How stations look in a country
+
+A file in `content/stations/` describes the stations of one or more countries. The import asks OpenStreetMap in which country
+each station is.
+
+```json
+{
+  "format": 1,
+  "name": "Germany",
+  "countries": ["DE"],
+  "platformHeight": 0.76,
+  "sign": { "background": "#123f8c", "text": "#ffffff" }
+}
+```
+
+`platformHeight` is in metres above the rails and counts where the map has no `height`. `sign` gives platforms signs with the
+name of the station, and with the track numbers if the map has them; without it there are none. Other countries have
+platforms of 0.55 m and no signs until somebody adds a file.
 
 ## Corrections
 
@@ -92,9 +148,9 @@ makes trains keep to the left on lines with two tracks. Signals can be corrected
 
 ## What the import does not have yet
 
-- Detailed heights outside North Rhine-Westphalia and Rhineland-Palatinate, land use, buildings, streams drawn only as
-  lines. Bridges are plain decks on piers, all portals look the same.
-- Platforms. Roads, except where they cross the tracks on the level. Signals without `railway:signal:direction` or off the tracks are left out.
+- Detailed heights outside North Rhine-Westphalia and Rhineland-Palatinate, streams drawn only as
+  lines. A wood or town whose edge is more than 1 km away on all sides is not found. Bridges are plain decks on piers, all portals look the same.
+- The real shape of buildings, halls over stations, stairs and underpasses. Signals without `railway:signal:direction` or off the tracks are left out.
 - Where OpenStreetMap has no speed limit, the game shows "unknown".
 
 ## Licence

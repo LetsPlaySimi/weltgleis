@@ -56,15 +56,16 @@ public sealed class Library
 
     /// <summary>Reads a route. Takes seconds for long ones.</summary>
     /// <param name="progress">Told how far it is, from 0 to 1.</param>
-    public (TrackGraph Graph, TerrainGrid Terrain) Read(string id, Action<double> progress)
+    public (TrackGraph Graph, TerrainGrid Terrain, Scenery Scenery) Read(string id, Action<double> progress)
     {
         var network = LoadNetwork(id);
         progress(0.2);
         var graph = new TrackGraph(network);
         progress(0.7);
-        if (Routes.Contains(id)) return (graph, Routes.LoadTerrain(id));
+        if (Routes.Contains(id)) return (graph, Routes.LoadTerrain(id), Routes.LoadScenery(id));
         using var stream = Stream($"terrain.{id}");
-        return (graph, TerrainGrid.Read(stream));
+        using var scenery = Stream($"scenery.{id}");
+        return (graph, TerrainGrid.Read(stream), Scenery.Read(scenery));
     }
 
     /// <summary>The generated network, then the community corrections, then those on this computer.</summary>
@@ -112,6 +113,12 @@ public sealed class Library
         .Order(StringComparer.Ordinal)
         .Select(n => SignalRules.FromJson(Text(n)))
         .ToArray());
+
+    public static IReadOnlyList<StationStyle> LoadStationStyles() => typeof(Library).Assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith("stations."))
+        .Order(StringComparer.Ordinal)
+        .Select(n => StationStyle.FromJson(Text(n)))
+        .ToArray();
 
     private static Stream Stream(string name) =>
         typeof(Library).Assembly.GetManifestResourceStream(name) ?? throw new FileNotFoundException(name);

@@ -81,18 +81,39 @@ public sealed class SectionStore(string folder, string heights)
 
     public bool HasMap(string id) => File.Exists(Path.Combine(FolderOf(id), MapName));
 
-    public void SaveMap(string id, string answer)
+    public void SaveMap(string id, string answer) => SaveAnswer(Path.Combine(FolderOf(id), MapName), answer);
+
+    public string LoadMap(string id) => LoadAnswer(Path.Combine(FolderOf(id), MapName));
+
+    /// <summary>What is beside the line, in pieces along it, see <see cref="OverpassClient.LandPieces"/>.</summary>
+    /// <param name="kind">One of <see cref="LandKinds"/>.</param>
+    public bool HasLand(string id, string kind, int piece) => File.Exists(LandFile(id, kind, piece));
+
+    public void SaveLand(string id, string kind, int piece, string answer) => SaveAnswer(LandFile(id, kind, piece), answer);
+
+    /// <summary>What is asked for separately: "land" is all that stands and grows, "roads" also has the platforms.</summary>
+    public static readonly string[] LandKinds = ["land", "roads"];
+
+    /// <summary>All pieces one after the other, because together they may be large. None for older sections.</summary>
+    public IEnumerable<string> LoadLand(string id)
     {
-        var file = Path.Combine(FolderOf(id), MapName);
+        foreach (var kind in LandKinds)
+            for (var piece = 0; HasLand(id, kind, piece); piece++) yield return LoadAnswer(LandFile(id, kind, piece));
+    }
+
+    private string LandFile(string id, string kind, int piece) => Path.Combine(FolderOf(id), $"{kind}-{piece}.json.gz");
+
+    private static void SaveAnswer(string file, string answer)
+    {
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         using (var zip = new GZipStream(File.Create(file + ".part"), CompressionLevel.Optimal))
         using (var writer = new StreamWriter(zip)) writer.Write(answer);
         File.Move(file + ".part", file, overwrite: true);
     }
 
-    public string LoadMap(string id)
+    private static string LoadAnswer(string file)
     {
-        using var reader = new StreamReader(new GZipStream(File.OpenRead(Path.Combine(FolderOf(id), MapName)), CompressionMode.Decompress));
+        using var reader = new StreamReader(new GZipStream(File.OpenRead(file), CompressionMode.Decompress));
         return reader.ReadToEnd();
     }
 

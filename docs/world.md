@@ -32,7 +32,8 @@ Finished routes do not need the downloads any more. Deleting a section leaves th
 1. **Overview.** Made from all main and branch lines in OpenStreetMap. Stations with the same name close together
    are one. It knows where trains cannot run through without changing direction.
 2. **Section.** All tracks up to 350 m beside the line, signals, stations, switches, level crossings, rivers,
-   lakes and the coast come from OpenStreetMap, and the heights for the same strip from the best terrain model, see below.
+   lakes and the coast come from OpenStreetMap, together with the buildings up to 600 m and the land use, trees and
+   villages up to 1 km, the roads up to 300 m and the platforms up to 200 m beside it. These are asked for in pieces of 8 km, because towns are large; the heights for the same strip come from the best terrain model, see below.
 3. **Route.** The line through the stations is searched on the real tracks. Tracks more than 300 m beside it are left
    out. The landscape reaches 600 m on each side.
 
@@ -75,7 +76,7 @@ In the user folder of the game (`~/.local/share/godot/app_userdata/Weltgleis` on
 
 - `routes/`: finished routes, a few megabytes each. Same [format](route-format.md) as the built-in ones, so
   corrections in `overrides/<id>.json` work too.
-- `network/` and `cache/dem/`: downloaded sections and their heights. About 7 MB per kilometre with DGM1; 20 to 45 MB
+- `network/` and `cache/dem/`: downloaded sections and their heights. About 7 MB per kilometre with DGM1, up to 0.3 MB of map; 20 to 45 MB
   for each GLO-30 tile, which covers one degree. Deleting a section also deletes the heights that no other one needs.
 - `overview/`: railways loaded for other areas.
 - `cache/map/`: pictures of the map.

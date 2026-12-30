@@ -266,6 +266,82 @@ public class InterlockingTests
         var box = Line(At(10, 500, 0, Main), At(20, 1500, 0, $"{Main} position=left"));
         Assert.Equal(2.7, Of(box, 10).Offset, 3);
         Assert.Equal(-2.7, Of(box, 20).Offset, 3);
+        Assert.Equal((500, 2.7), (Math.Round(Of(box, 10).Mast.X, 3), Math.Round(Of(box, 10).Mast.Z, 3)));
+    }
+
+    /// <summary>Parallel level tracks from west to east at the given places, 1 km long, with the first one as the route.</summary>
+    private static (Interlocking Box, TrackGraph Graph) Tracks(double[] places, params SignalData[] signals)
+    {
+        var data = new NetworkData
+        {
+            Format = 1,
+            Name = "Test",
+            Attribution = "none",
+            OriginLatitude = 0,
+            OriginLongitude = 0,
+            From = "A",
+            To = "B",
+            Stations = [new(1, "A", 0, places[0]), new(2, "B", 800, places[0])],
+            Nodes = places.SelectMany((z, i) => Enumerable.Range(0, 11).Select(n => new NodeData(100 * i + n + 1, n * 100, z))).ToArray(),
+            Ways = places.Select((_, i) => new WayData { Id = i + 1, Nodes = Enumerable.Range(0, 11).Select(n => 100L * i + n + 1).ToArray() }).ToArray(),
+            Signals = signals,
+        };
+        var graph = new TrackGraph(data);
+        return (new Interlocking(RouteLine.Between(graph), Rules), graph);
+    }
+
+    [Fact]
+    public void SignalsSideBySideShareAGantryWithPostsOutsideTheTracks()
+    {
+        double[] places = [0, 4, 8, 12];
+        // The map is not exact, so they are not in line to the metre.
+        var (box, graph) = Tracks(places, [.. places.Select((z, i) => At(i + 1, 500 + i, z, Main))]);
+        var gantry = Assert.Single(SignalGantries.Build(box.Signals, graph));
+        Assert.Equal([1, 2, 3, 4], gantry.Signals.Select(s => s.Signal.Data.Id));
+        foreach (var (signal, at) in gantry.Signals)
+        {
+            Assert.Equal(501.5, at.X, 1); // all in the line of the beam
+            Assert.Equal(signal.At.Z + SignalGantries.Beside, at.Z, 2);
+        }
+        Assert.Equal(2, gantry.Posts.Count);
+        Assert.InRange(gantry.Posts.Min(p => p.Z), -4, -2.5);
+        Assert.InRange(gantry.Posts.Max(p => p.Z), 14.5, 16);
+        Assert.Equal(gantry.Posts.Min(p => p.Z), gantry.From.Z, 6);
+        Assert.Equal(gantry.Posts.Max(p => p.Z), gantry.To.Z, 6);
+    }
+
+    [Fact]
+    public void PostsStepOverTracksWithoutASignal()
+    {
+        var (box, graph) = Tracks([0, 4, 8, 12, 16], At(1, 500, 4, $"{Main} position=bridge"), At(2, 500, 8, $"{Main} position=bridge"));
+        var gantry = Assert.Single(SignalGantries.Build(box.Signals, graph));
+        Assert.All(gantry.Posts, p => Assert.All(new[] { 0, 4, 8, 12, 16 }, z => Assert.True(Math.Abs(p.Z - z) >= 2.49)));
+        Assert.Equal(2, gantry.Posts.Count);
+    }
+
+    [Fact]
+    public void ASingleHangingSignalHasOnePostAndSignalsWithRoomKeepTheirMasts()
+    {
+        var (box, graph) = Tracks([0, 4], At(1, 500, 4, $"{Main} position=bridge"), At(2, 300, 4, Main), At(3, 800, 4, Main), At(4, 800, 0, Main, dx: -1));
+        var gantry = Assert.Single(SignalGantries.Build(box.Signals, graph));
+        Assert.Equal(1, Assert.Single(gantry.Signals).Signal.Data.Id);
+        Assert.InRange(Assert.Single(gantry.Posts).Z, 6.5, 8);
+    }
+
+    [Fact]
+    public void ASignalWithoutRoomOnTheRightGoesToTheLeftUnlessTheMapSaysRight()
+    {
+        var (box, graph) = Tracks([0, 4], At(1, 300, 0, Main), At(2, 700, 0, $"{Main} position=right"));
+        Assert.Equal(-2.7, Of(box, 1).Offset, 3);
+        Assert.Equal(2, Of(box, 2).Offset, 3);
+        Assert.Equal(2, Assert.Single(Assert.Single(SignalGantries.Build(box.Signals, graph)).Signals).Signal.Data.Id);
+    }
+
+    [Fact]
+    public void LowSignalsStayOnTheGround()
+    {
+        var (box, graph) = Tracks([0, 4, 8], At(1, 500, 0, $"{Main} main:height=dwarf"), At(2, 500, 4, $"{Main} main:height=dwarf"));
+        Assert.Empty(SignalGantries.Build(box.Signals, graph));
     }
 
     [Fact]

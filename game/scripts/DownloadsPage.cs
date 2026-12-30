@@ -115,7 +115,7 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
         _download.Disabled = _delete.Disabled = _continue.Disabled = busy;
         foreach (var row in _list.GetChildren().OfType<HBoxContainer>()) row.GetChild<Button>(1).Disabled = busy;
         _continue.Visible = !busy && _there.Values.Any(i => !i.Complete || i.Outdated);
-        _continue.Text = _there.Values.Any(i => !i.Complete) ? "Continue the unfinished download" : "Update the map data (level crossings, sea)";
+        _continue.Text = _there.Values.Any(i => !i.Complete) ? "Continue the unfinished download" : "Update the map data (towns, roads, platforms)";
         var view = Map.View();
         var small = view.North - view.South < LargestArea;
         _area.Disabled = busy || !small;
