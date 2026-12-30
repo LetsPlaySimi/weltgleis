@@ -244,6 +244,16 @@ public sealed class TrainPackTests : IDisposable
     }
 
     [Fact]
+    public void LiveriesChooseALanguageThatTheCabKnows()
+    {
+        Model(Glb());
+        Write("loco/liveries/red/livery.json", """{"format":1,"id":"red","name":"Red","authors":["Somebody"],"license":"CC0-1.0","language":"de"}""");
+        Assert.Contains("no texts in the language de", Assert.Single(TrainChecker.Check(Path.Combine(Source, "loco"))));
+        Write("loco/cab.json", """{"format":1,"controls":[{"part":"lever","kind":"switch","variable":"cab.parking_brake"}],"languages":{"de":{}}}""");
+        Assert.DoesNotContain("language", string.Join("\n", TrainChecker.Check(Path.Combine(Source, "loco"))));
+    }
+
+    [Fact]
     public async Task ModelsAndPicturesAreDownloaded()
     {
         Model(Glb());

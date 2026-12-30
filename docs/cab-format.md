@@ -142,6 +142,19 @@ In a text, a format can follow behind a colon: `{loco.speed_kmh:0}`, `{loco.brak
 `{world.time_of_day:time}` for 12:34:56 and `:clock` for 12:34. Variables of the kind `text`, such as `track.station.next.name`, can
 only be shown, not calculated with.
 
+### Languages
+
+The texts on the screens are in English. `languages` has them in others, by the text as it stands in the elements, values included:
+
+```json
+"languages": {
+  "de": { "Next: {track.station.next.name}": "Nächster Halt: {track.station.next.name}", "Traction": "Zugkraft" }
+}
+```
+
+A livery chooses one of them with `"language": "de"` in its `livery.json`, so that the same locomotive speaks German for one railway and
+Czech for another. What has no translation stays in English.
+
 ## Trying it out
 
 `Weltgleis.Packs check-trains` (see [train-format.md](train-format.md#trying-it-out)) finds parts that the model does not have, variables

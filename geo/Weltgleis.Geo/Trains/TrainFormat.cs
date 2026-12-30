@@ -59,6 +59,8 @@ public sealed record LiveryInfo
     public string? Source { get; init; }
     /// <summary>Only for vehicles without a model.</summary>
     public Paint? Paint { get; init; }
+    /// <summary>The language of the screens in the cab, such as "de". It has to be one of those in cab.json. English if left out.</summary>
+    public string? Language { get; init; }
 
     public static LiveryInfo FromJson(string json, bool strict = false) => PackJson.Read<LiveryInfo>(json, strict);
 }

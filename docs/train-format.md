@@ -73,7 +73,8 @@ model in centimetres or without a second bogie.
 - `license` is `CC-BY-SA-4.0`, `CC-BY-4.0` or `CC0-1.0`.
 - `source` says where the model is from if it is not your own work. It can be left out.
 
-`livery.json` has `format`, `id`, `name`, `authors`, `license` and `source` in the same way.
+`livery.json` has `format`, `id`, `name`, `authors`, `license` and `source` in the same way. `language`, such as `"de"`, chooses the language of the
+screens in the cab, see [cab-format.md](cab-format.md#languages).
 
 ## Vehicles without a model yet
 
