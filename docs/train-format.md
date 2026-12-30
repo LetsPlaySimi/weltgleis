@@ -33,6 +33,7 @@ its files are called after (`.png`, `.jpg` or `.webp`). So a new livery needs no
    the game rolls them. Without any of these names the whole model stays rigid, on simple bogies of the game.
 4. **Materials:** Principled BSDF with pictures for base colour, normal, roughness and metallic. Call the one that liveries change
    `paint` or the like: small letters, digits, `-` and `_`. Glass can be transparent (alpha).
+   A fine texture can repeat over a surface, with the baked shadows (occlusion) in the second UV map.
 5. **Cab:** levers, buttons, gauges and screens can work, see [cab-format.md](cab-format.md). Without that the driver sits in a plain cab.
 6. **Pantographs** are part of the body. The contact wire is 5.5 m above the rails.
 7. **Export:** File > Export > glTF 2.0, format *glTF Binary (.glb)*, "+Y Up" on, compression (Draco) off.

@@ -102,6 +102,9 @@ angle is anticlockwise for the driver.
 An action is `{ "set": "variable", "to": "formula" }`, where `to` is 1 if left out, or `{ "page": "name" }`. Outside a screen the latter
 needs `"screen": "id"` too.
 
+`cab.key` is the key: 0 out, 1 inserted, 2 turned. In a cab with a control for it the train is parked at the start, and a direction can only
+be chosen once the key is turned. A cab without one is ready from the beginning.
+
 `cab.brake_lever` is the driver's brake valve as one lever: -1 fill, 0 running, up to 1 service braking, 2 emergency.
 
 ### Variables of the cab itself
