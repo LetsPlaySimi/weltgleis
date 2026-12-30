@@ -128,6 +128,26 @@ public class CabTests
         Assert.Equal(Math.Min(lever, position == BrakeValvePosition.Emergency ? 2 : 1), controls.BrakeLever);
     }
 
+    [Fact]
+    public void ScreensSpeakOtherLanguages()
+    {
+        var cab = CabDefinition.FromJson("""
+            {"format":1,"screens":[{"part":"screen","id":"main","size":[100,100],"always":[{"type":"text","at":[0,0],"text":"Speed {loco.speed_kmh:0}"}],
+              "pages":{"one":{"elements":[{"type":"text","at":[0,0],"text":"km/h"},{"type":"button","at":[0,0],"size":[9,9],"text":"Back","press":[{"page":"two"}]}]},"two":{}}}],
+             "languages":{"de":{"Speed {loco.speed_kmh:0}":"Tempo {loco.speed_kmh:0}","Back":"Zurück"}}}
+            """, strict: true);
+        Assert.Empty(cab.Problems());
+        string[] Texts(string? language) => new Cab(cab.In(language), Registry()).Screens.Single().Shown.Select(e => e.Text()).ToArray();
+        Assert.Equal(["Tempo 80", "km/h", "Zurück"], Texts("de"));
+        Assert.Equal(["two"], new Cab(cab.In("de"), Registry()).Definition.Screens[0].Pages.Keys.Skip(1));
+        // English, and a language that nobody has translated
+        Assert.Equal(["Speed 80", "km/h", "Back"], Texts(null));
+        Assert.Equal(["Speed 80", "km/h", "Back"], Texts("cs"));
+
+        var wrong = cab with { Languages = new() { ["German"] = [], ["cs"] = new() { ["Sped"] = "Rychlost" } } };
+        Assert.Equal(2, wrong.Problems().Count);
+    }
+
     private const string Screens = """
         {"format":1,"variables":[{"name":"wipers","max":2}],"screens":[{"part":"screen","id":"main","size":[100,100],"on":"cab.reverser != 0",
           "always":[{"type":"text","at":[0,0],"text":"{cab.screen.main.page:0}"}],

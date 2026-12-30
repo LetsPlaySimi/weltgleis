@@ -81,12 +81,9 @@ public partial class CabView : Node3D
             foreach (var mesh in Meshes(node))
             {
                 // Shines by itself, whatever the light in the cab is.
-                mesh.MaterialOverride = new StandardMaterial3D
-                {
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    AlbedoTexture = view.GetTexture(),
-                    TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
-                };
+                var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/screen.gdshader") };
+                material.SetShaderParameter("picture", view.GetTexture());
+                mesh.MaterialOverride = material;
                 _targets.Add(new(mesh, mesh.Mesh.GenerateTriangleMesh(), null, null, view));
             }
         }
@@ -100,6 +97,8 @@ public partial class CabView : Node3D
 
     /// <summary>At the eyes of the driver, or null if the model does not say.</summary>
     public Node3D? Eye { get; }
+
+    public bool HasKey => _cab.Controls.Any(c => c.Definition.Variable == "cab.key");
 
     /// <summary>Whether the driver sits in it. Otherwise nothing moves and nothing can be used.</summary>
     public bool Active
@@ -213,9 +212,11 @@ public partial class CabView : Node3D
         Vector2 Seen(double value) => camera.UnprojectPosition(above * PlaceOf(mover, value) * inPart);
         var (low, high) = (Math.Max(lever.Minimum, _wanted - range * 0.02), Math.Min(lever.Maximum, _wanted + range * 0.02));
         var way = (Seen(high) - Seen(low)) / (float)(high - low);
-        // Seen from the end it hardly moves on the screen. Then up and down with the mouse is forwards and back.
+        // A small lever has only a short way, but the hand needs a longer one. Seen from the end it hardly moves on the screen. Then up and
+        // down with the mouse is forwards and back.
         var least = GetViewport().GetVisibleRect().Size.Y * 0.05f / (float)range;
-        if (way.Length() < least) way = new Vector2(0, -least * 3);
+        if (way.Length() < least * 0.2f) way = new Vector2(0, -least * 3);
+        else if (way.Length() < least) way = way.Normalized() * least;
         return mouse.Dot(way) / way.LengthSquared();
     }
 

@@ -92,6 +92,13 @@ public sealed class VehicleModels
         {
             if (part.Mesh is not ArrayMesh mesh) continue;
             part.Mesh = WithDistance(mesh);
+            // The sun shines through windows, but what is transparent would cast a shadow like any wall.
+            var materials = Materials(part).Select(m => m.Material).ToList();
+            // Fine textures repeat, but shadows need a place of their own for everything: the second UV map. Godot does not read this
+            // from the file.
+            foreach (var (surface, material) in Materials(part))
+                if (mesh.SurfaceGetFormat(surface).HasFlag(Mesh.ArrayFormat.FormatTexUV2)) material.AOOnUV2 = true;
+            if (materials.Count > 0 && materials.All(m => m.Transparency is BaseMaterial3D.TransparencyEnum.Alpha or BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass)) part.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
         }
         foreach (var material in Meshes(model).SelectMany(Materials).Select(m => m.Material).Distinct())
         {

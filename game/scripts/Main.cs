@@ -223,7 +223,7 @@ public partial class Main : Node
             screen.Say("Getting the train ready", canSkip: false);
             await Task.Run(() => _library.Models.Prepare(train));
         }
-        Show(new Drive(graph, _view.Platforms, train, _library.Models, new Drive.Actions(
+        Show(new Drive(_view, train, _library.Models, new Drive.Actions(
             // Deferred, because the drive that asks for this goes away.
             Restart: () => Callable.From(() => { _ = StartDrive(); }).CallDeferred(),
             ChangeTrain: () => Callable.From(ChangeTrain).CallDeferred(),

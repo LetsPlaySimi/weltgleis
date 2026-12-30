@@ -148,7 +148,7 @@ public sealed class Library
         try
         {
             var cab = CabDefinition.FromJson(File.ReadAllText(file));
-            if (cab.Problems() is not [var problem, ..]) return cab;
+            if (cab.Problems() is not [var problem, ..]) return cab.In(carriage.Livery.Info.Language);
             GD.PushWarning($"{file}: {problem}");
         }
         catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)

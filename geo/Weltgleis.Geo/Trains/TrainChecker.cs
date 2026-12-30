@@ -50,7 +50,7 @@ public static partial class TrainChecker
         Need(IsSource(info.Source), "The source of the vehicle is empty or too long.");
         var model = Read(VehicleFiles.Model) is { } content ? CheckModel(content, physics) : null;
         var hasModel = File.Exists(Path.Combine(folder, VehicleFiles.Model));
-        CheckCab(model);
+        var languages = CheckCab(model);
         Need(physics.TopSpeed is not null, "physics.json does not say how fast the vehicle may run (maxSpeed).");
 
         var liveries = new DirectoryInfo(Path.Combine(folder, VehicleInfo.Liveries));
@@ -69,20 +69,23 @@ public static partial class TrainChecker
             Need(IsName(livery.Name), $"{name} needs a name of at most {LongestText} characters.");
             CheckOrigin(name, livery.Authors, livery.License);
             Need(IsSource(livery.Source), $"{name}: the source is empty or too long.");
+            Need(livery.Language is null || languages.Contains(livery.Language), $"{name}: {CabDefinition.FileName} has no texts in the language {livery.Language}.");
             if (hasModel) CheckLook(path, name, livery, model);
             else Need(livery.Paint is not null && IsPaint(livery.Paint), $"{name}: without a {VehicleFiles.Model} the vehicle needs a paint. Colours are like #1a2b3c, bands lie between 0 and {Highest} m.");
             Need(SizeOf(path) <= VehicleFiles.LargestArchive, $"{name} is larger than {VehicleFiles.LargestArchive / 1_000_000} MB.");
         }
         return problems;
 
-        void CheckCab(ModelOutline? outline)
+        // Gives back the languages that the screens know besides English.
+        IReadOnlyCollection<string> CheckCab(ModelOutline? outline)
         {
-            if (!File.Exists(Path.Combine(folder, CabDefinition.FileName))) return;
-            if (Load(folder, CabDefinition.FileName, text => CabDefinition.FromJson(text, strict: true), problems) is not { } cab) return;
+            if (!File.Exists(Path.Combine(folder, CabDefinition.FileName))) return [];
+            if (Load(folder, CabDefinition.FileName, text => CabDefinition.FromJson(text, strict: true), problems) is not { } cab) return [];
             var wrong = cab.Problems();
             foreach (var problem in wrong) Need(false, $"{CabDefinition.FileName}: {problem}");
             // Formulas and names of variables show when it is connected to a train.
-            if (wrong.Count == 0) foreach (var problem in new Cab(cab, WorldVariables.Example()).Problems) Need(false, $"{CabDefinition.FileName}: {problem}");
+            if (wrong.Count == 0)
+                foreach (var problem in cab.Languages.Keys.Prepend(null).SelectMany(l => new Cab(cab.In(l), WorldVariables.Example()).Problems).Distinct()) Need(false, $"{CabDefinition.FileName}: {problem}");
             foreach (var picture in cab.Pictures())
             {
                 if (!File.Exists(Path.Combine(folder, picture))) Need(false, $"{picture} is missing.");
@@ -90,12 +93,13 @@ public static partial class TrainChecker
             }
             Need(physics.Cabs != Cabs.None, $"physics.json says that the vehicle has no cabs, but there is a {CabDefinition.FileName}.");
             if (!File.Exists(Path.Combine(folder, VehicleFiles.Model))) Need(false, $"A {CabDefinition.FileName} is of no use without a {VehicleFiles.Model}.");
-            if (outline is null) return;
+            if (outline is null) return cab.Languages.Keys;
             foreach (var end in physics.Cabs == Cabs.Both ? new[] { VehicleFiles.FrontCab, VehicleFiles.RearCab } : [VehicleFiles.FrontCab])
             {
                 if (outline.Below(end) is not { } parts) Need(false, $"{VehicleFiles.Model} has no {end} with the parts of the cab in it.");
                 else foreach (var part in cab.Parts().Where(p => !parts.Any(n => CabDefinition.IsPart(n, p)))) Need(false, $"{VehicleFiles.Model}: there is no {part} in {end}.");
             }
+            return cab.Languages.Keys;
         }
 
         long SizeOf(DirectoryInfo place) => place.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);

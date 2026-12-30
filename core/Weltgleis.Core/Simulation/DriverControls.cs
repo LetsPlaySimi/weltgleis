@@ -2,6 +2,9 @@ using Weltgleis.Core.Braking;
 
 namespace Weltgleis.Core.Simulation;
 
+/// <summary>The key that turns a cab on. The numbers are part of the API.</summary>
+public enum DriverKey { Out = 0, Inserted = 1, On = 2 }
+
 /// <summary>Everything the driver can operate. Every property must also be registered as a variable.</summary>
 public sealed class DriverControls
 {
@@ -40,6 +43,21 @@ public sealed class DriverControls
     public double DirectBrake { get; set; }
     public bool ParkingBrake { get; set; }
     public bool Sander { get; set; }
-    /// <summary>1 forwards, 0 neutral, -1 backwards.</summary>
-    public int Reverser { get; set; }
+    /// <summary>1 forwards, 0 neutral, -1 backwards. Stays neutral while the key is not turned.</summary>
+    public int Reverser
+    {
+        get;
+        set => field = Key == DriverKey.On ? value : 0;
+    }
+
+    /// <summary>Only a turned key lets the driver choose a direction. Turning it back makes it neutral.</summary>
+    public DriverKey Key
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value != DriverKey.On) Reverser = 0;
+        }
+    } = DriverKey.On;
 }

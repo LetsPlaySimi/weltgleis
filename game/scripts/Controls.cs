@@ -66,6 +66,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case Key.F: Add("cab.afb.speed_kmh", -10); break;
                     case Key.Pageup: Add("cab.reverser", 1); break;
                     case Key.Pagedown: Add("cab.reverser", -1); break;
+                    case Key.K: Set("cab.key", (Get("cab.key") + 1) % 3); break;
                     case Key.P: Toggle("cab.parking_brake"); break;
                     case Key.G: Toggle("cab.sander"); break;
                     case Key.L: Set("world.rail_condition", (Get("world.rail_condition") + 1) % 3); break;

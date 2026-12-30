@@ -47,10 +47,11 @@ internal static class Skins
     }
 
     /// <summary>Tells the shaders where on the globe the scene is, so that patterns on the ground stay in their place.</summary>
-    public static void SetGlobe(GeoFrame frame)
+    /// <param name="origin">What the coordinates of the route are at the origin of the engine, see <see cref="WorldOrigin"/>.</param>
+    public static void SetGlobe(GeoFrame frame, Vector3 origin = default)
     {
-        var (east, north) = frame.Surface(new Point(0, 0));
-        var (east1, _) = frame.Surface(new Point(1000, 0));
+        var (east, north) = frame.Surface(new Point(origin.X, origin.Z));
+        var (east1, _) = frame.Surface(new Point(origin.X + 1000, origin.Z));
         RenderingServer.GlobalShaderParameterSet("globe",
             new Vector4((float)(east - SurfaceGrid.WholePeriods(east)), (float)(north - SurfaceGrid.WholePeriods(north)), (float)((east1 - east) / 1000), 1));
     }

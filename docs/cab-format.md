@@ -30,6 +30,8 @@ way and is a longer example, with two screens and three pages.
   it in the position in which turn and slide are 0.
 - A screen is a flat rectangle. Its UV map covers the whole picture, 0 to 1 in both directions, upright as the driver sees it.
 - The body needs windows to look out of: holes or transparent glass. It stays visible from inside.
+  Make the glass an object of its own: an object that is transparent all over casts no shadow, so the sun shines into the cab.
+- Keep parts that lie on each other 1 mm apart or more, and let screens lie a little deeper than their frames, or they flicker.
 - Names of parts have small letters, digits and `_`.
 
 ## cab.json
@@ -100,6 +102,9 @@ angle is anticlockwise for the driver.
 An action is `{ "set": "variable", "to": "formula" }`, where `to` is 1 if left out, or `{ "page": "name" }`. Outside a screen the latter
 needs `"screen": "id"` too.
 
+`cab.key` is the key: 0 out, 1 inserted, 2 turned. In a cab with a control for it the train is parked at the start, and a direction can only
+be chosen once the key is turned. A cab without one is ready from the beginning.
+
 `cab.brake_lever` is the driver's brake valve as one lever: -1 fill, 0 running, up to 1 service braking, 2 emergency.
 
 ### Variables of the cab itself
@@ -141,6 +146,19 @@ downloaded cab cannot do any harm.
 In a text, a format can follow behind a colon: `{loco.speed_kmh:0}`, `{loco.brake.pipe_pressure:0.0}`, `{x:+0}` with a plus sign,
 `{world.time_of_day:time}` for 12:34:56 and `:clock` for 12:34. Variables of the kind `text`, such as `track.station.next.name`, can
 only be shown, not calculated with.
+
+### Languages
+
+The texts on the screens are in English. `languages` has them in others, by the text as it stands in the elements, values included:
+
+```json
+"languages": {
+  "de": { "Next: {track.station.next.name}": "Nächster Halt: {track.station.next.name}", "Traction": "Zugkraft" }
+}
+```
+
+A livery chooses one of them with `"language": "de"` in its `livery.json`, so that the same locomotive speaks German for one railway and
+Czech for another. What has no translation stays in English.
 
 ## Trying it out
 

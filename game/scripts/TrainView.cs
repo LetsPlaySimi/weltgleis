@@ -100,6 +100,9 @@ public partial class TrainView : Node3D
     /// <summary>Eye point of the driver, relative to the leading body.</summary>
     public Vector3 DriverEye => _cab.Eye is { } eye ? LeadBody.GlobalTransform.AffineInverse() * eye.GlobalPosition : new(-0.5f, 3.2f, -(float)_train.Leader.Definition.Length / 2 + 2.4f);
 
+    /// <summary>Whether the cab has a lock for the key. Without one the train is ready from the beginning.</summary>
+    public bool HasKey => _cab.HasKey;
+
     public void ShowCab(bool inside)
     {
         _cab.Active = inside;

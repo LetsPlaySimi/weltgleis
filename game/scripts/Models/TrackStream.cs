@@ -105,7 +105,7 @@ internal partial class TrackStream : Node3D
     {
         for (var k = 0; k < PerFrame && _ready.TryDequeue(out var done); k++) Show(done.Index, done.Made);
         if (GetViewport().GetCamera3D() is not { } camera) return;
-        var eye = camera.GlobalPosition;
+        var eye = ToLocal(camera.GlobalPosition);
         if (_lookedAt.DistanceSquaredTo(eye) < Step * Step) return; // false if it is not a number
         _lookedAt = eye;
         var wanted = new List<(float Away, int Index, bool Sleepers)>();

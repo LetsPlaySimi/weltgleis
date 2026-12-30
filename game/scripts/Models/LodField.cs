@@ -208,6 +208,8 @@ internal partial class LodField : Node3D
         var zoom = Mathf.Tan(Mathf.DegToRad(camera.Fov / 2)) / Mathf.Tan(Mathf.DegToRad(30));
         var coarseness = Coarseness * Mathf.Min(1, zoom);
         RenderingServer.GlobalShaderParameterSet("lod_eye", new Vector4(eye.X, eye.Y, eye.Z, coarseness));
+        // The shaders see the places of the engine, the things here have those of the route.
+        eye = ToLocal(eye);
         // False if one of the numbers is not a number.
         if (_sortedAt.DistanceSquaredTo(eye) < Step * Step && Math.Abs(coarseness / _sortedWith - 1) < 0.03f) return;
         Sort(eye, coarseness);

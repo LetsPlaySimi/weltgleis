@@ -26,4 +26,5 @@ What the things beside the line are made of, and why no two places look the same
    [pack-format.md](pack-format.md).
 5. **Country rules are modules.** Signalling and train protection for one country are never hard-coded
    into the core.
-6. **Floating origin** keeps large worlds precise without a custom engine build.
+6. **Floating origin** keeps large worlds precise without a custom engine build: `WorldOrigin` moves the world back when the
+   train has gone 800 m. Places on the screen are not places on the route; `ToLocal` of a node in the world converts them.

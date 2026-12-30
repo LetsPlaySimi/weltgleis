@@ -17,6 +17,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         D / A          train brake more / less, S (hold) = fill, Space = emergency
         E / Q          direct brake more / less
         R / F          AFB target speed +/- 10 km/h (0 = off)
+        K              key: insert, turn, take out (only in neutral)
         PageUp / Down  direction (only at standstill)
         P parking brake   G sand   L rail condition   N next signal stop / clear
         M map and destination
@@ -72,6 +73,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     private string NoTraction() => train.Controls.CombinedLever <= 0 ? "" : train.TractionLock switch
     {
         TractionLock.NoCatenary => "   NO TRACTION: no overhead line here (V = other train)",
+        TractionLock.NoKey => "   NO TRACTION: the key is not turned (K)",
         TractionLock.ParkingBrake => "   NO TRACTION: parking brake (P)",
         TractionLock.TrainBrake => "   NO TRACTION: train brake applied (A)",
         TractionLock.NeutralDirection => "   NO TRACTION: direction neutral (PageUp)",
@@ -85,7 +87,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         var controls = train.Controls;
         var brake = controls.BrakeValve == BrakeValvePosition.Service
             ? $"service {controls.ServiceBrake:P0}" : controls.BrakeValve.ToString().ToLowerInvariant();
-        var direction = controls.Reverser switch { 1 => "forwards", -1 => "backwards", _ => "neutral" };
+        var direction = controls.Key switch { DriverKey.Out => "key out", DriverKey.Inserted => "key not turned", _ => controls.Reverser switch { 1 => "forwards", -1 => "backwards", _ => "neutral" } };
         var afb = controls.AfbSpeed > 0 ? $"{V("cab.afb.speed_kmh"):0} km/h" : "off";
 
         _values.Text = $"""

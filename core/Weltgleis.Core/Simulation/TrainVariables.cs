@@ -33,6 +33,9 @@ public static class TrainVariables
         Flag("cab.sander", () => controls.Sander, v => controls.Sander = v);
         registry.Add(new Variable("cab.reverser", VariableKind.Integer, "", () => controls.Reverser,
             v => controls.Reverser = (int)v, -1, 1, () => train.Speed == 0));
+        // As in a real cab, the key is held while a direction is chosen.
+        registry.Add(new Variable("cab.key", VariableKind.Integer, "", () => (int)controls.Key,
+            v => controls.Key = (DriverKey)(int)v, 0, (int)DriverKey.On, () => train.Speed == 0 && controls.Reverser == 0));
         registry.Add(new Variable("cab.afb.speed_kmh", VariableKind.Number, "km/h",
             () => SpeedConversion.ToKilometresPerHour(controls.AfbSpeed),
             v => controls.AfbSpeed = SpeedConversion.ToMetresPerSecond(v), 0, 230));

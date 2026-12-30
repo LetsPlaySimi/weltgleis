@@ -208,6 +208,11 @@ public sealed partial record CabDefinition
     public CabGauge[] Gauges { get; init; } = [];
     public CabLamp[] Lamps { get; init; } = [];
     public CabScreen[] Screens { get; init; } = [];
+    /// <summary>
+    /// The texts on the screens in other languages: for each language, such as "de", the text as it is above and what stands there instead.
+    /// Which language a train speaks is up to its livery.
+    /// </summary>
+    public Dictionary<string, Dictionary<string, string>> Languages { get; init; } = [];
 
     [GeneratedRegex("^[a-z][a-z0-9_]{0,59}$")]
     private static partial Regex NamePattern();
@@ -218,9 +223,14 @@ public sealed partial record CabDefinition
     [GeneratedRegex("^cab/[a-z0-9][a-z0-9_-]{0,59}\\.png$")]
     private static partial Regex PicturePattern();
 
+    [GeneratedRegex("^[a-z]{2}$")]
+    private static partial Regex LanguagePattern();
+
     // The number that Blender adds to a copy, which is ".001" there and "_001" in the game.
     [GeneratedRegex("[._][0-9]{3}$")]
     private static partial Regex CopyPattern();
+
+    public static bool IsLanguage(string language) => LanguagePattern().IsMatch(language);
 
     public static bool IsPicture(string path) => PicturePattern().IsMatch(path);
 
@@ -252,7 +262,29 @@ public sealed partial record CabDefinition
         .Concat(Screens.SelectMany(s => s.Pages.Values.SelectMany(p => p.Keys.Keys).Append(s.Part))).Distinct();
 
     /// <summary>The pictures that the screens show.</summary>
-    public IEnumerable<string> Pictures() => Screens.SelectMany(s => s.Pages.Values.SelectMany(p => p.Elements).Concat(s.Always)).OfType<PictureElement>().Select(p => p.File).Distinct();
+    public IEnumerable<string> Pictures() => Elements().OfType<PictureElement>().Select(p => p.File).Distinct();
+
+    private IEnumerable<ScreenElement> Elements() => Screens.SelectMany(s => s.Pages.Values.SelectMany(p => p.Elements).Concat(s.Always));
+
+    /// <summary>The same cab with the texts on its screens in another language. What has no translation stays as it is.</summary>
+    public CabDefinition In(string? language)
+    {
+        if (language is null || !Languages.TryGetValue(language, out var words)) return this;
+        ScreenElement[] Translate(ScreenElement[] elements) => elements.Select(e => e switch
+        {
+            TextElement text => text with { Text = words.GetValueOrDefault(text.Text, text.Text) },
+            ButtonElement button => button with { Text = words.GetValueOrDefault(button.Text, button.Text) },
+            _ => e,
+        }).ToArray();
+        return this with
+        {
+            Screens = Screens.Select(screen => screen with
+            {
+                Always = Translate(screen.Always),
+                Pages = new(screen.Pages.Select(p => KeyValuePair.Create(p.Key, p.Value with { Elements = Translate(p.Value.Elements) }))),
+            }).ToArray(),
+        };
+    }
 
     /// <summary>What is wrong with the values themselves. Whether formulas make sense shows when a <see cref="Cab"/> is made.</summary>
     public IReadOnlyList<string> Problems()
@@ -305,6 +337,11 @@ public sealed partial record CabDefinition
             Need(gauge.Turn is not null || gauge.Slide is not null, $"{gauge.Part}: a gauge has to turn or slide.");
         }
         foreach (var lamp in Lamps) Colour(lamp.Part, lamp.Colour);
+
+        Need(Languages.Count <= 50 && Languages.Keys.All(IsLanguage), "Languages have to be called like de or cs.");
+        var texts = Elements().Select(e => e is TextElement text ? text.Text : (e as ButtonElement)?.Text).ToHashSet();
+        foreach (var (language, words) in Languages)
+            foreach (var word in words.Keys) Need(texts.Contains(word), $"The language {language} has a translation for \"{word}\", which is on no screen.");
 
         Need(Screens.DistinctBy(s => s.Id).Count() == Screens.Length, "Two screens have the same id.");
         foreach (var screen in Screens)

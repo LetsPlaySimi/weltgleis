@@ -33,7 +33,7 @@ All vehicles with a drive in a train follow the same lever, each within its own 
 driver sits in the first vehicle, which may be a driving trailer without motors.
 
 There is no traction without an overhead line (except for the diesel), with the parking brake or the train brake
-applied, or with the direction in neutral. `loco.traction_lock` says which of these it is.
+applied, with the direction in neutral or without the key. `loco.traction_lock` says which of these it is.
 
 ## Adhesion
 
