@@ -75,7 +75,30 @@ model in centimetres or without a second bogie.
 - `source` says where the model is from if it is not your own work. It can be left out.
 
 `livery.json` has `format`, `id`, `name`, `authors`, `license` and `source` in the same way. `language`, such as `"de"`, chooses the language of the
-screens in the cab, see [cab-format.md](cab-format.md#languages).
+screens in the cab, see [cab-format.md](cab-format.md#languages). `wear` says how dirty it is, see [Dirt and wear](#dirt-and-wear).
+
+## Dirt and wear
+
+No vehicle has to be painted dirty. The game puts dirt and wear on every one of them: dust and rain streaks on the walls, brake dust and
+oil on the frame and the bogies, soot on the roof, insects on the ends, a film and scratches on the windows, prints of shoes on the floor,
+and grease on the buffers. How much there is and where is thrown anew for every vehicle whenever a train appears, and then stays, so that no
+two look the same. **So paint models and liveries clean**: dirt in the textures would be there twice, and always in the same places.
+
+`wear` in `livery.json` says how dirty vehicles in this livery are, from 0 (new and washed) to 1 (neglected for years):
+
+```json
+"wear": { "from": 0.3, "to": 1 }
+```
+
+Each time the game picks a state between the two. A locomotive for passenger trains may have 0 to 0.5, one for freight trains 0.3 to 1.
+`wear` in `vehicle.json` holds for all liveries that do not say it themselves. Without either it is 0.1 to 0.6 for locomotives, 0.1 to 0.5
+for coaches and 0.4 to 1 for wagons.
+
+The game finds out by itself where the walls, the roof and the floor of a model are (`VehicleForm.cs`). For that it only needs the right size
+and place, and normals that point outwards. The faces of the buffers have to lie at the length that `physics.json` gives, 1.75 m apart and about
+1.06 m above the rails. Transparent materials count as windows.
+
+`-- --wear 0.8` starts the game with all vehicles in one state, to look at a new model. Players can switch dirt and wear off in the settings.
 
 ## Vehicles without a model yet
 

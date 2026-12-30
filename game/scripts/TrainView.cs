@@ -61,7 +61,7 @@ public partial class TrainView : Node3D
             if (Graphics.Current.Wear)
             {
                 // Thrown anew for every vehicle, each time a train appears.
-                var range = double.TryParse(Main.Option("--wear"), CultureInfo.InvariantCulture, out var chosen) ? new WearRange(chosen, chosen) : carriage.Wear;
+                var range = double.TryParse(Main.Option("--wear"), CultureInfo.InvariantCulture, out var chosen) && chosen is >= 0 and <= 1 ? new WearRange(chosen, chosen) : carriage.Wear;
                 var half = (float)gear.BogieSpacing / 2;
                 var coat = new WearView.Coat(parts?.Form ?? VehicleForm.Usual, VehicleWear.Throw(range, Random.Shared), new((float)vehicle.Definition.Length / 2, half));
                 coats.Add(() =>
