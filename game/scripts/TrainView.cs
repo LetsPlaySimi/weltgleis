@@ -68,7 +68,7 @@ public partial class TrainView : Node3D
                     }
                 }
             }
-            if (lead) AddPantograph(shell, length, steel);
+            if (vehicle.Definition.Drive is { NeedsCatenary: true }) AddPantograph(shell, length, steel);
             _units.Add(new Unit(vehicle, body, bogies, wheelsets));
         }
         BuildCab();

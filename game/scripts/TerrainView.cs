@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Core.Network;
@@ -12,7 +13,7 @@ namespace Weltgleis.Game;
 /// <summary>
 /// The landscape along the line in tiles of 200 m: a fine mesh for tiles with track (finer still where there are
 /// walls), a coarser one without, and a much coarser one for everything far away. The tiles around the start are
-/// built at once, the others in the background while the train is already running. Beyond the tiles a very coarse
+/// built before the drive, the others in the background while the train is already running. Beyond the tiles a very coarse
 /// mesh carries the land on to the horizon.
 /// </summary>
 public partial class TerrainView : Node3D
@@ -28,23 +29,31 @@ public partial class TerrainView : Node3D
     private static readonly Color Earth = new(0.34f, 0.29f, 0.19f);
     private static readonly Color Water = new(0.14f, 0.22f, 0.25f);
 
-    private sealed record Plan(int Column, int Row, int NearSteps);
+    private sealed record Square(int Column, int Row, int NearSteps);
 
-    private sealed record Computed(Plan Plan, float[] Near, Func<Vector3, Vector3, Vector3, bool>? InTunnel, float[] Far,
-        List<Vector3> Wet);
+    /// <summary>The content of a mesh. Made in the background; only handing it to the graphics card is not.</summary>
+    private sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, int[] Indices);
+
+    private sealed record Computed(Square Square, Shape Near, Shape Far, List<Vector3> Wet);
 
     private sealed record TileMeshes(Vector3 Centre, ArrayMesh Near, ArrayMesh Far, ArrayMesh? Water);
 
-    // Restarting the scene reuses what has been built, and building goes on across restarts.
-    private sealed class Cache
+    /// <summary>What is computed before the drive, and the queue of what comes later.</summary>
+    public abstract class Plan;
+
+    private sealed class Work : Plan
     {
         public required TerrainGrid Grid { get; init; }
-        public ConcurrentQueue<Computed> Ready { get; } = new();
-        public List<TileMeshes> Built { get; } = [];
-        public required ArrayMesh Surroundings { get; init; }
+        /// <summary>Starts to compute what is not needed at once.</summary>
+        public required Action Continue { get; init; }
+        public required Computed[] First { get; init; }
+
+        public required Shape Surroundings { get; init; }
+        public required ConcurrentQueue<Computed> Ready { get; init; }
+        public required CancellationTokenSource Stop { get; init; }
     }
 
-    private static Cache? _cache;
+    private readonly Work _work;
 
     private static readonly StandardMaterial3D Ground =
         new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1 };
@@ -52,21 +61,25 @@ public partial class TerrainView : Node3D
     private static readonly StandardMaterial3D River =
         new() { AlbedoColor = Water, Roughness = 0.08f, Metallic = 0.1f };
 
-    public TerrainView(TerrainGrid grid, TerrainShaper shaper, TrackGraph graph, Vector3 start)
+    public TerrainView(Plan plan) => _work = (Work)plan;
+
+    /// <summary>Makes the meshes around the start, step by step, and starts on the others.</summary>
+    public IEnumerable<double> BuildFirst()
     {
-        if (_cache?.Grid != grid) Begin(grid, shaper, graph, start);
-        foreach (var tile in _cache!.Built) Show(tile);
-        AddChild(new MeshInstance3D { Mesh = _cache.Surroundings });
+        AddChild(new MeshInstance3D { Mesh = Mesh(_work.Surroundings) });
+        for (var i = 0; i < _work.First.Length; i++)
+        {
+            Show(Meshes(_work.Grid, _work.First[i]));
+            yield return (i + 1.0) / _work.First.Length;
+        }
+        _work.Continue();
     }
+
+    public void Stop() => _work.Stop.Cancel();
 
     public override void _Process(double delta)
     {
-        for (var i = 0; i < TilesPerFrame && _cache!.Ready.TryDequeue(out var computed); i++)
-        {
-            var tile = Meshes(_cache.Grid, computed);
-            _cache.Built.Add(tile);
-            Show(tile);
-        }
+        for (var i = 0; i < TilesPerFrame && _work.Ready.TryDequeue(out var computed); i++) Show(Meshes(_work.Grid, computed));
     }
 
     private void Show(TileMeshes tile)
@@ -76,7 +89,8 @@ public partial class TerrainView : Node3D
         if (tile.Water is not null) AddChild(new MeshInstance3D { Mesh = tile.Water, Position = tile.Centre });
     }
 
-    private static void Begin(TerrainGrid grid, TerrainShaper shaper, TrackGraph graph, Vector3 start)
+    /// <summary>Computes the tiles around the start and everything far away. Meant for the background.</summary>
+    public static Plan Prepare(TerrainGrid grid, TerrainShaper shaper, TrackGraph graph, Vector3 start)
     {
         HashSet<(int, int)> TilesWithin(IEnumerable<(double X, double Z)> places, double reach)
         {
@@ -98,37 +112,47 @@ public partial class TerrainView : Node3D
             .Where(t => t.Item1 >= 0 && t.Item2 >= 0 && t.Item1 < columns && t.Item2 < rows)
             .ToHashSet();
 
-        _cache = new Cache { Grid = grid, Surroundings = Surroundings(grid, shaper, tiles) };
-        var cache = _cache;
-
         double Distance((int Column, int Row) t) => new Vector2((float)(grid.MinX + (t.Column + 0.5) * Tile) - start.X,
             (float)(grid.MinZ + (t.Row + 0.5) * Tile) - start.Z).Length();
         var plans = tiles.OrderBy(Distance)
-            .Select(t => new Plan(t.Item1, t.Item2, withWalls.Contains(t) ? 160 : withTrack.Contains(t) ? 80 : 20))
+            .Select(t => new Square(t.Item1, t.Item2, withWalls.Contains(t) ? 160 : withTrack.Contains(t) ? 80 : 20))
             .ToList();
         var first = plans.TakeWhile(p => Distance((p.Column, p.Row)) <= AtOnce).ToList();
 
         var computed = new Computed[first.Count];
         Parallel.For(0, first.Count, i => computed[i] = Compute(grid, shaper, first[i]));
-        cache.Built.AddRange(computed.Select(c => Meshes(grid, c)));
 
         // The rest, nearest first. Plain computation only: the meshes are made on the main thread.
-        var rest = Partitioner.Create(plans.Skip(first.Count), EnumerablePartitionerOptions.NoBuffering);
-        var options = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2) };
-        _ = Task.Run(() => Parallel.ForEach(rest, options, plan =>
+        var (ready, stop) = (new ConcurrentQueue<Computed>(), new CancellationTokenSource());
+        var options = new ParallelOptions
         {
-            if (_cache == cache) cache.Ready.Enqueue(Compute(grid, shaper, plan));
-        })).ContinueWith(t => GD.PushError($"Terrain: {t.Exception}"), TaskContinuationOptions.OnlyOnFaulted);
+            MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2),
+            CancellationToken = stop.Token,
+        };
+        void Continue() => _ = Task.Run(() => Parallel.ForEach(
+                Partitioner.Create(plans.Skip(first.Count), EnumerablePartitionerOptions.NoBuffering), options,
+                square => ready.Enqueue(Compute(grid, shaper, square))))
+            .ContinueWith(t =>
+            {
+                if (!stop.IsCancellationRequested) GD.PushError($"Terrain: {t.Exception}");
+            }, TaskContinuationOptions.OnlyOnFaulted);
+        return new Work
+        {
+            Grid = grid,
+            Continue = Continue,
+            First = computed,
+            Surroundings = Surroundings(grid, shaper, tiles),
+            Ready = ready,
+            Stop = stop,
+        };
     }
 
-    private static Computed Compute(TerrainGrid grid, TerrainShaper shaper, Plan plan)
+    private static Computed Compute(TerrainGrid grid, TerrainShaper shaper, Square plan)
     {
         var (x, z) = (grid.MinX + plan.Column * Tile, grid.MinZ + plan.Row * Tile);
         // One ring of extra points, so that the shading matches across tile edges.
         float[] Sample(int steps) =>
             shaper.Heights(x - Tile / steps, z - Tile / steps, Tile / steps, steps + 3, steps + 3);
-        var near = Sample(plan.NearSteps);
-
 
         // Water as flat squares of 10 m, reaching one square into the land: the shore is where the ground rises
         // out of the water. One ring of squares around the tile is looked at too.
@@ -160,13 +184,13 @@ public partial class TerrainView : Node3D
             inTunnel = (a, b, c) => shaper.BlocksTunnel((cx + a.X, cz + a.Z, a.Y), (cx + b.X, cz + b.Z, b.Y),
                 (cx + c.X, cz + c.Z, c.Y));
         }
-        return new Computed(plan, near, inTunnel, Sample(10), wet);
+        return new Computed(plan, Patch(Sample(plan.NearSteps), plan.NearSteps, inTunnel), Patch(Sample(10), 10, null), wet);
     }
 
     private static TileMeshes Meshes(TerrainGrid grid, Computed c)
     {
-        var centre = new Vector3((float)(grid.MinX + (c.Plan.Column + 0.5) * Tile), 0,
-            (float)(grid.MinZ + (c.Plan.Row + 0.5) * Tile));
+        var centre = new Vector3((float)(grid.MinX + (c.Square.Column + 0.5) * Tile), 0,
+            (float)(grid.MinZ + (c.Square.Row + 0.5) * Tile));
         ArrayMesh? water = null;
         if (c.Wet.Count > 0)
         {
@@ -181,14 +205,14 @@ public partial class TerrainView : Node3D
             }
             water = surface.Commit();
         }
-        return new TileMeshes(centre, Square(c.Near, c.Plan.NearSteps, c.InTunnel), Square(c.Far, 10, null), water);
+        return new TileMeshes(centre, Mesh(c.Near), Mesh(c.Far), water);
     }
 
     /// <summary>
     /// A square of steps x steps cells around the origin, with a skirt that hides gaps between tiles. Triangles
     /// that would stand inside a tunnel are left out.
     /// </summary>
-    private static ArrayMesh Square(float[] heights, int steps, Func<Vector3, Vector3, Vector3, bool>? inTunnel)
+    private static Shape Patch(float[] heights, int steps, Func<Vector3, Vector3, Vector3, bool>? inTunnel)
     {
         var cell = (float)(Tile / steps);
         var side = steps + 1;
@@ -238,17 +262,17 @@ public partial class TerrainView : Node3D
                 Triangle(top, below - 1, below);
             }
 
-        return Mesh(vertices, normals, colours, indices);
+        return new Shape([.. vertices], [.. normals], [.. colours], [.. indices]);
     }
 
-    private static ArrayMesh Mesh(List<Vector3> vertices, List<Vector3> normals, List<Color> colours, List<int> indices)
+    private static ArrayMesh Mesh(Shape shape)
     {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Godot.Mesh.ArrayType.Max);
-        arrays[(int)Godot.Mesh.ArrayType.Vertex] = vertices.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Normal] = normals.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Color] = colours.ToArray();
-        arrays[(int)Godot.Mesh.ArrayType.Index] = indices.ToArray();
+        arrays[(int)Godot.Mesh.ArrayType.Vertex] = shape.Vertices;
+        arrays[(int)Godot.Mesh.ArrayType.Normal] = shape.Normals;
+        arrays[(int)Godot.Mesh.ArrayType.Color] = shape.Colours;
+        arrays[(int)Godot.Mesh.ArrayType.Index] = shape.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
         mesh.SurfaceSetMaterial(0, Ground);
@@ -256,7 +280,7 @@ public partial class TerrainView : Node3D
     }
 
     /// <summary>Everything around the tiles, in cells of 100 m. Beyond the measured area the edge continues.</summary>
-    private static ArrayMesh Surroundings(TerrainGrid grid, TerrainShaper shaper, HashSet<(int, int)> tiles)
+    private static Shape Surroundings(TerrainGrid grid, TerrainShaper shaper, HashSet<(int, int)> tiles)
     {
         var minX = grid.MinX - Around;
         var minZ = grid.MinZ - Around;
@@ -286,6 +310,6 @@ public partial class TerrainView : Node3D
                 var a = row * columns + column;
                 indices.AddRange([a, a + 1, a + columns, a + 1, a + columns + 1, a + columns]);
             }
-        return Mesh(vertices, normals, colours, indices);
+        return new Shape([.. vertices], [.. normals], [.. colours], [.. indices]);
     }
 }

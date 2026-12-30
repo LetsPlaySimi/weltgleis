@@ -3,7 +3,8 @@
 An open source train simulator that aims to let you drive real railway lines anywhere in the world,
 generated on your own computer from open map data.
 
-**Status: early groundwork.** Two real lines can be driven with a box-shaped test train.
+**Status: early groundwork.** Real lines up to 30 km can be made from a map of the world and driven with a box-shaped
+test train.
 
 ## Goals
 
@@ -32,13 +33,19 @@ See [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUT
 - Code: [GNU GPL, version 3 only](LICENSE).
 - Models, textures and sounds in `content/`: [CC BY-SA 4.0](content/LICENSE),
   unless [content/CREDITS.md](content/CREDITS.md) states a different license.
+- Libraries: [licenses/](licenses/README.md).
 
 ## Test drive
 
-The game starts at Mönchengladbach Hbf with Rheydt Hbf as destination. F3 switches to the Middle Rhine from
+The main menu lists the routes. Two come with the game: Mönchengladbach Hbf to Rheydt Hbf, and the Middle Rhine from
 Bacharach to St. Goar. Both are real track from OpenStreetMap on real terrain, with catenary, bridges, walls,
-tunnels, water and signals; there are no buildings yet. M opens the map, where a click sets another destination; F2
-switches to a small test track with a switch and a gradient.
+tunnels, water, level crossings and signals; there are no buildings yet. There is also a small test track with a switch and a gradient.
+While driving, M opens the map, where a click sets another destination, and Esc leads back to the menu.
+
+For other lines, open "Downloads", click sections of the railway network and download them. The "Route Creator" then
+makes a route from any station to any other over what you have downloaded. How that works and where it is rough is
+described in [docs/world.md](docs/world.md).
+
 
 The signals (German H/V and Ks) work with a simple [block system](docs/signals.md): they clear for your route, go
 back to stop behind you and announce each other. N holds the next one at stop.
@@ -51,7 +58,7 @@ dotnet build game/Weltgleis.csproj
 godot-mono --path game
 ```
 
-The number keys 0 to 8 choose the number of coaches. Options after `--`: `--lan` allows a tablet to connect (see [docs/api.md](docs/api.md)),
-`--route de-bacharach-st-goar` starts on that line.
+The menu offers coaches and a locomotive; while driving, the number keys 0 to 8 and V change them. Options after `--`: `--lan` allows a tablet to connect (see [docs/api.md](docs/api.md)),
+`--route de-bacharach-st-goar` starts on that line and `--test-track` on the test track, without the menu.
 The keys are shown on screen. A gamepad works too: left stick for the combined lever, shoulder buttons for the
 train brake, D-pad for AFB and direction, Y camera, X switch, A lever to zero, B emergency brake.

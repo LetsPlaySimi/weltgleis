@@ -24,6 +24,14 @@ The drive is limited by the maximum tractive effort at low speed and by power ab
 (`F = P / v`). The test locomotive (90 t, 6400 kW, 320 kN, 240 kN electric brake, 200 km/h) follows typical
 data of modern four-axle multi-system locomotives. The force builds up at 80 kN/s (estimate).
 
+The test diesel (83 t, 300 kN, four engines with 2252 kW together, 160 km/h, wheels and dimensions) follows a German
+passenger locomotive that also runs on the line to Sylt [5]. At the wheel it has 1900 kW: 84 % of the engine power,
+an estimate for generator, motors and auxiliaries. Its electric brake (150 kN, 1500 kW), force ramp, resistance and
+braked weights are estimates too; the last two are those of the electric locomotive scaled with the mass.
+
+There is no traction without an overhead line (except for the diesel), with the parking brake or the train brake
+applied, or with the direction in neutral. `loco.traction_lock` says which of these it is.
+
 ## Adhesion
 
 | Value | Formula | Status |
@@ -78,6 +86,11 @@ that tracks agree at switches):
 - Points more than 0.3 m off the curve count less, the further off the less (iteratively reweighted).
 - Bridges and tunnels, and 30 m on both sides, are ignored.
 
+Outside the detailed models only heights 30 m apart are known, and they include trees, roofs and the slopes beside the
+line. There, ups and downs shorter than 2 km are removed, points more than 1 m off count less, and points above the
+curve count a tenth. These values were fitted so that the track comes closest to the detailed one on both test lines;
+see [world.md](world.md#heights) for what remains.
+
 The values were chosen on the lines Mönchengladbach – Rheydt and along the middle Rhine by looking at the
 resulting profiles; they are not an engineering standard. On the first line the steepest gradient over 100 m is
 about 9 ‰. Real gradient tables are not freely available, so there is nothing to compare with exactly.
@@ -100,7 +113,7 @@ vehicle data sheets) is still open.
 
 - The AFB (speed control) is a simple controller with lever and electric brake only; its gains are estimates.
 - Track gradient and curvature change abruptly; buffer stops just halt the train.
-- Imported routes are flat for now. Curve radius comes from the smoothed map geometry and is approximate.
+- Curve radius comes from the smoothed map geometry and is approximate.
 - The train is rigid: no play or springs in the couplers.
 - Only the first vehicle is powered.
 - Brake reservoirs never run empty, so repeated braking cannot exhaust the brake.
@@ -116,3 +129,4 @@ vehicle data sheets) is still open.
 3. UIC leaflets 540 and 543, known here only through secondary summaries, e.g.
    <https://www.scribd.com/document/723230276/UIC-543-Brake-Regulations-Governing-the-Equipment-of-Trailing-Stock>
 4. <https://de.wikipedia.org/wiki/Bremsgewicht>
+5. <https://de.wikipedia.org/wiki/Bombardier_Traxx>, section on the class 245

@@ -9,8 +9,8 @@ namespace Weltgleis.Game;
 public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, Controls.Actions actions) : Node
 {
     /// <summary>Things outside the train that keys can do.</summary>
-    public sealed record Actions(Action<int> SetCoaches, Action ToggleLine, Action ToggleMap, Action HoldNextSignal,
-        Action NextRoute);
+    public sealed record Actions(Action<int> SetCoaches, Action ChangeLocomotive, Action Restart, Action ToggleMap,
+        Action HoldNextSignal, Action Escape);
 
     private const double LeverRate = 0.6; // of full travel per second
     private const double BrakeStep = 0.15;
@@ -77,11 +77,10 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case Key.C: cameras.Toggle(); break;
                     case Key.M: actions.ToggleMap(); break;
                     case Key.N: actions.HoldNextSignal(); break;
-                    case Key.F2: actions.ToggleLine(); break;
-                    case Key.F3: actions.NextRoute(); break;
+                    case Key.V: actions.ChangeLocomotive(); break;
                     case Key.H: hud.ToggleHelp(); break;
-                    case Key.Backspace: GetTree().ReloadCurrentScene(); break;
-                    case Key.Escape: GetTree().Quit(); break;
+                    case Key.Backspace: actions.Restart(); break;
+                    case Key.Escape: actions.Escape(); break;
                     case >= Key.Key0 and <= Key.Key8: actions.SetCoaches((int)(key.Keycode - Key.Key0)); break;
                     case >= Key.Kp0 and <= Key.Kp8: actions.SetCoaches((int)(key.Keycode - Key.Kp0)); break;
                 }
@@ -99,7 +98,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case JoyButton.DpadDown: Add("cab.afb.speed_kmh", -10); break;
                     case JoyButton.DpadRight: Add("cab.reverser", 1); break;
                     case JoyButton.DpadLeft: Add("cab.reverser", -1); break;
-                    case JoyButton.Back: GetTree().ReloadCurrentScene(); break;
+                    case JoyButton.Back: actions.Restart(); break;
                 }
                 break;
         }

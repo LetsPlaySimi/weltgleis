@@ -44,8 +44,8 @@ public class HeightTests
             }
 
             var tiles = new DemTiles(folder);
-            Assert.Equal(10 + 2.5 + 8, tiles.Height(320_250, 5_670_400)!.Value, 3);
-            Assert.Null(tiles.Height(319_000, 5_670_400));
+            Assert.Equal(10 + 2.5 + 8, tiles.HeightAtUtm(320_250, 5_670_400)!.Value, 3);
+            Assert.Null(tiles.HeightAtUtm(319_000, 5_670_400));
         }
         finally
         {

@@ -3,43 +3,83 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Weltgleis.Core.Network;
-using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Track;
 
 namespace Weltgleis.Game;
 
-/// <summary>Picture of an imported network: all its track, station names and the stop board at the destination.</summary>
+/// <summary>
+/// Picture of an imported network: all its track, the landscape and the station names. It is made in two parts, so
+/// that a loading screen can move meanwhile: the computing in the background, the nodes step by step.
+/// </summary>
 public partial class NetworkView : Node3D
 {
-    public NetworkView(RouteLine line, TrainSimulation train, TerrainGrid terrain)
+    /// <summary>Everything that could be computed beforehand.</summary>
+    internal sealed class Plan
     {
-        TrackMesh.AddScenery(this, flatGround: false);
-        var shaper = new TerrainShaper(terrain, line.Graph);
-        var start = line.PoseAt(train.Position);
-        AddChild(new TerrainView(terrain, shaper, line.Graph, new Vector3((float)start.X, 0, (float)start.Z)));
-        AddChild(new BridgeView(line.Graph, shaper));
-        AddChild(new TunnelView(line.Graph, shaper));
-        AddChild(new WallView(line.Graph.Data.Walls ?? [], line.Graph.Data.OriginHeight));
-        foreach (var chain in line.Graph.Chains())
-            TrackMesh.AddPath(this, Poses(line.Graph, chain), toFlatGround: false);
-        AddChild(new CatenaryView(Catenary.Build(line.Graph)));
+        public required TrackGraph Graph { get; init; }
+        public required TerrainShaper Shaper { get; init; }
+        public required TerrainView.Plan Terrain { get; init; }
+        public required IReadOnlyList<TrackPiece> Track { get; init; }
+        public required CatenaryLayout Catenary { get; init; }
+    }
 
-        foreach (var station in line.Graph.Data.Stations)
+    private TerrainView? _terrain;
+
+    /// <summary>Takes seconds; meant for the background.</summary>
+    /// <param name="start">Where the landscape has to be ready first.</param>
+    /// <param name="progress">Told how far it is, from 0 to 1.</param>
+    internal static Plan Prepare(TrackGraph graph, TerrainGrid grid, Point start, Action<double> progress)
+    {
+        var shaper = new TerrainShaper(grid, graph);
+        progress(0.2);
+        var terrain = TerrainView.Prepare(grid, shaper, graph, new Vector3((float)start.X, 0, (float)start.Z));
+        progress(0.5);
+        var track = graph.Chains().ToList().AsParallel().AsOrdered()
+            .SelectMany(chain => TrackMesh.Compute(Poses(graph, chain), toFlatGround: false)).ToList();
+        progress(0.8);
+        var catenary = Catenary.Build(graph);
+        progress(1);
+        return new Plan { Graph = graph, Shaper = shaper, Terrain = terrain, Track = track, Catenary = catenary };
+    }
+
+    /// <summary>Makes the nodes. Each step takes some milliseconds and returns how far it is, from 0 to 1.</summary>
+    internal IEnumerable<double> Build(Plan plan)
+    {
+        var graph = plan.Graph;
+        TrackMesh.AddScenery(this, flatGround: false);
+        AddChild(_terrain = new TerrainView(plan.Terrain));
+        foreach (var step in _terrain.BuildFirst()) yield return 0.3 * step;
+        AddChild(new BridgeView(graph, plan.Shaper));
+        yield return 0.35;
+        AddChild(new TunnelView(graph, plan.Shaper));
+        yield return 0.4;
+        AddChild(new CrossingRoadView(graph, plan.Shaper));
+        AddChild(new WallView(graph.Data.Walls ?? [], graph.Data.OriginHeight));
+        yield return 0.5;
+        for (var i = 0; i < plan.Track.Count; i++)
+        {
+            TrackMesh.Add(this, plan.Track[i]);
+            yield return 0.5 + 0.35 * i / plan.Track.Count;
+        }
+        var catenary = new CatenaryView();
+        AddChild(catenary);
+        foreach (var step in catenary.Build(plan.Catenary)) yield return 0.85 + 0.15 * step;
+
+        foreach (var station in graph.Data.Stations)
             AddChild(new Label3D
             {
                 Text = station.Name,
-                Position = new Vector3((float)station.X, (float)shaper.Height(station.X, station.Z) + 14, (float)station.Z),
+                Position = new Vector3((float)station.X, (float)plan.Shaper.Height(station.X, station.Z) + 14, (float)station.Z),
                 FontSize = 96,
                 PixelSize = 0.04f,
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             });
-
-        var board = TrackMesh.StopBoard(this);
-        void Place() => board.Transform = Draw.ToTransform(line.PoseAt(line.Destination + train.Length / 2));
-        Place();
-        line.Changed += Place;
+        yield return 1;
     }
+
+    /// <summary>Ends the work that still goes on in the background, when the route is left.</summary>
+    public void Stop() => _terrain?.Stop();
 
     private static List<TrackPose> Poses(TrackGraph graph, List<int> chain) => chain.Select((point, i) =>
     {

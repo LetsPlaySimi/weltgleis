@@ -9,26 +9,41 @@ public sealed class RoutePlanner(TrackGraph graph)
     /// The cheapest way that starts by running from <paramref name="from"/> to <paramref name="next"/> and
     /// reaches a target point. Returns null if there is none.
     /// </summary>
-    public List<int>? Find(int from, int next, Func<int, double?> targetCost)
+    public List<int>? Find(int from, int next, Func<int, double?> targetCost) => Find([(from, next, 0)], targetCost);
+
+    /// <summary>The same with a choice of beginnings, each with a cost of its own.</summary>
+    public List<int>? Find(IEnumerable<(int From, int Next, double Cost)> starts, Func<int, double?> targetCost) =>
+        Find(starts, [targetCost]);
+
+    /// <summary>The same over several targets that have to be reached one after the other.</summary>
+    public List<int>? Find(IEnumerable<(int From, int Next, double Cost)> starts, IReadOnlyList<Func<int, double?>> targets)
     {
-        var start = (from, next);
-        var best = new Dictionary<(int, int), double> { [start] = 0 };
-        var previous = new Dictionary<(int, int), (int, int)>();
-        var queue = new PriorityQueue<(int From, int At), double>();
-        queue.Enqueue(start, 0);
-        ((int, int) State, double Cost)? found = null;
+        var best = new Dictionary<(int, int, int), double>();
+        var previous = new Dictionary<(int, int, int), (int, int, int)>();
+        var queue = new PriorityQueue<(int From, int At, int Stage), double>();
+        foreach (var (from, next, cost) in starts)
+        {
+            best[(from, next, 0)] = cost;
+            queue.Enqueue((from, next, 0), cost);
+        }
+
+        ((int, int, int) State, double Cost)? found = null;
 
         while (queue.TryDequeue(out var state, out var cost))
         {
             if (cost > best[state]) continue;
             if (found is { } f && cost >= f.Cost) break;
-            if (targetCost(state.At) is { } extra && (found is null || cost + extra < found.Value.Cost))
-                found = (state, cost + extra);
-            foreach (var to in graph.Continuations(state.From, state.At))
+            if (targets[state.Stage](state.At) is { } extra)
             {
-                var candidate = cost + Cost(state.At, to);
-                var following = (state.At, to);
-                if (best.TryGetValue(following, out var known) && known <= candidate) continue;
+                if (state.Stage < targets.Count - 1) Reach((state.From, state.At, state.Stage + 1), cost + extra);
+                else if (found is null || cost + extra < found.Value.Cost) found = (state, cost + extra);
+            }
+            foreach (var to in graph.Continuations(state.From, state.At))
+                Reach((state.At, to, state.Stage), cost + Cost(state.At, to));
+
+            void Reach((int, int, int) following, double candidate)
+            {
+                if (best.TryGetValue(following, out var known) && known <= candidate) return;
                 best[following] = candidate;
                 previous[following] = state;
                 queue.Enqueue(following, candidate);
@@ -38,13 +53,13 @@ public sealed class RoutePlanner(TrackGraph graph)
         if (found is not { } goal) return null;
         var path = new List<int> { goal.State.Item2 };
         var current = goal.State;
-        while (current != start)
+        while (previous.TryGetValue(current, out var before))
         {
             path.Add(current.Item1);
-            current = previous[current];
+            current = before;
         }
-        path.Add(next);
-        path.Add(from);
+        path.Add(current.Item2);
+        path.Add(current.Item1);
         path.Reverse();
         // The loop adds the second point twice when the goal is not the start itself.
         return path.Where((p, i) => i == 0 || p != path[i - 1]).ToList();
@@ -55,7 +70,7 @@ public sealed class RoutePlanner(TrackGraph graph)
         var way = graph.Way(a, b);
         var cost = (graph[b] - graph[a]).Length;
         if (way.Service) cost *= ServicePenalty;
-        if (way.Direction != 0 && (way.Direction > 0) != graph.IsForward(a, b)) cost *= WrongDirectionPenalty;
+        if (graph.Side.IsWrong(a, b)) cost *= WrongDirectionPenalty;
         return cost;
     }
 

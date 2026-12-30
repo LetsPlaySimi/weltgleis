@@ -16,14 +16,14 @@ public readonly record struct Point(double X, double Z)
 }
 
 /// <summary>
-/// The network as evenly spaced, smoothed points. OpenStreetMap draws curves as corners; the smoothing
-/// rounds them so that curve radius and heading are believable.
+/// The network as evenly spaced points along the <see cref="TrackCurves"/>. A light smoothing takes the last corners
+/// out, so that curve radius and heading are believable.
 /// </summary>
 public sealed class TrackGraph
 {
     public const double Spacing = 5;            // m
     private const double SmoothingLength = 40;  // m, shorter wiggles are removed (estimate)
-    private const double MaxTurn = 40;          // degrees, more would be reversing
+    internal const double MaxTurn = 40;         // degrees, more would be reversing
 
     private readonly List<Point> _points = [];
     private readonly List<List<int>> _neighbours = [];
@@ -32,13 +32,17 @@ public sealed class TrackGraph
 
     public TrackGraph(NetworkData data)
     {
-        Data = data;
+        (Data, Side) = (data, new RunningSide(this));
         Build(data);
         Smooth();
-        _heights = HeightProfile.Solve(_points, Passages(), _neighbours, _ground, _structure, data.OriginHeight);
+        _heights = HeightProfile.Solve(_points, Passages(), _neighbours, _ground, _structure, data.OriginHeight,
+            data.HeightSpacing is not null);
     }
 
     public NetworkData Data { get; }
+    internal RunningSide Side { get; }
+    /// <summary>Whether the map shows that trains keep to the left here.</summary>
+    public bool RunsOnLeft() => Side.RunsOnLeft();
     public int Count => _points.Count;
     public Point this[int point] => _points[point];
     public IReadOnlyList<int> Neighbours(int point) => _neighbours[point];
@@ -49,6 +53,19 @@ public sealed class TrackGraph
     /// <summary>Whether running from a to b follows the node order of the way.</summary>
     public bool IsForward(int a, int b) => _forward.Contains((a, b));
 
+    /// <summary>The point next to a place, if there is one within 15 m.</summary>
+    public int? Nearest(Point place)
+    {
+        const double cell = 15;
+        static (int X, int Z) CellOf(Point p) => ((int)Math.Floor(p.X / cell), (int)Math.Floor(p.Z / cell));
+        _cells ??= Enumerable.Range(0, Count).ToLookup(i => CellOf(_points[i]));
+        var (x, z) = CellOf(place);
+        return Enumerable.Range(x - 1, 3).SelectMany(cx => Enumerable.Range(z - 1, 3).SelectMany(cz => _cells[(cx, cz)]))
+            .Select(i => (Point: i, Distance: (_points[i] - place).Length)).Where(p => p.Distance <= cell)
+            .OrderBy(p => p.Distance).Select(p => (int?)p.Point).FirstOrDefault();
+    }
+
+    private ILookup<(int, int), int>? _cells;
     private readonly HashSet<(int, int)> _forward = [];
     private double[] _heights = [];
     private readonly List<(double Sum, int Count)> _ground = [];
@@ -99,6 +116,7 @@ public sealed class TrackGraph
     private void Build(NetworkData data)
     {
         var nodes = data.Nodes.ToDictionary(n => n.Id);
+        var curves = new TrackCurves(data);
         var adjacent = new Dictionary<long, List<Edge>>();
         foreach (var way in data.Ways)
         {
@@ -106,8 +124,7 @@ public sealed class TrackGraph
             var share = new double[way.Nodes.Length];
             for (var i = 1; i < way.Nodes.Length; i++)
             {
-                var (p, q) = (nodes[way.Nodes[i - 1]], nodes[way.Nodes[i]]);
-                share[i] = share[i - 1] + Math.Sqrt((q.X - p.X) * (q.X - p.X) + (q.Z - p.Z) * (q.Z - p.Z));
+                share[i] = share[i - 1] + (curves[way.Nodes[i]] - curves[way.Nodes[i - 1]]).Length;
             }
             for (var i = 1; i < share.Length && share[^1] > 0; i++) share[i] /= share[^1];
 
@@ -127,8 +144,7 @@ public sealed class TrackGraph
         int Junction(long id)
         {
             if (index.TryGetValue(id, out var i)) return i;
-            var node = nodes[id];
-            return index[id] = Add(new(node.X, node.Z), node.Switch);
+            return index[id] = Add(curves[id], nodes[id].Switch);
         }
 
         var visited = new HashSet<(long, long)>();
@@ -148,15 +164,14 @@ public sealed class TrackGraph
                     if (adjacent[edge.To].Count != 2 || edge.To == start) break;
                     edge = adjacent[edge.To].First(e => e.To != edge.From);
                 }
-                Resample(chain, nodes, Junction);
+                Resample(chain, curves, Junction);
             }
         }
     }
 
-    private void Resample(List<Edge> chain, Dictionary<long, NodeData> nodes, Func<long, int> junction)
+    private void Resample(List<Edge> chain, TrackCurves curves, Func<long, int> junction)
     {
-        Point At(long id) => new(nodes[id].X, nodes[id].Z);
-        var lengths = chain.Select(e => (At(e.To) - At(e.From)).Length).ToArray();
+        var lengths = chain.Select(e => (curves[e.To] - curves[e.From]).Length).ToArray();
         var total = lengths.Sum();
         var count = Math.Max(1, (int)Math.Round(total / Spacing));
         var previous = junction(chain[0].From);
@@ -171,7 +186,7 @@ public sealed class TrackGraph
             while (segment < chain.Count - 1 && before + lengths[segment] < target) before += lengths[segment++];
             var edge = chain[segment];
             var t = lengths[segment] == 0 ? 0 : Math.Clamp((target - before) / lengths[segment], 0, 1);
-            var point = At(edge.From) + (At(edge.To) - At(edge.From)) * t;
+            var point = curves.At(edge.From, edge.To, t);
             var current = i == count ? junction(chain[^1].To) : Add(point, false);
             Note(current, edge.Way, edge.FromShare + (edge.ToShare - edge.FromShare) * t);
             Connect(previous, current, way, forward);

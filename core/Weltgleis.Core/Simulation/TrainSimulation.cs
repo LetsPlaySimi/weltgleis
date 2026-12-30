@@ -4,6 +4,9 @@ using Weltgleis.Core.Vehicles;
 
 namespace Weltgleis.Core.Simulation;
 
+/// <summary>What keeps the motors from pulling. The numbers are part of the API.</summary>
+public enum TractionLock { None = 0, NeutralDirection = 1, NoCatenary = 2, ParkingBrake = 3, TrainBrake = 4 }
+
 /// <summary>
 /// A train as a rigid chain of vehicles on a line. The first vehicle leads. Runs with a fixed internal
 /// time step, so results do not depend on the frame rate.
@@ -56,6 +59,14 @@ public sealed class TrainSimulation
     /// <summary>Metres per second, positive towards increasing distance.</summary>
     public double Speed { get; private set; }
     public double Acceleration { get; private set; }
+
+    /// <summary>The first reason why there would be no traction now, whatever the lever says.</summary>
+    public TractionLock TractionLock =>
+        Leader.Definition.Drive is { NeedsCatenary: true } && !_track.IsElectrifiedAt(Position - Leader.Offset) ? TractionLock.NoCatenary
+        : Controls.ParkingBrake ? TractionLock.ParkingBrake
+        : Leader.PipePressure < TractionLockoutPressure ? TractionLock.TrainBrake
+        : Controls.Reverser == 0 ? TractionLock.NeutralDirection
+        : TractionLock.None;
 
     public void SetBrakeMode(BrakeMode mode)
     {
@@ -180,9 +191,7 @@ public sealed class TrainSimulation
             _afbIntegral = 0;
         var v = Math.Abs(Speed);
         var target = 0.0;
-        var lockedOut = Controls.ParkingBrake || Leader.PipePressure < TractionLockoutPressure
-            || !_track.IsElectrifiedAt(Position - Leader.Offset);
-        if (lever > 0 && Controls.Reverser != 0 && !lockedOut && v < drive.MaxSpeed)
+        if (lever > 0 && TractionLock == TractionLock.None && v < drive.MaxSpeed)
             target = lever * drive.MaxTractiveForce;
         else if (lever < 0)
             target = lever * drive.MaxDynamicBrakeForce;

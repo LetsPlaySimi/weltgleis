@@ -10,6 +10,7 @@ public sealed class RouteLine : ILine
 {
     private const double BehindStart = 300, BeyondDestination = 400; // m of track kept at both ends
     private const double CurveWindow = 10;                           // m, to each side for the radius
+    private const double LongestGap = 200, AtStart = 20;            // m without catenary, see HasCatenary
     private const double SwitchMargin = 10;                          // m, switches closer than this stay
 
     private readonly RoutePlanner _planner;
@@ -38,29 +39,12 @@ public sealed class RouteLine : ILine
     /// <summary>Distance along the route where the start station is.</summary>
     public double Origin { get; private init; }
 
-    /// <summary>The route between the two default stations of the network.</summary>
+    /// <summary>The route between the two default stations of the network, by way of those in between.</summary>
     public static RouteLine Between(TrackGraph graph)
     {
-        var from = Station(graph, graph.Data.From);
-        var to = Station(graph, graph.Data.To);
         var planner = new RoutePlanner(graph);
-        var targets = Near(graph, to).ToDictionary(c => c.Point, c => 5 * c.Distance);
-
-        List<int>? best = null;
-        var bestCost = double.MaxValue;
-        foreach (var (start, offset) in Near(graph, from))
-        {
-            foreach (var next in graph.Neighbours(start))
-            {
-                if (graph.Way(start, next).Service) continue;
-                var path = planner.Find(start, next, p => targets.TryGetValue(p, out var c) ? c : null);
-                if (path is null) continue;
-                var cost = 5 * offset + targets[path[^1]];
-                for (var i = 1; i < path.Count; i++) cost += planner.Cost(path[i - 1], path[i]);
-                if (cost < bestCost) (best, bestCost) = (path, cost);
-            }
-        }
-        if (best is null) throw new InvalidOperationException($"No route from {from.Name} to {to.Name}.");
+        var best = Plan(graph, planner, graph.Data.Stops);
+        if (best is null) throw new InvalidOperationException($"No route from {graph.Data.From} to {graph.Data.To}.");
 
         var behind = new List<int> { best[1], best[0] };
         planner.Extend(behind, BehindStart);
@@ -71,6 +55,24 @@ public sealed class RouteLine : ILine
         planner.Extend(points, BeyondDestination);
         var line = new RouteLine(graph, points, destination);
         return new RouteLine(graph, points, destination) { Origin = line._distances[origin] };
+    }
+
+    /// <summary>Whether a train can call at these stations one after the other without reversing.</summary>
+    public static bool CanRun(TrackGraph graph, IReadOnlyList<string> stations) =>
+        Plan(graph, new RoutePlanner(graph), stations) is not null;
+
+    private static List<int>? Plan(TrackGraph graph, RoutePlanner planner, IReadOnlyList<string> stations)
+    {
+        var near = stations.Select(name => Near(graph, Station(graph, name))).ToList();
+        var targets = near.Skip(1).Select(points =>
+        {
+            var costs = points.ToDictionary(c => c.Point, c => 5 * c.Distance);
+            return (Func<int, double?>)(p => costs.TryGetValue(p, out var c) ? c : null);
+        }).ToList();
+        var starts = near[0].SelectMany(s => graph.Neighbours(s.Point)
+            .Where(next => !graph.Way(s.Point, next).Service)
+            .Select(next => (s.Point, next, 5 * s.Distance + planner.Cost(s.Point, next))));
+        return planner.Find(starts, targets);
     }
 
     /// <summary>Plans a new destination ahead of the train. Returns false if it cannot be reached.</summary>
@@ -116,6 +118,22 @@ public sealed class RouteLine : ILine
     }
 
     public bool IsElectrifiedAt(double distance) => WayAt(distance).Way.Electrified;
+
+    /// <summary>
+    /// Whether an electric train can run from the start to the destination. Short gaps do not count: the train
+    /// rolls through them, and often only the map has them.
+    /// </summary>
+    public bool HasCatenary()
+    {
+        var gap = 0.0;
+        for (var i = 1; i < _points.Count; i++)
+        {
+            if (_distances[i] <= Origin || _distances[i - 1] >= Destination) continue;
+            gap = Graph.Way(_points[i - 1], _points[i]).Electrified ? 0 : gap + _distances[i] - _distances[i - 1];
+            if (gap > LongestGap || gap > 0 && _distances[i] - Origin < AtStart) return false;
+        }
+        return true;
+    }
 
     /// <summary>The track at a distance, and whether the route runs in its node order there.</summary>
     public (Core.Network.WayData Way, bool Forward) WayAt(double distance)

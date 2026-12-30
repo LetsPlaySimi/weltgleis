@@ -19,10 +19,10 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         R / F          AFB target speed +/- 10 km/h (0 = off)
         PageUp / Down  direction (only at standstill)
         P parking brake   G sand   L rail condition   N next signal stop / clear
-        M map and destination   T switch (test track)   F2 real line / test track   F3 next route
+        M map and destination   T switch (test track)
         C camera (right mouse button looks around, wheel zooms)
-        0 ... 8        number of coaches (restarts)
-        Backspace restart   H hide help   Esc quit
+        0 ... 8        number of coaches, V electric or diesel locomotive (restarts)
+        Backspace restart   H hide help   Esc pause and main menu
         """;
 
     private readonly Label _values = new() { Position = new Vector2(16, 12) };
@@ -61,7 +61,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         text += $"\nSignal      {SignalText(value)}";
         var way = route.WayAt(train.Position).Way;
         var here = way.Tunnel ? "tunnel" : way.Bridge ? "bridge" : "open line";
-        return $"{text}\nLine        {route.Graph.Data.Name}, {here}\nMap data    {route.Graph.Data.Attribution.Replace(", heights:", ",\n            heights:").Replace(", https", ",\n            https")}";
+        return $"{text}\nLine        {route.Graph.Data.Name}, {here}{(route.Graph.Data.HeightSpacing is { } m ? $"\nHeights     rough, from a model with {m:0} m spacing" : "")}\nMap data    {route.Graph.Data.Attribution.Replace(", heights:", ",\n            heights:").Replace(" and © Airbus", "\n            and © Airbus").Replace(" provided under", "\n            provided under").Replace(", https", ",\n            https")}";
     }
 
     private string SignalText(Func<string, double> value)
@@ -73,6 +73,16 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         return $"{next.AspectName}{speed} in {value("track.signal.next.distance"):0} m{warning}";
     }
 
+    /// <summary>Says why nothing happens when the driver asks for traction in vain.</summary>
+    private string NoTraction() => train.Controls.CombinedLever <= 0 ? "" : train.TractionLock switch
+    {
+        TractionLock.NoCatenary => "   NO TRACTION: no overhead line here (V = diesel)",
+        TractionLock.ParkingBrake => "   NO TRACTION: parking brake (P)",
+        TractionLock.TrainBrake => "   NO TRACTION: train brake applied (A)",
+        TractionLock.NeutralDirection => "   NO TRACTION: direction neutral (PageUp)",
+        _ => "",
+    };
+
     public void Update()
     {
         double V(string name) => registry[name].Value;
@@ -83,17 +93,17 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         var afb = controls.AfbSpeed > 0 ? $"{V("cab.afb.speed_kmh"):0} km/h" : "off";
 
         _values.Text = $"""
-            Train       loco + {train.Vehicles.Count - 1} coaches, {train.Mass / 1000:0} t, {train.Length:0} m
+            Train       {(train.Leader.Definition.Drive!.NeedsCatenary ? "electric" : "diesel")} loco + {train.Vehicles.Count - 1} coaches, {train.Mass / 1000:0} t, {train.Length:0} m
             Speed       {V("loco.speed_kmh"),6:0.0} km/h    AFB {afb}
             Lever       {controls.CombinedLever,6:+0.00;-0.00;0.00}         {direction}
-            Traction    {V("loco.traction_force") / 1000,6:0} kN      E-brake {V("loco.dynamic_brake_force") / 1000:0} kN
+            Traction    {V("loco.traction_force") / 1000,6:0} kN      E-brake {V("loco.dynamic_brake_force") / 1000:0} kN{NoTraction()}
             Train brake {brake}
             Pipe        {V("loco.brake.pipe_pressure"),6:0.00} bar     Cylinder {V("loco.brake.cylinder_pressure"):0.00} bar
             Gradient    {V("track.gradient_permille"),6:0;-0;0} ‰
             Next stop   {V("track.stop.distance"),6:0.0} m
             {LineText(V)}
             Rail        {train.RailCondition.ToString().ToLowerInvariant()}{(controls.ParkingBrake ? "   PARKING BRAKE" : "")}{(controls.Sander ? "   SAND" : "")}{(train.Leader.IsSlipping ? "   WHEEL SLIP" : "")}
-            Remote cab  {Address}
+            Remote cab  {Address}{(Job.IsBusy ? $"\nIn the background {Job.Current!.Progress.Fraction:P0}" : "")}
             """;
     }
 }

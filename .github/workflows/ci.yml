@@ -30,6 +30,8 @@ jobs:
 
   export:
     needs: test
+    # Also when a system had no free runner, but not when a test failed.
+    if: ${{ !cancelled() && needs.test.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -78,6 +80,8 @@ jobs:
         run: |
           timeout 60 build/linux/Weltgleis.x86_64 --headless --quit-after 3 | tee run.log
           grep -q "Weltgleis started" run.log
+          timeout 120 build/linux/Weltgleis.x86_64 --headless -- --route de-moenchengladbach-rheydt --check | tee route.log
+          grep -q "Route opened" route.log
       - uses: actions/upload-artifact@v7
         with:
           name: weltgleis-windows

@@ -8,7 +8,7 @@
 | `tests/` | Automated tests. | started |
 | `game/` | Godot project: rendering, sound, input, menus, editor. | test drive |
 | `content/` | Vehicles, routes, corrections and assets. | started |
-| `geo/` | Import of map, elevation and land cover data. | OSM and height import |
+| `geo/` | Import of map, elevation and land cover data. | OSM, heights, making routes |
 | `api/` | Local HTTP and WebSocket server. | version 1 |
 | `tools/` | Command line tools. | importer |
 

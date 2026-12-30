@@ -32,6 +32,33 @@ public class OsmImporterTests
     }
 
     [Fact]
+    public void TwoTracksUnderOneRoadAreOneLevelCrossing()
+    {
+        // Two tracks run north, 7 m apart; a road crosses both and a path without a track node does not count.
+        const string crossing = """
+            { "elements": [
+              { "type": "way", "id": 1, "nodes": [1, 2, 3], "tags": { "railway": "rail" },
+                "geometry": [ { "lat": -0.001, "lon": 0 }, { "lat": 0, "lon": 0 }, { "lat": 0.001, "lon": 0 } ] },
+              { "type": "way", "id": 2, "nodes": [4, 5, 6], "tags": { "railway": "rail" },
+                "geometry": [ { "lat": -0.001, "lon": 0.00006 }, { "lat": 0, "lon": 0.00006 }, { "lat": 0.001, "lon": 0.00006 } ] },
+              { "type": "node", "id": 2, "lat": 0, "lon": 0, "tags": { "railway": "level_crossing", "crossing:barrier": "half" } },
+              { "type": "node", "id": 5, "lat": 0, "lon": 0.00006, "tags": { "railway": "level_crossing" } },
+              { "type": "node", "id": 9, "lat": 0.0005, "lon": 0.001, "tags": { "railway": "level_crossing" } },
+              { "type": "way", "id": 3, "nodes": [7, 2, 5, 8], "tags": { "highway": "residential", "width": "6" },
+                "geometry": [ { "lat": 0, "lon": -0.002 }, { "lat": 0, "lon": 0 }, { "lat": 0, "lon": 0.00006 }, { "lat": 0, "lon": 0.0002 } ] }
+            ] }
+            """;
+        var found = Assert.Single(OsmImporter.Import(crossing, "Test", "A", "A").Crossings!);
+        Assert.Equal([2L, 5L], found.Nodes);
+        Assert.Equal("half", found.Barrier);
+        Assert.True(found.Lights && found.Crosses);
+        Assert.Equal(6, found.Width);
+        // 45 m beyond the western track, and in the east only as far as the road is on the map.
+        var length = found.Road.Zip(found.Road.Skip(1), (a, b) => Math.Abs(b[0] - a[0])).Sum();
+        Assert.Equal(45 + 22.2, length, 0.5);
+    }
+
+    [Fact]
     public void ReadsSignalsWithTheDirectionTheyAreMeantFor()
     {
         const string signals = """

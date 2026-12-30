@@ -24,6 +24,8 @@ Cab controls, keyboard, gamepad and the API all use the same variables, so inter
 Switches are 0 or 1. Values outside the range are limited to it.
 `cab.brake_valve.position`: 0 release, 1 running, 2 service, 3 lap, 4 emergency.
 `world.rail_condition`: 0 dry, 1 wet, 2 leaves.
+`loco.traction_lock`: why the motors would not pull, 0 nothing, 1 direction neutral, 2 no overhead line, 3 parking brake,
+4 train brake applied.
 
 On a real line there are also `track.speed_limit_kmh` (0 = unknown) and `route.destination.point`: writing a
 track point number moves the destination there if it can be reached without reversing. The test track has
@@ -31,3 +33,9 @@ track point number moves the destination there if it can be reached without reve
 
 Real lines have signals: `track.signal.next.*` and, for every main signal, `world.signal.<id>.state` and the
 writable `world.signal.<id>.hold`. See [signals.md](signals.md#variables).
+
+Level crossings: `track.crossing.next.distance` is the distance to the next one on the route in metres (-1 if there is
+none), `world.crossing.<id>.closed` goes from 0 (barriers open) to 1 (down).
+
+`world.download.active` is 1 while a [download](world.md) runs or a route is being made, `world.download.progress`
+goes from 0 to 1.

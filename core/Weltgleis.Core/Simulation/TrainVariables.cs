@@ -48,5 +48,6 @@ public static class TrainVariables
         Read("loco.brake.pipe_pressure", "bar", () => loco.PipePressure);
         Read("loco.brake.cylinder_pressure", "bar", () => loco.CylinderPressure);
         Flag("loco.wheel_slip", () => loco.IsSlipping);
+        registry.Add(new Variable("loco.traction_lock", VariableKind.Integer, "", () => (int)train.TractionLock));
     }
 }

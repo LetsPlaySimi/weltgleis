@@ -15,6 +15,6 @@ All values are SI units (kg, m, N, W, m/s).
 | `parkingBrakeForce` | Optional |
 | `hasWheelSlideProtection`, `hasWheelSlipProtection` | Optional, default false |
 | `adhesionUtilisation` | Optional, default 1 |
-| `drive` | Only for powered vehicles: `maxTractiveForce`, `maxPower`, `maxDynamicBrakeForce`, `maxDynamicBrakePower`, `forceRampRate`, `maxSpeed` |
+| `drive` | Only for powered vehicles: `maxTractiveForce`, `maxPower`, `maxDynamicBrakeForce`, `maxDynamicBrakePower`, `forceRampRate`, `maxSpeed`, and `needsCatenary` (optional, default true; false for a diesel) |
 
 See `test-locomotive.json` for a complete example and [physics.md](physics.md) for how the values act.

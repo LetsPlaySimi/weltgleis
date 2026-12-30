@@ -6,10 +6,12 @@ layers of corrections on top: `content/overrides/<route>.json` (shared by everyo
 
 ## Importing
 
+The easiest way is the [Route Creator](world.md) in the game. The steps below make the built-in routes, with more control.
+
 1. Download the area from the Overpass API (south, west, north, east):
 
 ```sh
-curl -o area.json -A weltgleis-import https://overpass-api.de/api/interpreter --data-urlencode \
+curl -o area.json -A weltgleis-import https://overpass.private.coffee/api/interpreter --data-urlencode \
   'data=[out:json][timeout:90];(way["railway"="rail"](51.155,6.425,51.200,6.460);node["railway"~"signal|station|halt|switch|milestone"](51.155,6.425,51.200,6.460););out body geom;'
 ```
 
@@ -27,12 +29,20 @@ Without `--dem` the route is flat. `--margin` sets how far the landscape reaches
 `--water` adds rivers and lakes from a second Overpass answer:
 
 ```sh
-curl -o water.json -A weltgleis-import https://overpass-api.de/api/interpreter --data-urlencode \
+curl -o water.json -A weltgleis-import https://overpass.private.coffee/api/interpreter --data-urlencode \
   'data=[out:json][timeout:90];(way["natural"="water"](50.045,7.70,50.165,7.80);relation["natural"="water"](50.045,7.70,50.165,7.80););out geom;'
 ```
 
-Every `.json` file in `content/routes/` is built into the game. F3 switches between them, and
+Every `.json` file in `content/routes/` is built into the game and listed in the main menu, and
 `godot-mono --path game -- --route <file name without .json>` starts with a particular one.
+
+The file keeps the points as they are on the map. A curve there is a row of straight pieces, often 100 m long; the game
+lays an arc over each of them so that one runs into the next without a corner, and may move the points by a few
+decimetres for that (`TrackCurves`). Heights are measured along the arcs.
+
+Where the map says in which direction trains usually use a track (`railway:preferred_direction`), the route follows it.
+Elsewhere trains keep to the right if there is a second track beside theirs, or to the left if `keepLeft` is set. The
+Route Creator sets it when the tracks with a direction in the same area show left-hand running.
 
 ## Heights and landscape
 
@@ -45,8 +55,9 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
 
 - In the route file every way has `ground`: heights above sea level in metres, evenly spaced from its first to
   its last node, about every 5 m. `originHeight` is the height that is zero in the scene. The game derives the
-  height of the rails from these (see [physics.md](physics.md#height-of-the-track)).
-- `<route>.terrain` next to it holds the landscape around the track, in cells of 5 m (10 m for areas over 40 km²): gzip, little endian, the bytes
+  height of the rails from these (see [physics.md](physics.md#height-of-the-track)). `heightSpacing` is there if the
+  heights come from a coarse model: metres between its heights.
+- `<route>.terrain` next to it holds the landscape around the track, in cells of 5 m (10 m for areas over 40 km², 20 m over 600 km²): gzip, little endian, the bytes
   `WGTG`, then `minX`, `minZ`, `cell` (float64, metres, x east and z south), `columns`, `rows` (int32), `base`
   (float32, metres above sea level), then one int16 per cell corner, row by row from north to south: decimetres
   above `base`, each stored as the difference to the value before it. -32768 means no data. If there is water,
@@ -58,6 +69,9 @@ The heights come from DGM1, the 1 m terrain model of the German state surveys. T
   on the left. With `cut` the wall holds back higher ground beside the track, otherwise it holds up the track.
 - `signals` lists the signals on the tracks: OpenStreetMap node id, `x`, `z`, the direction of travel they are
   meant for (`dx`, `dz`), `ref` and `tags`, the OSM keys after `railway:signal:`. See [signals.md](signals.md).
+- `crossings` lists the level crossings: `id`, the `nodes` at which the road crosses a track, `road` (its course as x
+  and z, up to 45 m beyond the last track), `width` in metres, `unpaved`, `barrier` (`half` or `full`), `lights` and
+  `crosses`. Where OpenStreetMap has no width, it is a usual one for the kind of road (an estimate).
 - Ways with `tunnel` become vaults with a portal at each end; tracks up to 6.5 m apart share one bore. Where the
   measured hill is too thin to hide a tunnel, the game puts earth over it.
 
@@ -72,14 +86,15 @@ Objects keep their OpenStreetMap id, so corrections survive a new import as long
 }
 ```
 
-`speed` is in m/s and applies to both directions. Node offsets are in metres. Signals can be corrected too, see
+`speed` is in m/s and applies to both directions. Node offsets are in metres. `"keepLeft": true` next to `ways`
+makes trains keep to the left on lines with two tracks. Signals can be corrected too, see
 [signals.md](signals.md#correcting-signals).
 
 ## What the import does not have yet
 
-- Heights outside North Rhine-Westphalia and Rhineland-Palatinate, land use, buildings, streams drawn only as
+- Detailed heights outside North Rhine-Westphalia and Rhineland-Palatinate, land use, buildings, streams drawn only as
   lines. Bridges are plain decks on piers, all portals look the same.
-- Platforms and level crossings. Signals without `railway:signal:direction` or off the tracks are left out.
+- Platforms. Roads, except where they cross the tracks on the level. Signals without `railway:signal:direction` or off the tracks are left out.
 - Where OpenStreetMap has no speed limit, the game shows "unknown".
 
 ## Licence

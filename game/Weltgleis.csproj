@@ -8,10 +8,12 @@
   <ItemGroup>
     <ProjectReference Include="..\core\Weltgleis.Core\Weltgleis.Core.csproj" />
     <ProjectReference Include="..\api\Weltgleis.Api\Weltgleis.Api.csproj" />
+    <ProjectReference Include="..\geo\Weltgleis.Geo\Weltgleis.Geo.csproj" />
     <EmbeddedResource Include="..\content\vehicles\*.json" LogicalName="vehicles.%(Filename).json" />
     <EmbeddedResource Include="..\content\routes\*.json" LogicalName="routes.%(Filename).json" />
     <EmbeddedResource Include="..\content\routes\*.terrain" LogicalName="terrain.%(Filename)" />
     <EmbeddedResource Include="..\content\overrides\*.json" LogicalName="overrides.%(Filename).json" />
+    <EmbeddedResource Include="..\content\network\*.json.gz" LogicalName="network.%(Filename)" />
     <EmbeddedResource Include="..\content\signals\*.json" LogicalName="signals.%(Filename).json" />
   </ItemGroup>
 </Project>
