@@ -21,7 +21,8 @@ namespace Weltgleis.Game;
 public partial class Drive : Node3D
 {
     /// <summary>Starting again from the beginning, with the same or another train, and going back to the menu.</summary>
-    public sealed record Actions(Action<TrainChoice> Restart, Action Leave);
+    /// <param name="Edit">Opens the editor at a place, or null where nothing can be edited.</param>
+    public sealed record Actions(Action<TrainChoice> Restart, Action Leave, Action<Transform3D>? Edit);
 
     // Stays the same for every drive, so a paired device can reconnect.
     private static readonly string PairingCode = ApiServer.NewPairingCode();
@@ -138,14 +139,16 @@ public partial class Drive : Node3D
         centre.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var column = new VBoxContainer { CustomMinimumSize = new Vector2(260, 0) };
         centre.AddChild(column);
-        foreach (var (text, action) in new (string, Action)[]
+        foreach (var (text, action) in new (string, Action?)[]
                  {
                      ("Continue", () => shade.Visible = false),
                      ("Start again", () => _actions.Restart(_choice)),
+                     ("Edit the surroundings", _actions.Edit is null ? null : () => _actions.Edit(_trainView.LeadBody.GlobalTransform.TranslatedLocal(new Vector3(14, 12, 30)))),
                      ("Main menu", _actions.Leave),
                      ("Quit", () => GetTree().Quit()),
                  })
         {
+            if (action is null) continue;
             var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
             button.Pressed += action;
             column.AddChild(button);

@@ -3,12 +3,15 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
+using Weltgleis.Geo.Packs;
 
 namespace Weltgleis.Game;
 
@@ -26,6 +29,7 @@ public sealed class Library
     public SectionStore Sections { get; } = new(User("network"), User("cache/dem"));
     public ServiceAddresses Addresses { get; } = LoadAddresses();
     public MapTiles Tiles { get; }
+    public PackStore Packs { get; } = new(User("packs"), User("projects"));
 
     public Library() => Tiles = new MapTiles(User("cache/map"), Addresses.MapTiles);
 
@@ -56,20 +60,36 @@ public sealed class Library
 
     /// <summary>Reads a route. Takes seconds for long ones.</summary>
     /// <param name="progress">Told how far it is, from 0 to 1.</param>
-    public (TrackGraph Graph, TerrainGrid Terrain, Scenery Scenery) Read(string id, Action<double> progress)
+    internal RouteWorld Read(string id, NetworkData network, Action<double> progress)
     {
-        var network = LoadNetwork(id);
+        var (terrain, scenery) = LoadLandscape(id);
         progress(0.2);
-        var graph = new TrackGraph(network);
-        progress(0.7);
-        if (Routes.Contains(id)) return (graph, Routes.LoadTerrain(id), Routes.LoadScenery(id));
-        using var stream = Stream($"terrain.{id}");
+        var packs = Packs.For(network, problem => GD.PushWarning(problem));
+        return RouteWorld.Open(network, terrain, scenery, packs);
+    }
+
+    private (TerrainGrid, Scenery) LoadLandscape(string id)
+    {
+        if (Routes.Contains(id)) return (Routes.LoadTerrain(id), Routes.LoadScenery(id));
+        using var terrain = Stream($"terrain.{id}");
         using var scenery = Stream($"scenery.{id}");
-        return (graph, TerrainGrid.Read(stream), Scenery.Read(scenery));
+        return (TerrainGrid.Read(terrain), Scenery.Read(scenery));
+    }
+
+    /// <summary>Brings the packs for some lines onto this computer, unless the player has switched that off.</summary>
+    /// <returns>What to tell the player, empty if there was nothing new.</returns>
+    public async Task<string> FetchPacksAsync(IReadOnlyList<IEnumerable<GeoPoint>> lines, IProgress<BuildProgress> progress, CancellationToken cancel)
+    {
+        if (!Packs.Settings.Automatic) return "";
+        using var downloader = new PackDownloader(Packs, Addresses);
+        await downloader.RefreshAsync(cancel);
+        var missing = downloader.Missing(lines);
+        await downloader.DownloadAsync(missing, progress, cancel);
+        return missing.Count == 0 ? "" : $"Extra scenery: {string.Join(", ", missing.Select(p => p.Name))}.";
     }
 
     /// <summary>The generated network, then the community corrections, then those on this computer.</summary>
-    private NetworkData LoadNetwork(string id)
+    public NetworkData LoadNetwork(string id)
     {
         var data = Routes.Contains(id) ? Routes.LoadNetwork(id) : NetworkData.FromJson(Text($"routes.{id}.json"));
         if (typeof(Library).Assembly.GetManifestResourceNames().Contains($"overrides.{id}.json"))

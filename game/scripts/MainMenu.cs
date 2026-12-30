@@ -20,19 +20,22 @@ public partial class Menu : CanvasLayer
     private readonly RoutesPage _routes;
     private readonly DownloadsPage _downloads;
     private readonly CreatorPage _creator;
+    private readonly SceneryPage _scenery;
 
     /// <param name="drive">Called with the id and the name of a route, or null for the test track.</param>
-    public Menu(Library library, Action<string?, string> drive, string message)
+    /// <param name="edit">The same for a route that is to be edited.</param>
+    public Menu(Library library, Action<string?, string> drive, Action<string, string> edit, string message)
     {
         _library = library;
-        _routes = new RoutesPage(library, drive, page => Show(page switch { "downloads" => _downloads!, _ => _creator! }), message);
+        _routes = new RoutesPage(library, drive, edit, page => Show(page switch { "downloads" => _downloads!, "scenery" => _scenery!, _ => _creator! }), message);
         _downloads = new DownloadsPage(library, () => Show(_routes), () => Show(_creator!), ReadOverview);
         _creator = new CreatorPage(library, () => Show(_routes), drive);
+        _scenery = new SceneryPage(library, () => Show(_routes));
     }
 
     public override void _Ready()
     {
-        foreach (var page in new Page[] { _routes, _downloads, _creator }) AddChild(page);
+        foreach (var page in new Page[] { _routes, _downloads, _creator, _scenery }) AddChild(page);
         Show(_routes);
         if (_overview is null) ReadOverview();
         else _downloads.Overview = _overview;
@@ -40,7 +43,7 @@ public partial class Menu : CanvasLayer
 
     private void Show(Page page)
     {
-        foreach (var other in new Page[] { _routes, _downloads, _creator })
+        foreach (var other in new Page[] { _routes, _downloads, _creator, _scenery })
         {
             other.Visible = other == page;
             other.ProcessMode = other == page ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
@@ -63,7 +66,7 @@ public partial class Menu : CanvasLayer
 }
 
 /// <summary>The routes that can be driven.</summary>
-public partial class RoutesPage(Library library, Action<string?, string> drive, Action<string> goTo, string message)
+public partial class RoutesPage(Library library, Action<string?, string> drive, Action<string, string> edit, Action<string> goTo, string message)
     : Page(library, "Weltgleis")
 {
     /// <summary>Kept for the next visit.</summary>
@@ -94,6 +97,7 @@ public partial class RoutesPage(Library library, Action<string?, string> drive, 
         Column.AddChild(new HSeparator());
         Column.AddChild(Button("Downloads", () => goTo("downloads")));
         Column.AddChild(Button("Route Creator", () => goTo("creator")));
+        Column.AddChild(Button("Scenery", () => goTo("scenery")));
         Column.AddChild(Button("Quit", () => GetTree().Quit()));
         Map.Style = section => new RailMap.Look(Downloaded, 4);
     }
@@ -104,7 +108,8 @@ public partial class RoutesPage(Library library, Action<string?, string> drive, 
         foreach (var route in Library.List())
         {
             var start = Button($"{route.Name}\n{route.Details}", () => drive(route.Id, route.Name));
-            _list.AddChild(!route.Made ? Row(start) : Row(start, DeleteButton("Delete", () =>
+            var change = Button("Edit", () => edit(route.Id, route.Name));
+            _list.AddChild(!route.Made ? Row(start, change) : Row(start, change, DeleteButton("Delete", () =>
             {
                 Library.Routes.Delete(route.Id);
                 Open();

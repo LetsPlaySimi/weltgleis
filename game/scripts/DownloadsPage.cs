@@ -155,7 +155,8 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
     private void Start() => Job.Start(async (progress, cancel) =>
     {
         await new SectionDownloader(Library.Sections, Library.Addresses).DownloadAsync(progress, cancel);
-        return "Downloaded. The Route Creator can use it now.";
+        var lines = Library.Sections.Network().Sections.Select(s => s.Points.AsEnumerable()).ToList();
+        return $"Downloaded. The Route Creator can use it now. {await Library.FetchPacksAsync(lines, progress, cancel)}".TrimEnd();
     });
 
     private void Delete(IReadOnlyCollection<string> ids)
