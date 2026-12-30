@@ -8,7 +8,7 @@
 | `tests/` | Automated tests. | started |
 | `game/` | Godot project: rendering, sound, input, menus, editor. | test drive |
 | `content/` | Vehicles, routes, corrections and assets. | started |
-| `geo/` | Import of map, elevation and land cover data; scenery packs. | OSM, heights, land use, making routes, packs |
+| `geo/` | Import of map, elevation and land cover data; scenery packs, vehicles. | OSM, heights, land use, making routes, packs, vehicles |
 | `api/` | Local HTTP and WebSocket server. | version 1 |
 | `tools/` | Command line tools. | importer, pack checker |
 
