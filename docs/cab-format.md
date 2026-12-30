@@ -30,6 +30,9 @@ way and is a longer example, with two screens and three pages.
   it in the position in which turn and slide are 0.
 - A screen is a flat rectangle. Its UV map covers the whole picture, 0 to 1 in both directions, upright as the driver sees it.
 - The body needs windows to look out of: holes or transparent glass. It stays visible from inside.
+  Make the glass an object of its own: an object that is transparent all over casts no shadow, so the sun shines into the cab.
+- Keep parts that lie on each other 3 mm apart or more, and let screens lie a little deeper than their frames. Far from the start of a
+  route the game cannot tell smaller distances apart, and the surfaces would flicker.
 - Names of parts have small letters, digits and `_`.
 
 ## cab.json

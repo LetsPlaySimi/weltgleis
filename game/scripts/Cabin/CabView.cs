@@ -81,12 +81,9 @@ public partial class CabView : Node3D
             foreach (var mesh in Meshes(node))
             {
                 // Shines by itself, whatever the light in the cab is.
-                mesh.MaterialOverride = new StandardMaterial3D
-                {
-                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-                    AlbedoTexture = view.GetTexture(),
-                    TextureFilter = BaseMaterial3D.TextureFilterEnum.Linear,
-                };
+                var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/screen.gdshader") };
+                material.SetShaderParameter("picture", view.GetTexture());
+                mesh.MaterialOverride = material;
                 _targets.Add(new(mesh, mesh.Mesh.GenerateTriangleMesh(), null, null, view));
             }
         }
