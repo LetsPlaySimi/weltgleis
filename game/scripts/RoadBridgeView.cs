@@ -10,20 +10,17 @@ namespace Weltgleis.Game;
 /// <summary>Bridges that carry roads and paths, as plain decks with low walls.</summary>
 public partial class RoadBridgeView : Node3D
 {
-    private const float SeenFrom = 2500, Thickness = 0.8f, Parapet = 1, ParapetWidth = 0.25f; // m
+    private const float SeenFrom = 2500, Thickness = 0.8f, Parapet = 1, ParapetWidth = 0.25f, AbutmentLength = 1; // m
     private const float AboveGround = 0.12f; // m, like the roads that lead up to it
 
     private static readonly Color Concrete = new(0.55f, 0.54f, 0.5f);
 
-    public RoadBridgeView(IEnumerable<Road> roads, TrackGraph graph, TerrainShaper shaper)
+    public RoadBridgeView(RoadLayout roads, TerrainShaper shaper)
     {
-        // The earthworks of the line may have cut into the end of a ramp; the road was there as measured.
-        double Ground(double x, double z) => Math.Max(shaper.Ground(x, z), shaper.Height(x, z));
-        foreach (var (road, cuts) in RoadLayout.Bridges(roads, graph, Ground))
-            if (cuts.Count > 1) Add(road, cuts);
+        foreach (var (road, cuts) in roads.Bridges) Add(road, cuts, roads, shaper);
     }
 
-    private void Add(Road road, IReadOnlyList<BridgeCut> cuts)
+    private void Add(Road road, IReadOnlyList<BridgeCut> cuts, RoadLayout roads, TerrainShaper shaper)
     {
         var centre = (cuts[cuts.Count / 2].Left + cuts[cuts.Count / 2].Right) * 0.5;
         var mesh = new SceneryMesh.Builder();
@@ -45,6 +42,18 @@ public partial class RoadBridgeView : Node3D
             Bar(0, 1, -Thickness, 0, SceneryMesh.ColourOf(road.Surface));
             Bar(-share, 0, -Thickness, Parapet, Concrete);
             Bar(1, 1 + share, -Thickness, Parapet, Concrete);
+        }
+        // Walls that carry both ends, down to the ground.
+        foreach (var (end, next) in new[] { (cuts[0], cuts[1]), (cuts[^1], cuts[^2]) })
+        {
+            var inwards = (next.Middle - end.Middle) * (1 / Math.Max((next.Middle - end.Middle).Length, 1e-9));
+            var place = end.Middle + inwards * (AbutmentLength / 2);
+            var bottom = shaper.Height(place.X, place.Z) - 0.5;
+            var height = end.Height + AboveGround - Thickness / 2 - bottom;
+            if (height < Thickness || roads.IsOnTrack(place)) continue;
+            var basis = new Basis(Vector3.Up, (float)Math.Atan2(-inwards.Z, inwards.X));
+            mesh.Box(new Transform3D(basis, new Vector3((float)(place.X - centre.X), (float)(bottom + height / 2), (float)(place.Z - centre.Z))),
+                Vector3.Zero, new Vector3(AbutmentLength, (float)height, (float)road.Width), Concrete);
         }
         AddChild(new MeshInstance3D
         {

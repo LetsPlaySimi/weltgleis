@@ -95,7 +95,8 @@ dotnet run --project tools/Weltgleis.Import -- land content/routes/my-route.json
   Buildings that would stand on the track are left out, which includes halls over stations.
 - **Roads** up to about 300 m from the tracks, further away houses and trees hide them. They lie on the ground, which is
   levelled below them, stop at a track and go through under its bridges. Bridges for roads run straight from end to end and
-  at least 7 m above the rails (estimate). Road tunnels and pavements beside a road are left out.
+  at least 7 m above the rails (estimate). Terrain models leave out bridges and often the ends of their ramps, so the roads that
+  lead to a bridge are taken up to it on a bank, at most 8 % steep, or 35 % for paths (estimates). Road tunnels and pavements beside a road are left out.
 - **Platforms** as cuts at right angles to them. The game moves their edges to 1.7 m from the middle of the track as it lays
   it, and takes the height from the rails. The roof is where the map has one (`covered`, or a roof or station building
   over it). In stations with three or more platforms, long ones without that information get a roof over the middle half

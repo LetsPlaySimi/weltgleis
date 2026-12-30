@@ -127,6 +127,17 @@ internal static class SceneryMesh
         // Where they meet, the larger one is on top.
         var over = piece.Surface switch { RoadSurface.Asphalt => 0.12, RoadSurface.Gravel => 0.1, _ => 0.08 };
         Vector3 On(Point p) => new((float)(p.X - cx), (float)(ground(p.X, p.Z) + over), (float)(p.Z - cz));
+        if (piece.IsRamp)
+        {
+            // On the way to a bridge, with walls down to the ground where there is no bank.
+            Vector3 At(Point p, double y) => new((float)(p.X - cx), (float)y, (float)(p.Z - cz));
+            Vector3 Up(Point p, double road) => At(p, road + over);
+            Vector3 Down(Point p, double road) => At(p, Math.Min(ground(p.X, p.Z), road) - 0.3);
+            to.Quad(Up(piece.LeftA, piece.HeightA), Up(piece.RightA, piece.HeightA), Up(piece.RightB, piece.HeightB), Up(piece.LeftB, piece.HeightB), ColourOf(piece.Surface));
+            to.Quad(Down(piece.LeftA, piece.HeightA), Up(piece.LeftA, piece.HeightA), Up(piece.LeftB, piece.HeightB), Down(piece.LeftB, piece.HeightB), Stone);
+            to.Quad(Down(piece.RightB, piece.HeightB), Up(piece.RightB, piece.HeightB), Up(piece.RightA, piece.HeightA), Down(piece.RightA, piece.HeightA), Stone);
+            return;
+        }
         // The middle follows the ground as well, or a hump would show through a wide road.
         var (middleA, middleB) = (On((piece.LeftA + piece.RightA) * 0.5), On((piece.LeftB + piece.RightB) * 0.5));
         to.Quad(On(piece.LeftA), middleA, middleB, On(piece.LeftB), ColourOf(piece.Surface));

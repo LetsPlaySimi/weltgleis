@@ -30,7 +30,8 @@ public sealed class Planting
     private readonly Dictionary<(int, int), List<(Point At, double Reach)>> _roads = [];
     private readonly Dictionary<(int, int), List<RoadPiece>> _pieces = [];
 
-    public Planting(Scenery scenery, TrackGraph graph)
+    /// <param name="roads">The roads of the scenery, if they are laid out already.</param>
+    public Planting(Scenery scenery, TrackGraph graph, RoadLayout? roads = null)
     {
         _scenery = scenery;
         for (var i = 0; i < graph.Count; i++)
@@ -43,7 +44,7 @@ public sealed class Planting
                 var steps = (int)Math.Ceiling((b - a).Length / 2) + 1;
                 for (var i = 0; i <= steps; i++) KeepFree(a + (b - a) * ((double)i / steps), crossing.Width);
             }
-        foreach (var piece in RoadLayout.Pieces(scenery.Roads, graph))
+        foreach (var piece in (roads ?? new RoadLayout(scenery.Roads, graph)).Pieces)
         {
             Add(_pieces, piece.Middle, piece);
             KeepFree(piece.Middle, (piece.RightA - piece.LeftA).Length);
@@ -69,8 +70,8 @@ public sealed class Planting
         Within(_pieces, minX, minZ, size).Where(r => Inside(r.Middle.X, r.Middle.Z, minX, minZ, size));
 
     /// <summary>
-    /// Makes the ground under roads level from side to side, so that it does not show through them. Close to the tracks
-    /// the earthworks of the line stay as they are.
+    /// Makes the ground under roads level from side to side, so that it does not show through them. Ramps to bridges get
+    /// a bank or a cutting. Close to the tracks the earthworks of the line stay as they are.
     /// </summary>
     /// <param name="heights">A grid of heights, row by row, which is changed.</param>
     /// <param name="ground">The height at any place before the change, also outside the grid.</param>
@@ -80,14 +81,21 @@ public sealed class Planting
         var size = (Math.Max(columns, rows) - 1) * cell;
         var nearest = new double[heights.Length];
         Array.Fill(nearest, double.PositiveInfinity);
-        const double reach = 20;
+        // How high banks beside a ramp keep the ground, and how low cuttings.
+        var (banks, cuttings) = (new double[heights.Length], new double[heights.Length]);
+        Array.Fill(banks, double.NegativeInfinity);
+        Array.Fill(cuttings, double.PositiveInfinity);
+        const double reach = 40, bankReach = 18;
         foreach (var piece in Within(_pieces, minX - reach, minZ - reach, size + 2 * reach))
         {
             var (a, b) = ((piece.LeftA + piece.RightA) * 0.5, (piece.LeftB + piece.RightB) * 0.5);
-            var half = Math.Max((piece.RightA - piece.LeftA).Length, (piece.RightB - piece.LeftB).Length) / 2 + margin;
+            var level = Math.Max((piece.RightA - piece.LeftA).Length, (piece.RightB - piece.LeftB).Length) / 2 + margin;
+            var half = piece.IsRamp ? level + bankReach : level;
             if (Math.Max(a.X, b.X) < minX - half || Math.Min(a.X, b.X) > minX + size + half
                 || Math.Max(a.Z, b.Z) < minZ - half || Math.Min(a.Z, b.Z) > minZ + size + half) continue;
-            var (d, heightA, heightB) = (b - a, ground(a.X, a.Z), ground(b.X, b.Z));
+            var (d, groundA, groundB) = (b - a, ground(a.X, a.Z), ground(b.X, b.Z));
+            var (heightA, heightB) = piece.IsRamp ? (piece.HeightA, piece.HeightB) : (groundA, groundB);
+            var above = heightA + heightB > groundA + groundB;
             var squared = Math.Max(d.X * d.X + d.Z * d.Z, 1e-9);
             var (firstColumn, lastColumn) = (Math.Max(0, (int)Math.Ceiling((Math.Min(a.X, b.X) - half - minX) / cell)),
                 Math.Min(columns - 1, (int)Math.Floor((Math.Max(a.X, b.X) + half - minX) / cell)));
@@ -100,13 +108,21 @@ public sealed class Planting
                     var t = Math.Clamp((from.X * d.X + from.Z * d.Z) / squared, 0, 1);
                     var distance = (from - d * t).Length;
                     var i = row * columns + column;
-                    if (distance > half || distance >= nearest[i]) continue;
+                    if (distance > half || distance > level && !piece.IsRamp || distance >= nearest[i] && distance <= level) continue;
                     var place = a + from;
                     if (Around(_track, place, EarthworksReach).Any(p => (p - place).Length < EarthworksReach)) continue;
-                    nearest[i] = distance;
-                    heights[i] = (float)(heightA + (heightB - heightA) * t);
+                    var height = heightA + (heightB - heightA) * t;
+                    if (distance <= level)
+                    {
+                        nearest[i] = distance;
+                        heights[i] = (float)height;
+                    }
+                    else if (above) banks[i] = Math.Max(banks[i], height - (distance - level) * TerrainShaper.Slope);
+                    else cuttings[i] = Math.Min(cuttings[i], height + (distance - level) * TerrainShaper.Slope);
                 }
         }
+        for (var i = 0; i < heights.Length; i++)
+            if (double.IsPositiveInfinity(nearest[i])) heights[i] = (float)Math.Min(Math.Max(heights[i], banks[i]), cuttings[i]);
     }
 
     /// <summary>All trees and bushes in a square, without a look at the water.</summary>

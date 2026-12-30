@@ -113,13 +113,13 @@ public class StationTests
     public void RoadsStopAtATrackButPassUnderABridge()
     {
         var road = new Road([new(0, -100), new(0, 100)], 6, RoadSurface.Asphalt, Bridge: false);
-        var stopped = RoadLayout.Pieces([road], new TrackGraph(Tracks(0, 200))).ToList();
+        var stopped = new RoadLayout([road], new TrackGraph(Tracks(0, 200))).Pieces;
         Assert.DoesNotContain(stopped, p => Math.Abs(p.Middle.Z) < 3);
         Assert.Contains(stopped, p => p.Middle.Z < -90);
         Assert.Contains(stopped, p => p.Middle.Z > 90);
         Assert.All(stopped, p => Assert.Equal(6, (p.LeftA - p.RightA).Length, 2));
 
-        var under = RoadLayout.Pieces([road], new TrackGraph(Tracks(0, 200, bridge: true))).ToList();
+        var under = new RoadLayout([road], new TrackGraph(Tracks(0, 200, bridge: true))).Pieces;
         Assert.Contains(under, p => Math.Abs(p.Middle.Z) < 3);
     }
 
@@ -127,14 +127,70 @@ public class StationTests
     public void ABridgeOverTheLineLeavesRoomForTrains()
     {
         var road = new Road([new(0, -60), new(0, 60)], 6, RoadSurface.Asphalt, Bridge: true);
-        Assert.Empty(RoadLayout.Pieces([road], new TrackGraph(Tracks(0, 200))));
-        var low = Assert.Single(RoadLayout.Bridges([road], new TrackGraph(Tracks(0, 200)), (_, _) => 1)).Cuts;
+        Assert.Empty(new RoadLayout([road], new TrackGraph(Tracks(0, 200))).Pieces);
+        var low = Assert.Single(new RoadLayout([road], new TrackGraph(Tracks(0, 200)), (_, _) => 1).Bridges).Cuts;
         Assert.All(low.Where(c => Math.Abs(c.Left.Z) < 2), c => Assert.InRange(c.Height, 6.5, 7.5));
         Assert.InRange(low[0].Height, 1, 3);
         // Where the ground is high enough, the bridge is simply straight.
-        var high = Assert.Single(RoadLayout.Bridges([road], new TrackGraph(Tracks(0, 200)), (_, z) => 9 + z / 60)).Cuts;
+        var high = Assert.Single(new RoadLayout([road], new TrackGraph(Tracks(0, 200)), (_, z) => 9 + z / 60).Bridges).Cuts;
         Assert.Equal(8, high[0].Height, 6);
         Assert.Equal(9, high[high.Count / 2].Height, 1);
+    }
+
+    [Fact]
+    public void RoadsLeadUpToABridgeWithoutAStep()
+    {
+        // The terrain model shows a hollow of 8 m around the track, 30 m to each side, and nothing of the ramps in it.
+        static double Hollow(double x, double z) => Math.Abs(z) < 30 ? -8 : 0;
+        var graph = new TrackGraph(Tracks(0, 200));
+        Road Part(double from, double to, bool bridge = false) => new([new(0, from), new(0, to)], 6, RoadSurface.Asphalt, bridge);
+        var side = new Road([new(0, 40), new(200, 40)], 4, RoadSurface.Asphalt, false);
+        var layout = new RoadLayout([Part(-300, -12), Part(-12, 12, bridge: true), Part(12, 40), Part(40, 300), side], graph, Hollow);
+
+        var cuts = Assert.Single(layout.Bridges).Cuts;
+        Assert.All(cuts, c => Assert.InRange(c.Height, 5, 7.5)); // the rails are at 0 in this test
+        foreach (var end in new[] { cuts[0], cuts[^1] })
+        {
+            var next = layout.Pieces.Where(p => p.IsRamp).SelectMany(p => new[]
+                { ((p.LeftA + p.RightA) * 0.5, p.HeightA), ((p.LeftB + p.RightB) * 0.5, p.HeightB) })
+                .Single(p => (p.Item1 - end.Middle).Length < 0.01);
+            Assert.Equal(end.Height, next.Item2, 6);
+        }
+        // Nowhere steeper than a ramp, along the road and into the side road, until it lies on the ground again.
+        Assert.All(layout.Pieces.Where(p => p.IsRamp), p =>
+            Assert.True(Math.Abs(p.HeightA - p.HeightB) <= 0.081 * ((p.LeftA + p.RightA) * 0.5 - (p.LeftB + p.RightB) * 0.5).Length));
+        Assert.Contains(layout.Pieces, p => p.IsRamp && p.Middle.X > 10);
+        Assert.All(layout.Pieces.Where(p => Math.Abs(p.Middle.Z) > 150), p => Assert.False(p.IsRamp));
+    }
+
+    [Fact]
+    public void ARampHasNoDipWhereTheGroundIsHighAgainSoon()
+    {
+        // The ground is 8 m up, but falls away 10 m before the bridge begins.
+        var layout = new RoadLayout([new([new(0, -12), new(0, 12)], 6, RoadSurface.Asphalt, true), new([new(0, 12), new(0, 100)], 6, RoadSurface.Asphalt, false),
+            new([new(0, -100), new(0, -12)], 6, RoadSurface.Asphalt, false)], new TrackGraph(Tracks(0, 200)), (_, z) => Math.Abs(z) < 22 ? 2 : 8);
+        var end = layout.Bridges[0].Cuts[^1].Height;
+        var ramps = layout.Pieces.Where(p => p.IsRamp).ToList();
+        Assert.Contains(ramps, p => p.Middle.Z > 12);
+        Assert.All(ramps, p => Assert.InRange(Math.Min(p.HeightA, p.HeightB), Math.Min(end, 8) - 0.01, 8.01));
+    }
+
+    [Fact]
+    public void ARampStandsOnABank()
+    {
+        var graph = new TrackGraph(Tracks(-200, -204));
+        var layout = new RoadLayout([new([new(0, -60), new(0, 0)], 6, RoadSurface.Asphalt, true), new([new(0, 0), new(0, 200)], 6, RoadSurface.Asphalt, false)],
+            graph, (_, z) => z < 1 ? 6 : 0);
+        Assert.Equal(6, layout.Bridges[0].Cuts[^1].Height, 6);
+        var planting = new Planting(Bare(), graph, layout);
+        var heights = new float[41 * 41];
+        planting.LevelRoads(heights, -50, 0, 2.5, 41, 41, (_, _) => 0);
+        float At(double x, double z) => heights[(int)(z / 2.5) * 41 + (int)((x + 50) / 2.5)];
+        Assert.Equal(6 - 0.08 * 10, At(0, 10), 1);
+        Assert.Equal(At(0, 10), At(5, 10), 1);
+        Assert.InRange(At(10, 10), 2, 4);
+        Assert.Equal(0, At(40, 10));
+        Assert.Equal(0, At(0, 90));
     }
 
     [Fact]
