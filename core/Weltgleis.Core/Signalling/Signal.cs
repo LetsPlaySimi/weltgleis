@@ -33,6 +33,8 @@ public sealed class Signal
     public Point Forward { get; }
     /// <summary>Where the mast stands: metres to the right of the track, negative to the left.</summary>
     public double Offset { get; }
+    /// <summary>The foot of the mast.</summary>
+    public Point Mast => At + new Point(-Forward.Z, Forward.X) * Offset;
     /// <summary>Whether it hangs above the track instead, from a gantry.</summary>
     public bool Overhead => Data.Tags.GetValueOrDefault("position") is "bridge" or "overhead";
 

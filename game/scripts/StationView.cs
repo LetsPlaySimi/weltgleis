@@ -16,7 +16,9 @@ public partial class StationView : Node3D
     // All in metres. Estimates.
     private const float SeenFrom = 2500, SignsSeenFrom = 500;
     private const float BelowRails = 1, LineFromEdge = 0.8f, LineWidth = 0.12f;
-    private const float RoofHeight = 3.5f, RoofThickness = 0.25f, RoofInset = 0.4f;
+    /// <summary>From the surface of the platform to the underside of the roof.</summary>
+    internal const float RoofHeight = 3.5f;
+    private const float RoofThickness = 0.25f, RoofInset = 0.4f;
     private const double BetweenPosts = 15, BetweenSigns = 60, ShelterFrom = 30;
     private const float SignMiddle = 2.7f, SignHeight = 0.62f, SignThickness = 0.08f, TextHeight = 0.34f;
 
@@ -34,11 +36,14 @@ public partial class StationView : Node3D
         foreach (var piece in platforms) Add(piece);
     }
 
+    /// <summary>Height of a platform above the rails.</summary>
+    internal static double SurfaceHeight(Platform platform, StationStyle style) => platform.Height > 0 ? platform.Height : style.PlatformHeight;
+
     private void Add(PlatformPiece piece)
     {
         var (platform, cuts) = (piece.Platform, piece.Cuts);
         var style = StationStyle.For(platform.Country, _styles);
-        var height = platform.Height > 0 ? platform.Height : style.PlatformHeight;
+        var height = SurfaceHeight(platform, style);
         var centre = cuts[cuts.Count / 2].Middle;
         var site = new Node3D { Position = new Vector3((float)centre.X, 0, (float)centre.Z) };
         AddChild(site);

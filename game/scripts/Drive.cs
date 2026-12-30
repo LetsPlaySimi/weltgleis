@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Net.Sockets;
 using System.Threading.Tasks;
@@ -6,6 +7,7 @@ using Godot;
 using Weltgleis.Api;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
+using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
@@ -25,6 +27,7 @@ public partial class Drive : Node3D
     private static readonly string PairingCode = ApiServer.NewPairingCode();
 
     private readonly TrackGraph? _graph;
+    private readonly IReadOnlyList<PlatformPiece> _platforms;
     private readonly TrainChoice _choice;
     private readonly Actions _actions;
     private readonly VariableRegistry _registry = new();
@@ -42,7 +45,8 @@ public partial class Drive : Node3D
     private ApiServer? _api;
 
     /// <param name="graph">The network to drive on, or null for the test track.</param>
-    public Drive(TrackGraph? graph, TrainChoice choice, Actions actions) => (_graph, _choice, _actions) = (graph, choice, actions);
+    internal Drive(TrackGraph? graph, IReadOnlyList<PlatformPiece> platforms, TrainChoice choice, Actions actions) =>
+        (_graph, _platforms, _choice, _actions) = (graph, platforms, choice, actions);
 
     public override void _Ready()
     {
@@ -72,7 +76,7 @@ public partial class Drive : Node3D
             _signals = new Interlocking(_route!, rules);
             SignalVariables.Register(_registry, _signals, _train);
             UpdateSignals();
-            AddChild(new SignalView(_signals, rules, _graph!));
+            AddChild(new SignalView(_signals, rules, _graph!, _platforms, Library.LoadStationStyles()));
             AddStopBoard(_route!);
             _crossings = new LevelCrossings(_route!);
             CrossingVariables.Register(_registry, _crossings, _train);

@@ -79,6 +79,23 @@ public class StationTests
     }
 
     [Fact]
+    public void FindsThePlaceUnderTheRoofOfAPlatform()
+    {
+        // From x = 0 to 100, between tracks at -5.5 and 6, with a roof over the middle half.
+        var pieces = PlatformLayout.Build([Platform(-3, 5) with { RoofFrom = 0.25, RoofTo = 0.75 }], new TrackGraph(Tracks(-5.5, 6)));
+        var place = Assert.NotNull(PlatformLayout.UnderRoof(pieces, new(52, 1), 0.75));
+        Assert.Equal("Neustadt", place.Platform.Station);
+        Assert.Equal((52, 1, 0), (Math.Round(place.At.X, 2), Math.Round(place.At.Z, 2), Math.Round(place.Rail, 2)));
+        // Too close to the edge, which is at -3.8, and further in.
+        Assert.Equal(-3.05, Assert.NotNull(PlatformLayout.UnderRoof(pieces, new(52, -3.7), 0.75)).At.Z, 2);
+        Assert.Null(PlatformLayout.UnderRoof(pieces, new(10, 1), 0.75));   // on the platform, but in the open
+        Assert.Null(PlatformLayout.UnderRoof(pieces, new(52, -4.5), 0.75)); // beside it
+        Assert.Null(PlatformLayout.UnderRoof(pieces, new(152, 1), 0.75));
+        // Too narrow to stay away from both edges.
+        Assert.Equal(0.25, Assert.NotNull(PlatformLayout.UnderRoof(pieces, new(52, 4), 20)).At.Z, 2);
+    }
+
+    [Fact]
     public void ReadsPlatformsWithNameCountryAndRoof()
     {
         const string station = """{"type":"node","id":1,"lat":0,"lon":0,"tags":{"railway":"station","name":"Neustadt"}}""";

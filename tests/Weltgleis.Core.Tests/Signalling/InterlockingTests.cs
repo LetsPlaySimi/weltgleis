@@ -266,6 +266,7 @@ public class InterlockingTests
         var box = Line(At(10, 500, 0, Main), At(20, 1500, 0, $"{Main} position=left"));
         Assert.Equal(2.7, Of(box, 10).Offset, 3);
         Assert.Equal(-2.7, Of(box, 20).Offset, 3);
+        Assert.Equal((500, 2.7), (Math.Round(Of(box, 10).Mast.X, 3), Math.Round(Of(box, 10).Mast.Z, 3)));
     }
 
     /// <summary>Parallel level tracks from west to east at the given places, 1 km long, with the first one as the route.</summary>

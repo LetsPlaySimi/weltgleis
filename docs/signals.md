@@ -78,7 +78,10 @@ stands halfway. If the map names no side and there is no room on the right, it g
 Signals hang from a gantry if the map says so (`position=bridge` or `overhead`), or if a mast would be less than 2.2 m from
 the middle of a track. Signals within 5 m along the line and on neighbouring tracks share one. Its posts stand outside
 the tracks, at least 2.5 m from the middle of any; a single signal gets one post and an arm where that is close enough. Low
-signals and boards without lamps stay on the ground, unless the map hangs them up. All these distances are estimates.
+signals and boards without lamps stay on the ground, unless the map hangs them up.
+
+A signal on a platform hangs from the roof if there is one at that place, at least 0.75 m from the edge. Its heads and boards
+are side by side there, because there is no room for one above the other. All these distances are estimates.
 
 ## Correcting signals
 

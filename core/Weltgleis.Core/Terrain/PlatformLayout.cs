@@ -14,6 +14,9 @@ public readonly record struct PlatformCut(Point Left, Point Right, double LeftHe
 /// <param name="Covered">For each cut, whether it is under a roof.</param>
 public sealed record PlatformPiece(Platform Platform, IReadOnlyList<PlatformCut> Cuts, IReadOnlyList<bool> Covered);
 
+/// <summary>A place under the roof of a platform. The height is that of the rails, as for the cuts.</summary>
+public readonly record struct RoofedPlace(Platform Platform, Point At, double Rail);
+
 /// <summary>
 /// Fits platforms to the tracks as the game lays them: the edges are moved to the same distance from the track
 /// everywhere, and the heights come from the rails.
@@ -55,6 +58,34 @@ public static class PlatformLayout
             Finish();
         }
         return result;
+    }
+
+    /// <summary>
+    /// The place under a roof for something that stands on a platform, or null if there is no platform or no roof there.
+    /// </summary>
+    /// <param name="fromEdge">Metres that it has to stay away from both edges. On narrow platforms it is in the middle.</param>
+    public static RoofedPlace? UnderRoof(IEnumerable<PlatformPiece> pieces, Point at, double fromEdge)
+    {
+        foreach (var piece in pieces)
+            for (var i = 1; i < piece.Cuts.Count; i++)
+            {
+                if (!piece.Covered[i - 1] || !piece.Covered[i]) continue;
+                var (a, b) = (piece.Cuts[i - 1], piece.Cuts[i]);
+                var (along, from) = (b.Middle - a.Middle, at - a.Middle);
+                var length = Math.Max(along.Length, 1e-9);
+                var share = (from.X * along.X + from.Z * along.Z) / (length * length);
+                if (share is < 0 or > 1) continue;
+                // The cut through the place itself.
+                var (left, right) = (a.Left + (b.Left - a.Left) * share, a.Right + (b.Right - a.Right) * share);
+                var across = right - left;
+                var width = Math.Max(across.Length, 1e-9);
+                var offset = ((at - left).X * across.X + (at - left).Z * across.Z) / width;
+                if (offset < 0 || offset > width) continue;
+                var inside = width < 2 * fromEdge ? 0.5 : Math.Clamp(offset, fromEdge, width - fromEdge) / width;
+                double Height(PlatformCut c) => c.LeftHeight + (c.RightHeight - c.LeftHeight) * inside;
+                return new(piece.Platform, left + across * inside, Height(a) + (Height(b) - Height(a)) * share);
+            }
+        return null;
     }
 
     private static PlatformCut? Fit(Point left, Point right, TrackGraph graph, TrackIndex index)

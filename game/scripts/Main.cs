@@ -135,7 +135,7 @@ public partial class Main : Node
     private SignalAwaiter NextFrame() => ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
     /// <summary>A train changed on the way is for this route only, because the next one may have no overhead line.</summary>
-    private void StartDrive(TrainChoice train) => Show(new Drive(_session!.Graph, train, new Drive.Actions(
+    private void StartDrive(TrainChoice train) => Show(new Drive(_session!.Graph, _session.View?.Platforms ?? [], train, new Drive.Actions(
         // Deferred, because the drive that asks for this goes away.
         Restart: other => Callable.From(() => StartDrive(other)).CallDeferred(),
         Leave: () => Callable.From(() => ShowMenu("")).CallDeferred())));

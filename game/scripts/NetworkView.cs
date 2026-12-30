@@ -28,6 +28,9 @@ public partial class NetworkView : Node3D
 
     private TerrainView? _terrain;
 
+    /// <summary>The platforms as they are drawn, for what stands on them.</summary>
+    internal IReadOnlyList<PlatformPiece> Platforms { get; private set; } = [];
+
     /// <summary>Takes seconds; meant for the background.</summary>
     /// <param name="start">Where the landscape has to be ready first.</param>
     /// <param name="progress">Told how far it is, from 0 to 1.</param>
@@ -69,6 +72,7 @@ public partial class NetworkView : Node3D
         AddChild(new CrossingRoadView(graph, plan.Shaper));
         AddChild(new RoadBridgeView(plan.Roads, plan.Shaper));
         yield return 0.45;
+        Platforms = plan.Platforms;
         AddChild(new StationView(plan.Platforms, Library.LoadStationStyles()));
         AddChild(new WallView(graph.Data.Walls ?? [], graph.Data.OriginHeight));
         yield return 0.5;
