@@ -12,6 +12,7 @@ public static partial class TrainChecker
 {
     private const int LongestText = 60, LongestDescription = 1000, MostBands = 20;
     private const double Highest = 6, LengthTolerance = 0.5; // m
+    private const string WearRule = "wear goes from 0 (new) to 1 (neglected), and \"from\" is not above \"to\".";
 
     [GeneratedRegex("^#[0-9a-f]{6}$")]
     private static partial Regex ColourPattern();
@@ -48,6 +49,7 @@ public static partial class TrainChecker
         Need(VehicleShape.Of(physics).IsPossible, "physics.json: length and running gear do not fit together.");
         Need(info.Kind != VehicleKind.Locomotive || physics.Drive is not null, "A locomotive needs a drive in physics.json.");
         Need(IsSource(info.Source), "The source of the vehicle is empty or too long.");
+        Need(info.Wear is null or { IsPossible: true }, $"{VehicleInfo.FileName}: {WearRule}");
         var model = Read(VehicleFiles.Model) is { } content ? CheckModel(content, physics) : null;
         var hasModel = File.Exists(Path.Combine(folder, VehicleFiles.Model));
         var languages = CheckCab(model);
@@ -69,6 +71,7 @@ public static partial class TrainChecker
             Need(IsName(livery.Name), $"{name} needs a name of at most {LongestText} characters.");
             CheckOrigin(name, livery.Authors, livery.License);
             Need(IsSource(livery.Source), $"{name}: the source is empty or too long.");
+            Need(livery.Wear is null or { IsPossible: true }, $"{name}: {WearRule}");
             Need(livery.Language is null || languages.Contains(livery.Language), $"{name}: {CabDefinition.FileName} has no texts in the language {livery.Language}.");
             if (hasModel) CheckLook(path, name, livery, model);
             else Need(livery.Paint is not null && IsPaint(livery.Paint), $"{name}: without a {VehicleFiles.Model} the vehicle needs a paint. Colours are like #1a2b3c, bands lie between 0 and {Highest} m.");

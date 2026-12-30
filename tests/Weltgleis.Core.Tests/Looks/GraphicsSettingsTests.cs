@@ -24,7 +24,7 @@ public class GraphicsSettingsTests
     public void The_lowest_level_is_the_plain_look()
     {
         var simple = GraphicsSettings.Of(GraphicsPreset.Simple);
-        Assert.False(simple.AnyDetail || simple.Light);
+        Assert.False(simple.AnyDetail || simple.Light || simple.Wear);
         Assert.Equal(100, simple.TreeDensity);
         Assert.All(Presets.Skip(1), p => Assert.True(GraphicsSettings.Of(p) is { AnyDetail: true, Light: true, Trees: true }));
     }
@@ -44,6 +44,17 @@ public class GraphicsSettingsTests
     {
         var settings = GraphicsSettings.Of(GraphicsPreset.High) with { Trees = false, TreeDensity = 40, VSync = false };
         Assert.Equal(settings, GraphicsSettings.FromJson(settings.ToJson()));
+    }
+
+    [Fact]
+    public void A_file_from_before_there_was_wear_keeps_its_level()
+    {
+        foreach (var preset in Presets)
+        {
+            var old = GraphicsSettings.Of(preset).ToJson().Replace("  \"wear\": true,", "").Replace("  \"wear\": false,", "");
+            Assert.DoesNotContain("wear", old);
+            Assert.Equal(preset, GraphicsSettings.FromJson(old).Preset);
+        }
     }
 
     [Fact]

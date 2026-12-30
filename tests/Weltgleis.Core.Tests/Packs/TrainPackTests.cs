@@ -244,6 +244,21 @@ public sealed class TrainPackTests : IDisposable
     }
 
     [Fact]
+    public void VehiclesAndLiveriesSayHowWornTheyAre()
+    {
+        Assert.Equal(new(0.4, 1), VehicleInfo.FromJson("""{"format":1,"id":"a","name":"A","kind":"wagon","authors":[],"license":""}""").UsualWear);
+        Assert.Equal(new(0, 0.2), VehicleInfo.FromJson("""{"format":1,"id":"a","name":"A","kind":"wagon","authors":[],"license":"","wear":{"from":0,"to":0.2}}""").UsualWear);
+
+        Vehicle("loco", liveries: "red");
+        Assert.Empty(TrainChecker.Check(Path.Combine(Source, "loco")));
+        const string livery = """{"format":1,"id":"red","name":"Red","authors":["Somebody"],"license":"CC0-1.0","paint":{"body":"#c4161c","roof":"#808080"},"wear":{"from":0.3,"to":1}}""";
+        Write("loco/liveries/red/livery.json", livery);
+        Assert.Empty(TrainChecker.Check(Path.Combine(Source, "loco")));
+        Write("loco/liveries/red/livery.json", livery.Replace("0.3", "1.3"));
+        Assert.Contains("wear goes from 0", Assert.Single(TrainChecker.Check(Path.Combine(Source, "loco"))));
+    }
+
+    [Fact]
     public void LiveriesChooseALanguageThatTheCabKnows()
     {
         Model(Glb());

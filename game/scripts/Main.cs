@@ -17,7 +17,7 @@ namespace Weltgleis.Game;
 /// The game: shows the main menu, opens routes behind a loading screen and lets the player drive. Options after
 /// "--" skip the menu: --route ID (with --edit in the editor). It takes the train of the last time,
 /// or a test train with --coaches N, --diesel or --electric. Others: --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra or a file, for this start only),
-/// --vehicles DIR (vehicles to work on, instead of my-vehicles in the user folder), --take-pictures (of them, then quits),
+/// --wear X (the state of all vehicles, from 0 for new to 1 for neglected), --vehicles DIR (vehicles to work on, instead of my-vehicles in the user folder), --take-pictures (of them, then quits),
 /// --showcase (see <see cref="Models.Showcase"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
 /// </summary>
 public partial class Main : Node

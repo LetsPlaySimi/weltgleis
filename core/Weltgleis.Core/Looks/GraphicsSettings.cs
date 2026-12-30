@@ -31,6 +31,8 @@ public sealed record GraphicsSettings
     public bool Trees { get; init; }
     /// <summary>Houses, roads, walls, bridges and tunnels.</summary>
     public bool Buildings { get; init; }
+    /// <summary>Dirt and wear on the vehicles of the train.</summary>
+    public bool Wear { get; init; } = true;
 
     // ---- How much effort
 
@@ -65,7 +67,7 @@ public sealed record GraphicsSettings
 
     public static GraphicsSettings Of(GraphicsPreset preset) => preset switch
     {
-        GraphicsPreset.Simple => new(),
+        GraphicsPreset.Simple => new() { Wear = false },
         GraphicsPreset.Low => Detailed with
         {
             ModelDetail = ModelDetail.Low,
@@ -115,6 +117,8 @@ public sealed record GraphicsSettings
     public static GraphicsSettings FromJson(string json)
     {
         var read = JsonSerializer.Deserialize<GraphicsSettings>(json, Options) ?? throw new JsonException("Empty graphics settings.");
+        // Settings from before there was any wear: whoever had chosen the plain look keeps it.
+        if (!json.Contains("\"wear\"", StringComparison.Ordinal)) read = read with { Wear = read.AnyDetail };
         return read with
         {
             ViewDistance = Math.Clamp(read.ViewDistance, 500, 6000),
