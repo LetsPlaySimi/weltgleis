@@ -71,9 +71,9 @@ public partial class Drive : Node3D
         _crossings = new LevelCrossings(_route);
         CrossingVariables.Register(_registry, _crossings, _train);
         AddChild(new CrossingView(_crossings, _graph));
-        RegisterDownload();
+        WorldVariables.Register(_registry, () => DateTime.Now.TimeOfDay.TotalSeconds, () => Job.IsBusy, () => Job.Current?.Progress.Fraction ?? 0);
 
-        AddChild(_trainView = new TrainView(_train, _route, _carriages, _models));
+        AddChild(_trainView = new TrainView(_train, _route, _carriages, _models, _registry));
         AddChild(_cameras = new CameraRig(_trainView));
         AddChild(_hud = new Hud(_registry, _train, _route, _signals));
         _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals));
@@ -177,12 +177,6 @@ public partial class Drive : Node3D
     public override void _ExitTree() => _api?.Dispose();
 
     private void UpdateSignals() => _signals.Update(_train.Position, _route.Destination + _train.Length / 2);
-
-    private void RegisterDownload()
-    {
-        _registry.Add(new Variable("world.download.active", VariableKind.Switch, "", () => Job.IsBusy ? 1 : 0));
-        _registry.Add(new Variable("world.download.progress", VariableKind.Number, "", () => Job.Current?.Progress.Fraction ?? 0));
-    }
 
     /// <summary>Drives a little and saves pictures of both cameras, for checking without playing.</summary>
     private async Task TakeScreenshots(string directory)

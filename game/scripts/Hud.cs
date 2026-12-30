@@ -20,7 +20,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         PageUp / Down  direction (only at standstill)
         P parking brake   G sand   L rail condition   N next signal stop / clear
         M map and destination
-        C camera (right mouse button looks around, wheel zooms)
+        C camera (right mouse button looks around, wheel zooms), in the cab the mouse works the levers
         V change the train (starts again)
         Backspace restart   H hide help   Esc pause and main menu
         """;

@@ -9,6 +9,7 @@
     <ProjectReference Include="..\core\Weltgleis.Core\Weltgleis.Core.csproj" />
     <ProjectReference Include="..\api\Weltgleis.Api\Weltgleis.Api.csproj" />
     <ProjectReference Include="..\geo\Weltgleis.Geo\Weltgleis.Geo.csproj" />
+    <EmbeddedResource Include="..\content\cabs\*.json" LogicalName="cabs.%(Filename).json" />
     <EmbeddedResource Include="..\content\vehicles\*.json" LogicalName="vehicles.%(Filename).json" />
     <EmbeddedResource Include="..\content\network\*.json.gz" LogicalName="network.%(Filename)" />
     <EmbeddedResource Include="..\content\stations\*.json" LogicalName="stations.%(Filename).json" />

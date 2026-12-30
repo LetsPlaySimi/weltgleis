@@ -2,13 +2,14 @@ using Godot;
 
 namespace Weltgleis.Game;
 
-/// <summary>Chase camera behind the leading vehicle (right mouse button turns, wheel zooms) and cab view.</summary>
+/// <summary>Chase camera behind the leading vehicle (right mouse button turns, wheel zooms) and cab view (the wheel looks closer).</summary>
 public partial class CameraRig : Node3D
 {
     private readonly TrainView _train;
     private readonly Camera3D _camera = new() { Far = 5000, Current = true };
-    private float _yaw = 0.35f, _pitch = 0.3f, _distance = 28;
+    private float _yaw = 0.35f, _pitch = 0.3f, _distance = 28, _cabFov = WidestCab;
     private Vector2 _look;
+    private const float WidestCab = 70, NarrowestCab = 20;
 
     public CameraRig(TrainView train)
     {
@@ -41,8 +42,12 @@ public partial class CameraRig : Node3D
         }
         else if (input is InputEventMouseButton { Pressed: true } button)
         {
-            if (button.ButtonIndex == MouseButton.WheelUp) _distance = Mathf.Max(10, _distance * 0.9f);
-            if (button.ButtonIndex == MouseButton.WheelDown) _distance = Mathf.Min(300, _distance * 1.1f);
+            // Over a lever the wheel belongs to the lever.
+            if (InCab && _train.IsLeverAt(button.Position)) return;
+            var closer = button.ButtonIndex == MouseButton.WheelUp ? 0.9f : button.ButtonIndex == MouseButton.WheelDown ? 1.1f : 1;
+            if (InCab) _cabFov = Mathf.Clamp(_cabFov * closer, NarrowestCab, WidestCab);
+            else if (button.ButtonIndex == MouseButton.WheelUp) _distance = Mathf.Max(10, _distance * 0.9f);
+            else if (button.ButtonIndex == MouseButton.WheelDown) _distance = Mathf.Min(300, _distance * 1.1f);
         }
     }
 
@@ -51,7 +56,7 @@ public partial class CameraRig : Node3D
         var body = _train.LeadBody.GlobalTransform;
         if (InCab)
         {
-            _camera.Fov = 70;
+            _camera.Fov = _cabFov;
             _camera.Near = 0.05f;
             _camera.GlobalTransform = body * new Transform3D(
                 Basis.FromEuler(new Vector3(-0.1f + _look.Y, _look.X, 0)), _train.DriverEye);
