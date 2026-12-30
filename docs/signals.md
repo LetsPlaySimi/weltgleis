@@ -86,7 +86,7 @@ are side by side there, because there is no room for one above the other. All th
 
 ## Correcting signals
 
-OpenStreetMap has gaps and mistakes. The [editor](editor.md) can change, remove and add signals. For routes that come with the game, a file in `content/overrides/` (see [route-format.md](route-format.md)) can
+OpenStreetMap has gaps and mistakes. The [editor](editor.md) can change, remove and add signals. By hand, a file in `overrides/` in the user folder (see [route-format.md](route-format.md)) can
 change the tags of a signal or remove it; a tag set to `null` is removed.
 
 ```json

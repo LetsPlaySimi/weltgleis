@@ -22,9 +22,9 @@ public partial class Menu : CanvasLayer
     private readonly CreatorPage _creator;
     private readonly SceneryPage _scenery;
 
-    /// <param name="drive">Called with the id and the name of a route, or null for the test track.</param>
+    /// <param name="drive">Called with the id and the name of a route.</param>
     /// <param name="edit">The same for a route that is to be edited.</param>
-    public Menu(Library library, Action<string?, string> drive, Action<string, string> edit, string message)
+    public Menu(Library library, Action<string, string> drive, Action<string, string> edit, string message)
     {
         _library = library;
         _routes = new RoutesPage(library, drive, edit, page => Show(page switch { "downloads" => _downloads!, "scenery" => _scenery!, _ => _creator! }), message);
@@ -66,7 +66,7 @@ public partial class Menu : CanvasLayer
 }
 
 /// <summary>The routes that can be driven.</summary>
-public partial class RoutesPage(Library library, Action<string?, string> drive, Action<string, string> edit, Action<string> goTo, string message)
+public partial class RoutesPage(Library library, Action<string, string> drive, Action<string, string> edit, Action<string> goTo, string message)
     : Page(library, "Weltgleis")
 {
     /// <summary>Kept for the next visit.</summary>
@@ -109,13 +109,15 @@ public partial class RoutesPage(Library library, Action<string?, string> drive, 
         {
             var start = Button($"{route.Name}\n{route.Details}", () => drive(route.Id, route.Name));
             var change = Button("Edit", () => edit(route.Id, route.Name));
-            _list.AddChild(!route.Made ? Row(start, change) : Row(start, change, DeleteButton("Delete", () =>
+            _list.AddChild(Row(start, change, DeleteButton("Delete", () =>
             {
                 Library.Routes.Delete(route.Id);
                 Open();
             })));
         }
-        _list.AddChild(Row(Button("Test track\nflat, with one switch", () => drive(null, "the test track"))));
+        if (_list.GetChildCount() == 0)
+            _list.AddChild(Text("There are no routes on this computer yet. Open \"Downloads\" and choose the part of the railway that you want to drive on. "
+                + "The \"Route Creator\" then makes a route from it."));
 
         var network = Library.Sections.Network();
         Map.Show(network);

@@ -27,11 +27,10 @@ Switches are 0 or 1. Values outside the range are limited to it.
 `loco.traction_lock`: why the motors would not pull, 0 nothing, 1 direction neutral, 2 no overhead line, 3 parking brake,
 4 train brake applied.
 
-On a real line there are also `track.speed_limit_kmh` (0 = unknown) and `route.destination.point`: writing a
-track point number moves the destination there if it can be reached without reversing. The test track has
-`track.switch.diverging` and `track.switch.distance` instead.
+`track.speed_limit_kmh` is 0 where the limit is unknown. Writing a track point number to `route.destination.point` moves the
+destination there if it can be reached without reversing.
 
-Real lines have signals: `track.signal.next.*` and, for every main signal, `world.signal.<id>.state` and the
+Signals: `track.signal.next.*` and, for every main signal, `world.signal.<id>.state` and the
 writable `world.signal.<id>.hold`. See [signals.md](signals.md#variables).
 
 Level crossings: `track.crossing.next.distance` is the distance to the next one on the route in metres (-1 if there is

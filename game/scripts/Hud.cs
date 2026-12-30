@@ -9,8 +9,8 @@ using Weltgleis.Core.Variables;
 namespace Weltgleis.Game;
 
 /// <summary>Plain text display of the most important values.</summary>
-public partial class Hud(VariableRegistry registry, TrainSimulation train, RouteLine? route,
-    Interlocking? signals) : CanvasLayer
+public partial class Hud(VariableRegistry registry, TrainSimulation train, RouteLine route,
+    Interlocking signals) : CanvasLayer
 {
     private const string Help = """
         Up / Down      combined lever (traction / electric brake), X = zero
@@ -19,7 +19,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         R / F          AFB target speed +/- 10 km/h (0 = off)
         PageUp / Down  direction (only at standstill)
         P parking brake   G sand   L rail condition   N next signal stop / clear
-        M map and destination   T switch (test track)
+        M map and destination
         C camera (right mouse button looks around, wheel zooms)
         0 ... 8        number of coaches, V electric or diesel locomotive (restarts)
         Backspace restart   H hide help   Esc pause and main menu
@@ -48,11 +48,6 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
 
     private string LineText(Func<string, double> value)
     {
-        if (route is null)
-        {
-            var side = value("track.switch.diverging") == 0 ? "straight" : "diverging";
-            return $"Switch      {side} in {Math.Max(0, value("track.switch.distance")):0} m";
-        }
         var limit = value("track.speed_limit_kmh");
         var text = $"Speed limit {(limit > 0 ? $"{limit,6:0} km/h" : "  unknown")}";
         if (value("loco.speed_kmh") > limit + 3 && limit > 0) text += "   TOO FAST";
@@ -68,7 +63,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     {
         var passed = value("track.signal.passed_at_stop");
         var warning = passed > 0 ? $"   PASSED AT STOP: {passed:0}" : "";
-        if (signals?.NextMain(train.Position) is not { } next) return $"none ahead{warning}";
+        if (signals.NextMain(train.Position) is not { } next) return $"none ahead{warning}";
         var speed = next.SlowSpeedKmh > 0 ? $" ({next.SlowSpeedKmh:0} km/h)" : "";
         return $"{next.AspectName}{speed} in {value("track.signal.next.distance"):0} m{warning}";
     }

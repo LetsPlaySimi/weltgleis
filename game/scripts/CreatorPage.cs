@@ -8,7 +8,7 @@ using Weltgleis.Geo.Packs;
 namespace Weltgleis.Game;
 
 /// <summary>Makes routes over the downloaded sections: the stations in the order in which the train passes them.</summary>
-public partial class CreatorPage(Library library, Action back, Action<string?, string> drive) : Page(library, "Route Creator")
+public partial class CreatorPage(Library library, Action back, Action<string, string> drive) : Page(library, "Route Creator")
 {
     private readonly List<NetworkStation> _stops = [];
     private readonly JobBar _job = new();

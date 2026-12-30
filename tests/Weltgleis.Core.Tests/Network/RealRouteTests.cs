@@ -3,11 +3,10 @@ using Weltgleis.Core.Simulation;
 
 namespace Weltgleis.Core.Tests.Network;
 
-/// <summary>The Mönchengladbach - Rheydt route as shipped with the game.</summary>
+/// <summary>The Mönchengladbach - Rheydt route, real track from OpenStreetMap.</summary>
 public class RealRouteTests
 {
-    private static readonly Lazy<TrackGraph> Graph = new(() => new TrackGraph(NetworkData.FromJson(File.ReadAllText(
-        Path.Combine(AppContext.BaseDirectory, "routes", "de-moenchengladbach-rheydt.json")))));
+    private static readonly Lazy<TrackGraph> Graph = new(() => new TrackGraph(NetworkData.FromJson(File.ReadAllText(Repository.Route + ".json"))));
 
     private static RouteLine Line() => RouteLine.Between(Graph.Value);
 
@@ -47,6 +46,18 @@ public class RealRouteTests
         train.Controls.CombinedLever = 1;
         train.Controls.AfbSpeed = 60 / 3.6;
         train.RunUntil(() => train.Position >= line.Destination, limit: 600);
+    }
+
+    [Fact]
+    public void TheEndOfTheLineStopsTheTrain()
+    {
+        var line = Line();
+        var train = new TrainSimulation([TestTrains.Locomotive], line, line.End - 5);
+        train.SetSpeed(20);
+        train.Advance(2);
+        // The line ends on a slope, so without a brake it rolls back a little.
+        Assert.InRange(train.Position, line.End - 0.5, line.End);
+        Assert.InRange(train.Speed, -0.5, 0);
     }
 
     [Fact]

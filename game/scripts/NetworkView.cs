@@ -57,7 +57,7 @@ public partial class NetworkView : Node3D
         var terrain = TerrainView.Prepare(grid, shaper, planting, graph, new Vector3((float)start.X, 0, (float)start.Z));
         progress(0.5);
         var track = graph.Chains().ToList().AsParallel().AsOrdered()
-            .SelectMany(chain => TrackMesh.Compute(Poses(graph, chain), toFlatGround: false)).ToList();
+            .SelectMany(chain => TrackMesh.Compute(Poses(graph, chain))).ToList();
         progress(0.8);
         var catenary = Catenary.Build(graph);
         progress(1);
@@ -80,7 +80,7 @@ public partial class NetworkView : Node3D
     {
         var graph = plan.Graph;
         (World, Shaper, Planting, Heights) = (plan.World, plan.Shaper, plan.Planting, plan.Heights);
-        TrackMesh.AddScenery(this, flatGround: false);
+        TrackMesh.AddScenery(this);
         AddChild(_terrain = new TerrainView(plan.Terrain));
         foreach (var step in _terrain.BuildFirst()) yield return 0.3 * step;
         AddChild(new BridgeView(graph, plan.Shaper));

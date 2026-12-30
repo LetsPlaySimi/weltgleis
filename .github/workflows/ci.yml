@@ -80,6 +80,10 @@ jobs:
         run: |
           timeout 60 build/linux/Weltgleis.x86_64 --headless --quit-after 3 | tee run.log
           grep -q "Weltgleis started" run.log
+          # The game comes without routes, so give it the one of the tests.
+          user=~/.local/share/godot/app_userdata/Weltgleis
+          mkdir -p "$user/routes"
+          cp tests/Weltgleis.Core.Tests/Routes/de-moenchengladbach-rheydt.* "$user/routes/"
           timeout 120 build/linux/Weltgleis.x86_64 --headless -- --route de-moenchengladbach-rheydt --check | tee route.log
           grep -q "Route opened" route.log
       - uses: actions/upload-artifact@v7

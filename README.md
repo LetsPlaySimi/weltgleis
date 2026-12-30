@@ -44,16 +44,13 @@ drives there.
 
 ## Test drive
 
-The main menu lists the routes. Two come with the game: Mönchengladbach Hbf to Rheydt Hbf, and the Middle Rhine from
-Bacharach to St. Goar. Both are real track from OpenStreetMap on real terrain, with catenary, bridges, walls,
-tunnels, water, level crossings and signals. Woods, fields, parks, towns, roads and station platforms are where the map has them, as
-simple placeholders. There is also a small test track with a switch and a gradient.
+The game comes without any routes. In the main menu open "Downloads", click sections of the railway network and download
+them. The "Route Creator" then makes a route from any station to any other over what you have downloaded; after that it is
+in the main menu. How that works and where it is rough is described in [docs/world.md](docs/world.md).
+
+A route is real track from OpenStreetMap on real terrain, with catenary, bridges, walls, tunnels, water, level crossings
+and signals. Woods, fields, parks, towns, roads and station platforms are where the map has them, as simple placeholders.
 While driving, M opens the map, where a click sets another destination, and Esc leads back to the menu.
-
-For other lines, open "Downloads", click sections of the railway network and download them. The "Route Creator" then
-makes a route from any station to any other over what you have downloaded. How that works and where it is rough is
-described in [docs/world.md](docs/world.md).
-
 
 The signals (German H/V and Ks) work with a simple [block system](docs/signals.md): they clear for your route, go
 back to stop behind you and announce each other. N holds the next one at stop.
@@ -67,6 +64,7 @@ godot-mono --path game
 ```
 
 The menu offers coaches and a locomotive; while driving, the number keys 0 to 8 and V change them. Options after `--`: `--lan` allows a tablet to connect (see [docs/api.md](docs/api.md)),
-`--route de-bacharach-st-goar` starts on that line and `--test-track` on the test track, without the menu.
+`--route my-rheydt-hauptbahnhof-aachen-hauptbahnhof` starts on a route you have made, without the menu; the names are in `routes/` in the
+[user folder](docs/world.md#where-things-are-stored).
 The keys are shown on screen. A gamepad works too: left stick for the combined lever, shoulder buttons for the
-train brake, D-pad for AFB and direction, Y camera, X switch, A lever to zero, B emergency brake.
+train brake, D-pad for AFB and direction, Y camera, A lever to zero, B emergency brake.

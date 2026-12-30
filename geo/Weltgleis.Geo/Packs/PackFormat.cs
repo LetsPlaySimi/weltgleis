@@ -91,7 +91,7 @@ public sealed record PackChanges
     public PackGround[] Ground { get; init; } = [];
     public PackClear[] Clear { get; init; } = [];
     public PackObject[] Objects { get; init; } = [];
-    /// <summary>Corrections to signals on the map, as in the files in content/overrides.</summary>
+    /// <summary>Corrections to signals on the map, as in the files in overrides/ in the user folder.</summary>
     public SortedDictionary<string, SignalOverride> Signals { get; init; } = [];
 
     public static PackChanges Empty { get; } = new() { Format = PackInfo.CurrentFormat };

@@ -345,16 +345,13 @@ public class InterlockingTests
     }
 
     [Fact]
-    public void EverySignalOfTheShippedRoutesHasRules()
+    public void EverySignalOfARealRouteHasRules()
     {
-        foreach (var file in Directory.GetFiles(Path.Combine(Repository.Root, "content", "routes"), "*.json"))
-        {
-            var data = NetworkData.FromJson(File.ReadAllText(file));
-            Assert.NotEmpty(data.Signals!);
-            var unknown = data.Signals!.SelectMany(s => s.Tags)
-                .Where(t => t.Key is "main" or "combined" or "distant" && !Rules.Types.ContainsKey(t.Value))
-                .Select(t => t.Value).Distinct().ToList();
-            Assert.Empty(unknown);
-        }
+        var data = NetworkData.FromJson(File.ReadAllText(Repository.Route + ".json"));
+        Assert.NotEmpty(data.Signals!);
+        var unknown = data.Signals!.SelectMany(s => s.Tags)
+            .Where(t => t.Key is "main" or "combined" or "distant" && !Rules.Types.ContainsKey(t.Value))
+            .Select(t => t.Value).Distinct().ToList();
+        Assert.Empty(unknown);
     }
 }

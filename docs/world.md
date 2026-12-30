@@ -1,7 +1,7 @@
 # Downloads and the Route Creator
 
 The game comes with an overview of the railway network in Germany: about 9,900 stations and the lines between them.
-From the main menu there are two steps to a route anywhere on it.
+It has no routes yet: from the main menu there are two steps to one anywhere on it.
 
 ## Downloads
 
@@ -74,8 +74,8 @@ In the user folder of the game (`~/.local/share/godot/app_userdata/Weltgleis` on
 `%APPDATA%\Godot\app_userdata\Weltgleis` on Windows,
 `~/Library/Application Support/Godot/app_userdata/Weltgleis` on macOS):
 
-- `routes/`: finished routes, a few megabytes each. Same [format](route-format.md) as the built-in ones, so
-  corrections in `overrides/<id>.json` work too.
+- `routes/`: finished routes, a few megabytes each. [Format](route-format.md). Corrections go into
+  `overrides/<id>.json`.
 - `network/` and `cache/dem/`: downloaded sections and their heights. About 7 MB per kilometre with DGM1, up to 0.3 MB of map; 20 to 45 MB
   for each GLO-30 tile, which covers one degree. Deleting a section also deletes the heights that no other one needs.
 - `overview/`: railways loaded for other areas.
