@@ -12,9 +12,13 @@ public static class OsmImporter
 
     public static NetworkData Import(string overpassJson, string name, string from, string to)
     {
-        using var document = JsonDocument.Parse(overpassJson);
-        var elements = document.RootElement.GetProperty("elements").EnumerateArray().ToList();
-        var ways = elements.Where(e => Type(e) == "way" && Tag(e, "railway") == "rail").ToList();
+        using var map = new MapData([overpassJson]);
+        return Import(map.Elements, name, from, to);
+    }
+
+    public static NetworkData Import(IReadOnlyList<JsonElement> elements, string name, string from, string to)
+    {
+        var ways = elements.Where(IsTrack).ToList();
         if (ways.Count == 0) throw new InvalidDataException("The file contains no railway=rail ways.");
 
         // Node id to latitude and longitude, from the geometry of the ways.
@@ -50,7 +54,7 @@ public static class OsmImporter
             Ways = ways.Select(ReadWay).ToArray(),
             Signals = ReadSignals(elements, ways, positions, Project),
             Stations = elements
-                .Where(e => Type(e) == "node" && Tag(e, "railway") is "station" or "halt" && Tag(e, "name") is not null && ForTrains(e))
+                .Where(IsStation)
                 .Select(e =>
                 {
                     var (x, z) = Project(Number(e, "lat"), Number(e, "lon"));
@@ -59,6 +63,12 @@ public static class OsmImporter
         };
     }
 
+    internal static bool IsTrack(JsonElement e) => Type(e) == "way" && Tag(e, "railway") == "rail";
+
+    /// <summary>A named station for real trains.</summary>
+    internal static bool IsStation(JsonElement e) =>
+        Type(e) == "node" && Tag(e, "railway") is "station" or "halt" && Tag(e, "name") is not null && ForTrains(e);
+
     /// <summary>Whether real trains stop there. Large stations are often tagged for the underground as well.</summary>
     private static bool ForTrains(JsonElement station) => Tag(station, "train") == "yes"
         || Tag(station, "station") is not ("subway" or "light_rail" or "monorail" or "funicular");
@@ -66,7 +76,7 @@ public static class OsmImporter
     private const string SignalPrefix = "railway:signal:";
 
     /// <summary>The signals that stand on one of the tracks and say for which direction they are meant.</summary>
-    private static SignalData[] ReadSignals(List<JsonElement> elements, List<JsonElement> ways,
+    private static SignalData[] ReadSignals(IReadOnlyList<JsonElement> elements, List<JsonElement> ways,
         SortedDictionary<long, (double Lat, double Lon)> positions, Func<double, double, (double X, double Z)> project)
     {
         // Node id to the nodes before and after it on its track.

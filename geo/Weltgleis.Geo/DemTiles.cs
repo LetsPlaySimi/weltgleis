@@ -49,13 +49,26 @@ public sealed partial class DemTiles : IElevation
     public async Task<IReadOnlySet<(int East, int North)>> ListAsync(Downloader downloader, CancellationToken cancel)
     {
         var index = Path.Combine(Folder, "index.txt");
-        if (File.Exists(index) && DateTime.UtcNow - File.GetLastWriteTimeUtc(index) > TimeSpan.FromDays(7)) File.Delete(index);
-        await downloader.FetchAsync(_source.Index, index, cancel);
+        var old = index + ".old";
+        if (File.Exists(index) && DateTime.UtcNow - File.GetLastWriteTimeUtc(index) > TimeSpan.FromDays(7)) File.Move(index, old, true);
+        try
+        {
+            await downloader.FetchAsync(_source.Index, index, cancel);
+        }
+        catch (DownloadException) when (File.Exists(old))
+        {
+            // Without a connection the old list still does.
+            File.Move(old, index, true);
+        }
+
         _names = TileName().Matches(await File.ReadAllTextAsync(index, cancel))
             .GroupBy(m => (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value)))
             .ToDictionary(g => g.Key, g => g.First().Value);
         return _names.Keys.ToHashSet();
     }
+
+    /// <summary>The file name of a tile of the list.</summary>
+    public string FileOf((int East, int North) tile) => _names[tile];
 
     /// <summary>Downloads a tile of the list if it is not there yet.</summary>
     public async Task FetchAsync(Downloader downloader, (int East, int North) tile, CancellationToken cancel)

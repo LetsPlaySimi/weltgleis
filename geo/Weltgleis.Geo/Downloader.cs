@@ -18,7 +18,7 @@ public sealed class Downloader : IDisposable
 {
     /// <summary>The services ask every application for a name of its own.</summary>
     public const string UserAgent = "Weltgleis/0.1";
-    private const int Attempts = 4;
+    private const int Attempts = 6;
     private const long Reserve = 500_000_000; // bytes that stay free on the disk
     private static readonly TimeSpan Stalled = TimeSpan.FromSeconds(60);
 
@@ -43,18 +43,22 @@ public sealed class Downloader : IDisposable
     public Task FetchAsync(string address, string file, CancellationToken cancel) =>
         File.Exists(file) ? Task.CompletedTask : Persist(() => Continue(address, file, cancel), address, cancel);
 
-    /// <summary>Sends a form and returns the answer, which must be JSON. Overloaded servers send a web page instead.</summary>
-    public async Task<string> PostAsync(string address, Dictionary<string, string> form, CancellationToken cancel)
+    /// <summary>
+    /// Sends a form and returns the answer, which must be JSON. Overloaded servers send a web page instead; then the
+    /// next address gets its turn.
+    /// </summary>
+    public async Task<string> PostAsync(IReadOnlyList<string> addresses, Dictionary<string, string> form, CancellationToken cancel)
     {
-        var answer = "";
+        var (answer, turn) = ("", 0);
         await Persist(async () =>
         {
+            var address = addresses[turn++ % addresses.Count];
             using var response = await _http.PostAsync(address, new FormUrlEncodedContent(form), cancel);
             Check(response, address);
             answer = await response.Content.ReadAsStringAsync(cancel);
             Received += answer.Length;
             if (!answer.AsSpan().TrimStart().StartsWith("{")) throw new BusyException(response.StatusCode, null);
-        }, address, cancel);
+        }, addresses[0], cancel);
         return answer;
     }
 

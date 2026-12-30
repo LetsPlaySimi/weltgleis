@@ -39,19 +39,12 @@ public sealed class RouteLine : ILine
     /// <summary>Distance along the route where the start station is.</summary>
     public double Origin { get; private init; }
 
-    /// <summary>The route between the two default stations of the network.</summary>
+    /// <summary>The route between the two default stations of the network, by way of those in between.</summary>
     public static RouteLine Between(TrackGraph graph)
     {
-        var from = Station(graph, graph.Data.From);
-        var to = Station(graph, graph.Data.To);
         var planner = new RoutePlanner(graph);
-        var targets = Near(graph, to).ToDictionary(c => c.Point, c => 5 * c.Distance);
-
-        var starts = Near(graph, from).SelectMany(s => graph.Neighbours(s.Point)
-            .Where(next => !graph.Way(s.Point, next).Service)
-            .Select(next => (s.Point, next, 5 * s.Distance + planner.Cost(s.Point, next))));
-        var best = planner.Find(starts, p => targets.TryGetValue(p, out var c) ? c : null);
-        if (best is null) throw new InvalidOperationException($"No route from {from.Name} to {to.Name}.");
+        var best = Plan(graph, planner, graph.Data.Stops);
+        if (best is null) throw new InvalidOperationException($"No route from {graph.Data.From} to {graph.Data.To}.");
 
         var behind = new List<int> { best[1], best[0] };
         planner.Extend(behind, BehindStart);
@@ -62,6 +55,24 @@ public sealed class RouteLine : ILine
         planner.Extend(points, BeyondDestination);
         var line = new RouteLine(graph, points, destination);
         return new RouteLine(graph, points, destination) { Origin = line._distances[origin] };
+    }
+
+    /// <summary>Whether a train can call at these stations one after the other without reversing.</summary>
+    public static bool CanRun(TrackGraph graph, IReadOnlyList<string> stations) =>
+        Plan(graph, new RoutePlanner(graph), stations) is not null;
+
+    private static List<int>? Plan(TrackGraph graph, RoutePlanner planner, IReadOnlyList<string> stations)
+    {
+        var near = stations.Select(name => Near(graph, Station(graph, name))).ToList();
+        var targets = near.Skip(1).Select(points =>
+        {
+            var costs = points.ToDictionary(c => c.Point, c => 5 * c.Distance);
+            return (Func<int, double?>)(p => costs.TryGetValue(p, out var c) ? c : null);
+        }).ToList();
+        var starts = near[0].SelectMany(s => graph.Neighbours(s.Point)
+            .Where(next => !graph.Way(s.Point, next).Service)
+            .Select(next => (s.Point, next, 5 * s.Distance + planner.Cost(s.Point, next))));
+        return planner.Find(starts, targets);
     }
 
     /// <summary>Plans a new destination ahead of the train. Returns false if it cannot be reached.</summary>

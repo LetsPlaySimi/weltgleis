@@ -1,16 +1,22 @@
 using Weltgleis.Core.Network;
 using Weltgleis.Geo;
 
-if (args is ["build", var folder, var a, var b])
+if (args is ["build", var folder, var overviewFile, .. { Length: > 1 } names])
 {
-    // The same as choosing two places on the world map of the game.
-    GeoPoint Place(string text) => text.Split(',').Select(t => double.Parse(t, System.Globalization.CultureInfo.InvariantCulture))
-        .ToArray() is [var latitude, var longitude] ? new(latitude, longitude) : throw new FormatException(text);
-    var builder = new RouteBuilder(new RouteStore(Path.Combine(folder, "routes")), Path.Combine(folder, "cache"), new ServiceAddresses());
-    var clock = System.Diagnostics.Stopwatch.StartNew();
+    // The same as downloading sections and making a route in the game.
+    RailNetwork whole;
+    using (var stream = File.OpenRead(overviewFile)) whole = RailNetwork.Read(stream);
+    var stops = names.Select(n => whole.Stations.FirstOrDefault(s => s.Name == n)?.Id
+        ?? throw new ArgumentException($"There is no station called {n}.")).ToList();
+    var sections = new SectionStore(Path.Combine(folder, "network"), Path.Combine(folder, "cache", "dem"));
+    var printer = new Printer(System.Diagnostics.Stopwatch.StartNew());
     try
     {
-        var info = await builder.BuildAsync(new(Place(a), Place(b)), new Printer(clock), default);
+        var downloader = new SectionDownloader(sections, new ServiceAddresses());
+        downloader.Want(whole.Connect(stops) ?? throw new RouteException("These stations are not connected."), whole);
+        await downloader.DownloadAsync(printer, default);
+        var info = await new RouteBuilder(new RouteStore(Path.Combine(folder, "routes")), sections, new ServiceAddresses())
+            .BuildAsync(stops, printer, default);
         Console.WriteLine($"{info.Id}: {info.Name}, {info.Length / 1000:F1} km\n{info.Attribution}");
         return 0;
     }
@@ -19,6 +25,23 @@ if (args is ["build", var folder, var a, var b])
         Console.Error.WriteLine(e.Message);
         return 1;
     }
+}
+
+if (args is ["network", var target, .. var answers])
+{
+    // The overview map that comes with the game, see docs/world.md.
+    var overview = new RailNetworkBuilder();
+    foreach (var answer in answers)
+    {
+        using var stream = File.OpenRead(answer);
+        using var document = System.Text.Json.JsonDocument.Parse(stream);
+        overview.Add(document);
+    }
+    var map = overview.Build();
+    using (var file = File.Create(target)) map.Write(file);
+    Console.WriteLine($"{map.Stations.Length} stations, {map.Sections.Length} sections, "
+        + $"{map.Sections.Sum(s => s.Length) / 1000:F0} km, {new FileInfo(target).Length / 1024} KiB, map data of {map.Date}.");
+    return 0;
 }
 
 var arguments = args.ToList();
@@ -39,7 +62,8 @@ var download = arguments.Remove("--download");
 if (arguments.Count != 5 || source is null)
 {
     Console.Error.WriteLine(
-        "Usage: build <folder> <latitude,longitude> <latitude,longitude>\n"
+        "Usage: build <folder> <network.json.gz> <start> [<via> ...] <destination>\n"
+        + "   or: network <network.json.gz> <overpass.json> ...\n"
         + "   or: <overpass.json> <route.json> <route name> <from station> <to station>\n"
         + "       [--dem <folder> [--source nrw|rp] [--download] [--water <overpass.json>] [--margin <metres>]]");
     return 1;

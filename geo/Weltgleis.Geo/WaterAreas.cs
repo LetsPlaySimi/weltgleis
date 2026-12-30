@@ -15,6 +15,13 @@ public sealed class WaterAreas
     /// <summary>Reads an Overpass answer with "out geom" for natural=water ways and relations.</summary>
     public static WaterAreas FromOverpass(string json, double originLatitude, double originLongitude)
     {
+        using var map = new MapData([json]);
+        return FromElements(map.Elements, originLatitude, originLongitude);
+    }
+
+    /// <summary>The same from a list of elements, in which there may be other things than water.</summary>
+    public static WaterAreas FromElements(IEnumerable<JsonElement> elements, double originLatitude, double originLongitude)
+    {
         var result = new WaterAreas();
         Point Project(JsonElement point) => new(
             (point.GetProperty("lon").GetDouble() - originLongitude) * Math.PI / 180
@@ -26,9 +33,9 @@ public sealed class WaterAreas
             return points.Zip(points.Skip(1)).ToList();
         }
 
-        using var document = JsonDocument.Parse(json);
-        foreach (var element in document.RootElement.GetProperty("elements").EnumerateArray())
+        foreach (var element in elements)
         {
+            if (OsmImporter.IsTrack(element)) continue;
             if (element.TryGetProperty("members", out var members))
             {
                 result._areas.Add(members.EnumerateArray()

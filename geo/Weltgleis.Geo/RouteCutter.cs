@@ -5,36 +5,35 @@ namespace Weltgleis.Geo;
 /// <summary>No line can be made of the chosen places. The message is meant for the player.</summary>
 public sealed class RouteException(string message) : Exception(message);
 
-/// <summary>Finds the line between two places in a large network and keeps only what is near it.</summary>
+/// <summary>Finds the line through some stations in a larger network and keeps only what is near it.</summary>
 public static class RouteCutter
 {
-    private const double FurthestStation = 3000; // m between the chosen place and the station
-    private const double TrackAtStation = 400;   // m, the reach of RouteLine
-    private const double Beside = 300;           // m, tracks this close to the line are kept
+    private const double Beside = 300; // m, tracks this close to the line are kept
     private const double Cell = 100;
 
-    public static NetworkData Cut(NetworkData data, GeoPoint from, GeoPoint to)
+    /// <param name="stops">Numbers of the stations: start, any number on the way, destination.</param>
+    public static NetworkData Cut(NetworkData data, IReadOnlyList<long> stops)
     {
-        var running = data.Ways.Where(w => !w.Service).ToArray();
         var nodes = data.Nodes.ToDictionary(n => n.Id, n => new Point(n.X, n.Z));
-        var track = Cells(running.SelectMany(w => Along(w, nodes)), TrackAtStation);
-        var start = StationNear(data, track, from, "start");
-        var end = StationNear(data, track, to, "destination");
-        if (start.Id == end.Id) throw new RouteException($"Start and destination are both {start.Name}.");
+        var chosen = stops.Select(id => data.Stations.FirstOrDefault(s => s.Id == id)
+            ?? throw new RouteException("The downloaded map does not have one of the stations. Delete the section and download it again.")).ToList();
+        foreach (var name in chosen.DistinctBy(s => s.Id).GroupBy(s => s.Name).Where(g => g.Count() > 1))
+            throw new RouteException($"Two of the stations are called {name.Key}.");
 
         // Sidings only take time here. They come back below.
+        var names = chosen.Select(s => s.Name).ToList();
         var search = data with
         {
-            Name = $"{start.Name} – {end.Name}",
-            From = start.Name,
-            To = end.Name,
-            Ways = running,
+            Name = string.Join(" – ", names),
+            From = names[0],
+            To = names[^1],
+            Via = names.Count > 2 ? names[1..^1].ToArray() : null,
+            Ways = data.Ways.Where(w => !w.Service).ToArray(),
             // A name may occur twice, for example for the underground station below. Only the chosen one counts.
-            Stations = data.Stations.Where(s => s.Id == start.Id || s.Id == end.Id || s.Name != start.Name && s.Name != end.Name).ToArray(),
+            Stations = data.Stations.Where(s => stops.Contains(s.Id) || !names.Contains(s.Name)).ToArray(),
         };
-        if (start.Name == end.Name) throw new RouteException($"Both stations are called {start.Name}.");
-        var line = Find(search) ?? Find(search with { Ways = data.Ways })
-            ?? throw new RouteException($"No line without reversing found from {start.Name} to {end.Name}.");
+        var line = Find(new TrackGraph(search)) ?? Find(new TrackGraph(search with { Ways = data.Ways }))
+            ?? throw new RouteException(Explain(new TrackGraph(search)));
 
         var near = Cells(line.Points.Select(p => line.Graph[p]), Beside);
         bool IsNear(double x, double z) => near.Contains(CellOf(x, z));
@@ -44,16 +43,16 @@ public static class RouteCutter
         {
             Ways = ways,
             Nodes = data.Nodes.Where(n => kept.Contains(n.Id)).ToArray(),
-            Stations = search.Stations.Where(s => s.Id == start.Id || s.Id == end.Id || IsNear(s.X, s.Z)).ToArray(),
+            Stations = search.Stations.Where(s => stops.Contains(s.Id) || IsNear(s.X, s.Z)).ToArray(),
             Signals = data.Signals?.Where(s => kept.Contains(s.Id)).ToArray(),
         };
     }
 
-    private static RouteLine? Find(NetworkData data)
+    private static RouteLine? Find(TrackGraph graph)
     {
         try
         {
-            return RouteLine.Between(new TrackGraph(data));
+            return RouteLine.Between(graph);
         }
         catch (InvalidOperationException)
         {
@@ -61,13 +60,17 @@ public static class RouteCutter
         }
     }
 
-    private static StationData StationNear(NetworkData data, HashSet<(int, int)> track, GeoPoint place, string what)
+    /// <summary>Tells the player where it does not go on.</summary>
+    private static string Explain(TrackGraph graph)
     {
-        var at = Projection.ToLocal(data.OriginLatitude, data.OriginLongitude, place);
-        double Distance(StationData s) => (new Point(s.X, s.Z) - at).Length;
-        var station = data.Stations.Where(s => track.Contains(CellOf(s.X, s.Z))).MinBy(Distance);
-        return station is not null && Distance(station) <= FurthestStation ? station
-            : throw new RouteException($"There is no railway station within {FurthestStation / 1000:0} km of the {what}.");
+        var names = graph.Data.Stops;
+        for (var i = 1; i < names.Count; i++)
+            if (!RouteLine.CanRun(graph, [names[i - 1], names[i]]))
+                return $"No train can run from {names[i - 1]} to {names[i]} without changing direction on the way.";
+        for (var i = 1; i + 1 < names.Count; i++)
+            if (!RouteLine.CanRun(graph, [names[i - 1], names[i], names[i + 1]]))
+                return $"In {names[i]} the train would have to change direction. That is not possible yet. End the route there.";
+        return $"No line without changing direction found from {names[0]} to {names[^1]}.";
     }
 
     /// <summary>Places on a way no further apart than a cell. On straight track the nodes may be kilometres apart.</summary>

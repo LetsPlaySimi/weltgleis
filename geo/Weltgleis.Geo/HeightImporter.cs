@@ -8,7 +8,7 @@ public sealed class HeightImporter(IElevation elevation)
 {
     public const double GroundSpacing = 5;           // m between height samples along a way
     private const double Block = 100;                // m, resolution of "near the track"
-    private const double LargeArea = 40_000_000, HugeArea = 600_000_000; // m2, stored more and more coarsely
+    private const double LargeArea = 40_000_000, HugeArea = 4_000_000_000; // m2, stored more and more coarsely
     private const double DetailedSpacing = 2;        // m, coarser models do not show walls
 
     /// <summary>Places all over the area within the margin of the tracks, 100 m apart.</summary>
@@ -21,7 +21,9 @@ public sealed class HeightImporter(IElevation elevation)
     /// <param name="data">The network without heights.</param>
     /// <param name="water">Rivers and lakes, if known.</param>
     /// <param name="margin">How far from the tracks the landscape is measured, in metres.</param>
-    public (NetworkData Network, TerrainGrid Terrain) Import(NetworkData data, WaterAreas? water, double margin)
+    /// <param name="progress">Told how far it is, from 0 to 1.</param>
+    public (NetworkData Network, TerrainGrid Terrain) Import(NetworkData data, WaterAreas? water, double margin,
+        Action<double>? progress = null)
     {
         double? Height(double x, double z)
         {
@@ -41,8 +43,13 @@ public sealed class HeightImporter(IElevation elevation)
 
         var centre = Height(0, 0) ?? ways.SelectMany(w => w.Ground!).FirstOrDefault(h => h is not null) ?? 0;
         var origin = Math.Round(centre);
+        var row = double.NaN;
         var terrain = TerrainGrid.Create(minX, minZ, cell, columns, rows, (float)origin, (x, z) =>
-            near.Contains(((int)Math.Floor(x / Block), (int)Math.Floor(z / Block))) ? Height(x, z) : null);
+        {
+            if (z != row) progress?.Invoke(((row = z) - minZ) / (maxZ - minZ));
+            return near.Contains(((int)Math.Floor(x / Block), (int)Math.Floor(z / Block))) ? Height(x, z) : null;
+        });
+
         terrain.FillGaps();
         if (water is not null)
         {

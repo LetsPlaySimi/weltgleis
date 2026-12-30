@@ -10,18 +10,19 @@ public sealed class ElevationStore(Downloader downloader, ServiceAddresses addre
 
     /// <param name="track">The network that needs heights.</param>
     /// <param name="margin">Metres of landscape beside the tracks.</param>
+    /// <param name="planned">Told which files, relative to the folder, the choice needs, before they are fetched.</param>
     /// <param name="progress">Files that are there and files needed.</param>
-    public async Task<IElevation> PrepareAsync(NetworkData track, double margin, Action<int, int> progress,
-        CancellationToken cancel)
+    public async Task<IElevation> PrepareAsync(NetworkData track, double margin, Action<string[]> planned,
+        Action<int, int> progress, CancellationToken cancel)
     {
         var area = HeightImporter.Area(track, margin).ToList();
         var nodes = track.Nodes
             .Select(n => Projection.ToGeo(track.OriginLatitude, track.OriginLongitude, new Point(n.X, n.Z))).ToList();
-        return await DetailedAsync(area, nodes, progress, cancel) ?? await WorldwideAsync(area, progress, cancel);
+        return await DetailedAsync(area, nodes, planned, progress, cancel) ?? await WorldwideAsync(area, planned, progress, cancel);
     }
 
-    private async Task<IElevation?> DetailedAsync(List<GeoPoint> area, List<GeoPoint> nodes, Action<int, int> progress,
-        CancellationToken cancel)
+    private async Task<IElevation?> DetailedAsync(List<GeoPoint> area, List<GeoPoint> nodes, Action<string[]> planned,
+        Action<int, int> progress, CancellationToken cancel)
     {
         var parts = new List<(DemTiles Tiles, List<(int, int)> Wanted)>();
         foreach (var source in DemSource.All.Where(s => nodes.Any(s.Bounds.Contains)))
@@ -36,6 +37,7 @@ public sealed class ElevationStore(Downloader downloader, ServiceAddresses addre
         var covered = parts.SelectMany(p => p.Wanted).ToHashSet();
         if (nodes.Count(n => covered.Contains(DemTiles.TileAt(n.Latitude, n.Longitude))) < Enough * nodes.Count) return null;
 
+        planned(parts.SelectMany(p => p.Wanted.Select(t => $"{p.Tiles.Source.Id}/{p.Tiles.FileOf(t)}")).ToArray());
         var (done, total) = (0, parts.Sum(p => p.Wanted.Count));
         foreach (var (tiles, wanted) in parts)
             foreach (var tile in wanted)
@@ -49,10 +51,12 @@ public sealed class ElevationStore(Downloader downloader, ServiceAddresses addre
         return nodes.Count(n => result.Height(n.Latitude, n.Longitude) is not null) < Enough * nodes.Count ? null : result;
     }
 
-    private async Task<IElevation> WorldwideAsync(List<GeoPoint> area, Action<int, int> progress, CancellationToken cancel)
+    private async Task<IElevation> WorldwideAsync(List<GeoPoint> area, Action<string[]> planned, Action<int, int> progress,
+        CancellationToken cancel)
     {
         var own = Path.Combine(folder, "glo30");
         var names = area.Select(p => Glo30Tiles.NameOf(p.Latitude, p.Longitude)).Distinct().ToList();
+        planned(names.Select(n => $"glo30/{n}.tif").ToArray());
         for (var i = 0; i < names.Count; i++)
         {
             progress(i, names.Count);

@@ -19,11 +19,10 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         R / F          AFB target speed +/- 10 km/h (0 = off)
         PageUp / Down  direction (only at standstill)
         P parking brake   G sand   L rail condition   N next signal stop / clear
-        M map and destination   T switch (test track)   F2 real line / test track   F3 next route
-        F4 world map: make and choose routes
+        M map and destination   T switch (test track)
         C camera (right mouse button looks around, wheel zooms)
         0 ... 8        number of coaches, V electric or diesel locomotive (restarts)
-        Backspace restart   H hide help   Esc quit
+        Backspace restart   H hide help   Esc pause and main menu
         """;
 
     private readonly Label _values = new() { Position = new Vector2(16, 12) };
@@ -104,7 +103,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
             Next stop   {V("track.stop.distance"),6:0.0} m
             {LineText(V)}
             Rail        {train.RailCondition.ToString().ToLowerInvariant()}{(controls.ParkingBrake ? "   PARKING BRAKE" : "")}{(controls.Sander ? "   SAND" : "")}{(train.Leader.IsSlipping ? "   WHEEL SLIP" : "")}
-            Remote cab  {Address}
+            Remote cab  {Address}{(Job.IsBusy ? $"\nIn the background {Job.Current!.Progress.Fraction:P0}" : "")}
             """;
     }
 }

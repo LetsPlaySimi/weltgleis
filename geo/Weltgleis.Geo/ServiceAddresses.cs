@@ -14,6 +14,8 @@ public sealed record ServiceAddresses
     /// https://wiki.openstreetmap.org/wiki/Overpass_API#Public_Overpass_API_instances
     /// </summary>
     public string Overpass { get; init; } = "https://overpass.private.coffee/api/interpreter";
+    /// <summary>Asked when the first one is too busy. Welcomes applications as well.</summary>
+    public string OverpassSpare { get; init; } = "https://ovp.dresel.systems/api/interpreter";
     public string MapTiles { get; init; } = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
     public string Glo30 { get; init; } = "https://copernicus-dem-30m.s3.amazonaws.com/";
 

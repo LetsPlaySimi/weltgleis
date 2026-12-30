@@ -81,6 +81,11 @@ public sealed record NetworkData
     /// <summary>Names of the stations where a run starts and ends by default.</summary>
     public required string From { get; init; }
     public required string To { get; init; }
+    /// <summary>Names of stations that the default run passes on the way, in order.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? Via { get; init; }
+    [JsonIgnore]
+    public IReadOnlyList<string> Stops => [From, .. Via ?? [], To];
     public required NodeData[] Nodes { get; init; }
     public required WayData[] Ways { get; init; }
     public required StationData[] Stations { get; init; }

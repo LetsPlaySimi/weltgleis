@@ -6,17 +6,14 @@ using Weltgleis.Core.Terrain;
 
 namespace Weltgleis.Geo;
 
-/// <summary>Two places on the map that a route should connect.</summary>
-public sealed record RouteRequest(GeoPoint From, GeoPoint To);
-
 /// <summary>What a list of routes shows. Written last, so a route with this file is complete.</summary>
 public sealed record RouteInfo(string Id, string Name, double Length, string Attribution, double? HeightSpacing,
     GeoPoint From, GeoPoint To);
 
-/// <summary>The routes made on this computer, and the one that was interrupted.</summary>
+/// <summary>The routes made on this computer.</summary>
 public sealed class RouteStore(string folder)
 {
-    private const string InfoEnd = ".info.json", Unfinished = "unfinished.json";
+    private const string InfoEnd = ".info.json";
     private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public IReadOnlyList<RouteInfo> List() => !Directory.Exists(folder) ? [] : Directory.GetFiles(folder, "*" + InfoEnd)
@@ -56,31 +53,19 @@ public sealed class RouteStore(string folder)
         foreach (var file in new[] { InfoFile(id), NetworkFile(id), TerrainFile(id) }) File.Delete(file);
     }
 
-    /// <summary>The route whose making was interrupted, to go on with it later.</summary>
-    public RouteRequest? Interrupted
-    {
-        get => File.Exists(Path.Combine(folder, Unfinished)) ? Read<RouteRequest>(Path.Combine(folder, Unfinished)) : null;
-        set
-        {
-            Directory.CreateDirectory(folder);
-            if (value is null) File.Delete(Path.Combine(folder, Unfinished));
-            else File.WriteAllText(Path.Combine(folder, Unfinished), JsonSerializer.Serialize(value, Options));
-        }
-    }
-
     /// <summary>Bytes in a folder and everything below it.</summary>
     public static long SizeOf(string path) => !Directory.Exists(path) ? 0
         : new DirectoryInfo(path).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
 
     /// <summary>
-    /// A file name from the names of the two stations. Corrections are stored under it, so it stays the same when a
+    /// A file name from the names of the chosen stations. Corrections are stored under it, so it stays the same when a
     /// route is made again. Names without Latin letters fall back to the OpenStreetMap numbers.
     /// </summary>
     public static string IdOf(NetworkData network)
     {
         string Part(string name) => Slug(name) is { Length: > 0 } slug ? slug
             : network.Stations.First(s => s.Name == name).Id.ToString(CultureInfo.InvariantCulture);
-        return $"my-{Part(network.From)}-{Part(network.To)}";
+        return "my-" + string.Join('-', network.Stops.Select(Part));
     }
 
     private static string Slug(string name)

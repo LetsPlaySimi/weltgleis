@@ -13,6 +13,7 @@
     <EmbeddedResource Include="..\content\routes\*.json" LogicalName="routes.%(Filename).json" />
     <EmbeddedResource Include="..\content\routes\*.terrain" LogicalName="terrain.%(Filename)" />
     <EmbeddedResource Include="..\content\overrides\*.json" LogicalName="overrides.%(Filename).json" />
+    <EmbeddedResource Include="..\content\network\*.json.gz" LogicalName="network.%(Filename)" />
     <EmbeddedResource Include="..\content\signals\*.json" LogicalName="signals.%(Filename).json" />
   </ItemGroup>
 </Project>

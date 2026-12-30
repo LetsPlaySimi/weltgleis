@@ -9,12 +9,14 @@ namespace Weltgleis.Game;
 public partial class CatenaryView : Node3D
 {
     private const double Tile = 400;
+    private const float SeesMasts = 3000, SeesWires = 1200; // m
 
-    public CatenaryView(CatenaryLayout layout)
+    /// <summary>Makes the nodes tile by tile and returns how far it is, from 0 to 1.</summary>
+    public IEnumerable<double> Build(CatenaryLayout layout)
     {
         var steel = Draw.Material(new Color(0.45f, 0.48f, 0.5f), 0.6f);
-        Boxes(layout.Masts, 0.26f, steel);
-        Boxes(layout.Beams, 0.11f, steel);
+        foreach (var _ in Boxes(layout.Masts, 0.26f, steel)) yield return 0.2;
+        foreach (var _ in Boxes(layout.Beams, 0.11f, steel)) yield return 0.5;
 
         var copper = new StandardMaterial3D
         {
@@ -31,11 +33,13 @@ public partial class CatenaryView : Node3D
                 lines.AddVertex(ToVector(wire.From));
                 lines.AddVertex(ToVector(wire.To));
             }
-            AddChild(new MeshInstance3D { Mesh = lines.Commit() });
+            AddChild(new MeshInstance3D { Mesh = lines.Commit(), VisibilityRangeEnd = SeesWires });
+            yield return 0.8;
         }
     }
 
-    private void Boxes(IEnumerable<Strut> struts, float thickness, Material material)
+    /// <summary>Returns something after each tile, only to let others work in between.</summary>
+    private IEnumerable<bool> Boxes(IEnumerable<Strut> struts, float thickness, Material material)
     {
         foreach (var tile in ByTile(struts))
         {
@@ -47,7 +51,8 @@ public partial class CatenaryView : Node3D
             };
             var i = 0;
             foreach (var strut in tile) mesh.SetInstanceTransform(i++, Between(ToVector(strut.From), ToVector(strut.To), thickness));
-            AddChild(new MultiMeshInstance3D { Multimesh = mesh });
+            AddChild(new MultiMeshInstance3D { Multimesh = mesh, VisibilityRangeEnd = SeesMasts });
+            yield return true;
         }
     }
 

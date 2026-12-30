@@ -6,7 +6,7 @@ layers of corrections on top: `content/overrides/<route>.json` (shared by everyo
 
 ## Importing
 
-The easiest way is the [world map](world.md) in the game. The steps below make the built-in routes, with more control.
+The easiest way is the [Route Creator](world.md) in the game. The steps below make the built-in routes, with more control.
 
 1. Download the area from the Overpass API (south, west, north, east):
 
@@ -33,7 +33,7 @@ curl -o water.json -A weltgleis-import https://overpass.private.coffee/api/inter
   'data=[out:json][timeout:90];(way["natural"="water"](50.045,7.70,50.165,7.80);relation["natural"="water"](50.045,7.70,50.165,7.80););out geom;'
 ```
 
-Every `.json` file in `content/routes/` is built into the game. F3 switches between them, and
+Every `.json` file in `content/routes/` is built into the game and listed in the main menu, and
 `godot-mono --path game -- --route <file name without .json>` starts with a particular one.
 
 ## Heights and landscape
