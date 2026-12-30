@@ -21,21 +21,23 @@ public partial class Menu : CanvasLayer
     private readonly DownloadsPage _downloads;
     private readonly CreatorPage _creator;
     private readonly SceneryPage _scenery;
+    private readonly SettingsPage _settings;
 
     /// <param name="drive">Called with the id and the name of a route.</param>
     /// <param name="edit">The same for a route that is to be edited.</param>
     public Menu(Library library, Action<string, string> drive, Action<string, string> edit, string message)
     {
         _library = library;
-        _routes = new RoutesPage(library, drive, edit, page => Show(page switch { "downloads" => _downloads!, "scenery" => _scenery!, _ => _creator! }), message);
+        _routes = new RoutesPage(library, drive, edit, page => Show(page switch { "downloads" => _downloads!, "scenery" => _scenery!, "settings" => _settings!, _ => _creator! }), message);
         _downloads = new DownloadsPage(library, () => Show(_routes), () => Show(_creator!), ReadOverview);
         _creator = new CreatorPage(library, () => Show(_routes), drive);
         _scenery = new SceneryPage(library, () => Show(_routes));
+        _settings = new SettingsPage(library, () => Show(_routes));
     }
 
     public override void _Ready()
     {
-        foreach (var page in new Page[] { _routes, _downloads, _creator, _scenery }) AddChild(page);
+        foreach (var page in new Page[] { _routes, _downloads, _creator, _scenery, _settings }) AddChild(page);
         Show(_routes);
         if (_overview is null) ReadOverview();
         else _downloads.Overview = _overview;
@@ -43,7 +45,7 @@ public partial class Menu : CanvasLayer
 
     private void Show(Page page)
     {
-        foreach (var other in new Page[] { _routes, _downloads, _creator, _scenery })
+        foreach (var other in new Page[] { _routes, _downloads, _creator, _scenery, _settings })
         {
             other.Visible = other == page;
             other.ProcessMode = other == page ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
@@ -98,6 +100,7 @@ public partial class RoutesPage(Library library, Action<string, string> drive, A
         Column.AddChild(Button("Downloads", () => goTo("downloads")));
         Column.AddChild(Button("Route Creator", () => goTo("creator")));
         Column.AddChild(Button("Scenery", () => goTo("scenery")));
+        Column.AddChild(Button("Settings", () => goTo("settings")));
         Column.AddChild(Button("Quit", () => GetTree().Quit()));
         Map.Style = section => new RailMap.Look(Downloaded, 4);
     }

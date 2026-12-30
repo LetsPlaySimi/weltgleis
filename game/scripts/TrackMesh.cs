@@ -11,7 +11,7 @@ namespace Weltgleis.Game;
 internal sealed record TrackPiece(Vector3 Centre, Vector3[] Bed, Vector3[] BedNormals, Vector3[] Rails, Vector3[] RailNormals,
     float[] Sleepers);
 
-/// <summary>Rails, sleepers, ballast and sky: the placeholder look shared by all lines.</summary>
+/// <summary>Rails, sleepers and ballast in the plain look. <see cref="Models.TrackModel"/> has the detailed one.</summary>
 internal static class TrackMesh
 {
     private const int PieceLength = 100;                      // poses
@@ -27,30 +27,6 @@ internal static class TrackMesh
         var material = Draw.Material(colour, roughness);
         material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
         return material;
-    }
-
-    /// <summary>Sky and sun.</summary>
-    public static void AddScenery(Node3D parent)
-    {
-        parent.AddChild(new WorldEnvironment
-        {
-            Environment = new Godot.Environment
-            {
-                BackgroundMode = Godot.Environment.BGMode.Sky,
-                Sky = new Sky { SkyMaterial = new ProceduralSkyMaterial() },
-                TonemapMode = Godot.Environment.ToneMapper.Filmic,
-                FogEnabled = true,
-                FogDensity = 0.00025f,
-                FogLightColor = new Color(0.66f, 0.68f, 0.72f),
-                FogSkyAffect = 0,
-            },
-        });
-        parent.AddChild(new DirectionalLight3D
-        {
-            RotationDegrees = new Vector3(-50, 35, 0),
-            ShadowEnabled = true,
-            DirectionalShadowMaxDistance = 300,
-        });
     }
 
     /// <summary>

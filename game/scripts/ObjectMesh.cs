@@ -2,15 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
+using Weltgleis.Game.Models;
 using Weltgleis.Geo.Packs;
 
 namespace Weltgleis.Game;
 
-/// <summary>Draws the things from <see cref="ObjectCatalog"/> as plain placeholders. Sizes that are not in the catalog are estimates.</summary>
-internal sealed class ObjectMesh(NetworkData network, HeightReference heights, PackFileCache files)
+/// <summary>Draws the things from <see cref="ObjectCatalog"/> , with the same materials as the landscape. Sizes that are not in the catalog are estimates.</summary>
+internal sealed class ObjectMesh(NetworkData network, HeightReference heights, PackFileCache files, LookStyle look)
 {
+    private readonly GeoFrame _frame = GeoFrame.Of(network);
+
     /// <param name="Pick">The surface for clicking on it and for putting things on it, around the position of the node.</param>
     public sealed record Result(Node3D Node, TerrainView.Shape Pick)
     {
@@ -46,6 +50,35 @@ internal sealed class ObjectMesh(NetworkData network, HeightReference heights, P
     /// <summary>The height that an object has at a place: what it refers to, and how far above that it is.</summary>
     public double HeightAt(PackObject thing, Point at) => (thing.On == HeightBase.Rails ? heights.Rails(at) : heights.Ground(at)) + thing.Up;
 
+    /// <summary>What a thing is made of, besides its colour.</summary>
+    private static Color Finished(Color colour, string kind) => kind switch
+    {
+        "building" => SceneryMesh.Walled(colour),
+        "bench" => Skins.With(colour, Finish.Wood),
+        "stairs" or "ramp" or "block" or "platform" => Skins.With(colour, Finish.Concrete),
+        "wall" => Skins.With(colour, Finish.Stone),
+        _ => colour,
+    };
+
+    /// <summary>The random numbers of the station that a place belongs to, or of the place if there is none.</summary>
+    private Variation StationAt(Point at)
+    {
+        const double reach = 700; // m
+        var nearest = network.Stations.OrderBy(s => (new Point(s.X, s.Z) - at).Length).FirstOrDefault();
+        return nearest is not null && (new Point(nearest.X, nearest.Z) - at).Length < reach ? Variation.Of(nearest.Name) : _frame.At(at);
+    }
+
+    /// <summary>A tree that looks like those in the woods around it, or null if the country has none of this kind.</summary>
+    private Node3D? Tree(PlantKind kind, Point at, float height)
+    {
+        var ((species, variant), place) = (Stand.Choose([new Plant(at.X, at.Z, kind, height, 0, 0)], _frame, look.Trees, TreeModel.Variants)[0], _frame.At(at));
+        if (species < 0) return null;
+        var name = look.Trees[species].Species;
+        var node = TreeModel.KindOf(name, variant).Model.ToNode(TreeModel.ToLook(name, variant, (float)place.Value(5), (float)place.Value(6)));
+        node.Scale = Vector3.One * (height / TreeModel.HeightOf(name, variant));
+        return node;
+    }
+
     // ---- Things at one place
 
     private Result AtPoint(PackObject thing, ObjectKind kind)
@@ -57,14 +90,33 @@ internal sealed class ObjectMesh(NetworkData network, HeightReference heights, P
         {
             Transform = new Transform3D(new Basis(Vector3.Up, -Mathf.DegToRad((float)thing.Turn)), new Vector3((float)at.X, (float)HeightAt(thing, at), (float)at.Z)),
         };
-        var colour = new Color(kind.ColourOf(thing));
+        var colour = Finished(new Color(kind.ColourOf(thing)), kind.Id);
         var mesh = new SceneryMesh.Builder();
         var foot = thing.On == HeightBase.Ground ? InGround : 0;
         // Local X runs along the width, Z to the front.
         void Box(float x, float y, float z, float w, float h, float d, Color c) => mesh.Box(Transform3D.Identity, new Vector3(x, y, z), new Vector3(w, h, d), c);
+        // With a proper model. The boxes in the mesh are only for clicking on it.
+        Result Furnished(Action<ModelBuilder, ModelBuilder> build)
+        {
+            var (solid, glass) = (new ModelBuilder(), new ModelBuilder());
+            build(solid, glass);
+            var state = Condition.Of(_frame.At(at), StationCharacter.Of(StationAt(at), [1]).Surroundings);
+            var body = new MeshInstance3D { Mesh = solid.ToShape().ToMesh(Materials.Of("surface_long")), VisibilityRangeEnd = Graphics.Seen(1200) };
+            body.SetInstanceShaderParameter("look", LodBatch.ToLook(state));
+            node.AddChild(body);
+            if (glass.ToShape() is { Vertices.Length: > 0 } panes)
+                node.AddChild(new MeshInstance3D { Mesh = panes.ToMesh(Furniture.Pane), VisibilityRangeEnd = Graphics.Seen(600), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
+            return new(node, Turned(mesh, node));
+        }
         var seenFrom = SeenFrom;
         switch (kind.Id)
         {
+            case "shelter" when Graphics.Current.Platforms:
+                Box(0, height / 2, 0, width, height, depth, colour);
+                return Furnished((to, glass) => Furniture.Shelter(to, glass, 1, width, depth, height, colour with { A = 1 }));
+            case "bench" when Graphics.Current.Platforms:
+                Box(0, 0.45f, -0.05f, width, 0.9f, 0.5f, colour);
+                return Furnished((to, _) => Furniture.Bench(to, width, colour with { A = 1 }, rest: true));
             case "shelter":
                 Box(0, height / 2, -depth / 2, width, height, 0.08f, Glass);
                 foreach (var side in new[] { -1, 1 }) Box(side * width / 2, height / 2, 0, 0.08f, height, depth, Glass);
@@ -134,7 +186,8 @@ internal sealed class ObjectMesh(NetworkData network, HeightReference heights, P
             case "tree" or "conifer" or "bush":
                 var plant = kind.Id switch { "tree" => PlantKind.Broadleaf, "conifer" => PlantKind.Conifer, _ => PlantKind.Bush };
                 var wide = height * plant switch { PlantKind.Broadleaf => 0.6f, PlantKind.Conifer => 0.36f, _ => 1 };
-                node.AddChild(new MeshInstance3D { Mesh = SceneryMesh.Plant(plant), Scale = new Vector3(wide, height, wide), VisibilityRangeEnd = SeenFrom });
+                if (Graphics.Current.Trees && Tree(plant, at, height) is { } grown) node.AddChild(grown);
+                else node.AddChild(new MeshInstance3D { Mesh = SceneryMesh.Plant(plant), Scale = new Vector3(wide, height, wide), VisibilityRangeEnd = SeenFrom });
                 var body = new SceneryMesh.Builder();
                 body.Box(Transform3D.Identity, new Vector3(0, height * 0.55f, 0), new Vector3(wide * 0.8f, height * 0.9f, wide * 0.8f), colour);
                 return new(node, Turned(body, node));
@@ -176,11 +229,16 @@ internal sealed class ObjectMesh(NetworkData network, HeightReference heights, P
 
     private static void Building(SceneryMesh.Builder mesh, float width, float depth, float height, float roof, float foot, Color wall, Point at)
     {
-        var tiles = Roofs[(int)(Planting.Random((int)Math.Floor(at.X), (int)Math.Floor(at.Z), 30) * Roofs.Length)];
-        mesh.Box(Transform3D.Identity, new Vector3(0, (height - foot) / 2, 0), new Vector3(width, height + foot, depth), wall);
+        var tiles = Skins.With(Roofs[(int)(Planting.Random((int)Math.Floor(at.X), (int)Math.Floor(at.Z), 30) * Roofs.Length)], Finish.Tiles);
+        for (var side = 0; side < 4; side++)
+        {
+            var turn = new Basis(Vector3.Up, side * Mathf.Pi / 2);
+            var (half, out_) = side % 2 == 0 ? (width / 2, depth / 2) : (depth / 2, width / 2);
+            mesh.Wall(turn * new Vector3(-half, -foot, out_), turn * new Vector3(half, -foot, out_), height + foot, foot, wall);
+        }
         if (roof <= 0)
         {
-            mesh.Box(Transform3D.Identity, new Vector3(0, height + 0.1f, 0), new Vector3(width + 0.2f, 0.2f, depth + 0.2f), Roofs[2]);
+            mesh.Box(Transform3D.Identity, new Vector3(0, height + 0.1f, 0), new Vector3(width + 0.2f, 0.2f, depth + 0.2f), Skins.With(Roofs[2], Finish.Tar));
             return;
         }
         const float over = 0.35f; // m that the roof reaches over the walls
@@ -248,7 +306,7 @@ internal sealed class ObjectMesh(NetworkData network, HeightReference heights, P
         if (line.Count < 2) return null;
         var centre = line[line.Count / 2].At;
         var node = new Node3D { Position = new Vector3((float)centre.X, 0, (float)centre.Z) };
-        var colour = new Color(kind.ColourOf(thing));
+        var colour = Finished(new Color(kind.ColourOf(thing)), kind.Id);
         var (width, height) = (kind.Number(thing, ObjectField.Width), kind.Number(thing, ObjectField.Height));
         var mesh = new SceneryMesh.Builder();
 
@@ -284,6 +342,15 @@ internal sealed class ObjectMesh(NetworkData network, HeightReference heights, P
 
         switch (kind.Id)
         {
+            case "platform" when Graphics.Current.Platforms:
+                bool Stops(Station s, int side) => width >= 2 && heights.NearestTrack(s.At + s.Right * (side * width / 2)) is { Distance: < 2.3 };
+                // It looks like the others of its station, unless somebody has chosen a colour.
+                var station = StationAt(centre);
+                PlatformModel.Add(node, new(centre.X, 0, centre.Z), [.. line.Select(s => new PlatformModel.Section(At(s, -width / 2, 0), At(s, width / 2, 0), Stops(s, -1), Stops(s, 1)))],
+                    (float)Math.Max(thing.Up, 0), _frame, StationCharacter.Of(station, [.. look.Platform.Pavings.Select(p => p.Weight)]), look.Platform, station.Value(1),
+                    thing.Colour is null ? null : colour with { A = 1 });
+                Bar(mesh, -width / 2, width / 2, -Math.Max(thing.Up, 0) - 1, 0, colour, colour);
+                return new(node, mesh.ToShape());
             case "platform":
                 Bar(mesh, -width / 2, width / 2, -Math.Max(thing.Up, 0) - 1, 0, colour, colour * 1.1f);
                 // A white line along every edge that has a track beside it.
@@ -311,7 +378,7 @@ internal sealed class ObjectMesh(NetworkData network, HeightReference heights, P
                 Bar(strip, -width / 2, width / 2, -0.3, 0.2, colour, colour);
                 return new(node, strip.ToShape());
             default: // walls and hedges
-                Bar(mesh, -width / 2, width / 2, -InGround, height, kind.Id == "wall" ? colour * 1.2f : colour * 1.1f, colour);
+                Bar(mesh, -width / 2, width / 2, -InGround, height, (colour * (kind.Id == "wall" ? 1.2f : 1.1f)) with { A = colour.A }, colour);
                 break;
         }
         node.AddChild(new MeshInstance3D { Mesh = mesh.ToMesh(), VisibilityRangeEnd = SeenFrom });
@@ -332,7 +399,7 @@ internal sealed class ObjectMesh(NetworkData network, HeightReference heights, P
         if (triangles.Length == 0) return null; // the outline crosses itself
         var centre = new Point(corners.Average(c => c.X), corners.Average(c => c.Z));
         var node = new Node3D { Position = new Vector3((float)centre.X, 0, (float)centre.Z) };
-        var colour = thing.Colour is { } own ? new Color(own) : thing.Surface is { } surface ? SceneryMesh.ColourOf(surface) : new Color(kind.Colour!);
+        var colour = thing.Colour is { } own ? Skins.With(new Color(own), Finish.Concrete) : thing.Surface is { } surface ? SceneryMesh.ColourOf(surface) : Skins.With(new Color(kind.Colour!), Finish.Concrete);
         var mesh = new SceneryMesh.Builder();
         Vector3 On(Vector2 p) => new(p.X - (float)centre.X, (float)(HeightAt(thing, new(p.X, p.Y)) + over), p.Y - (float)centre.Z);
 

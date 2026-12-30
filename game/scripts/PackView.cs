@@ -35,7 +35,7 @@ public partial class PackView : Node3D
         }
     }
 
-    private ObjectMesh Maker(NetworkView route) => new(route.World.Network, route.Heights, _files);
+    private ObjectMesh Maker(NetworkView route) => new(route.World.Network, route.Heights, _files, route.Look);
 
     /// <summary>A thing that is not part of the pack yet, for a preview.</summary>
     internal ObjectMesh.Result? Preview(PackObject thing, NetworkView route) => Maker(route).Make(thing);

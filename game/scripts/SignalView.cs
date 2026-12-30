@@ -2,16 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Track;
+using Weltgleis.Game.Models;
 using Signal = Weltgleis.Core.Signalling.Signal;
 
 namespace Weltgleis.Game;
 
 /// <summary>
-/// Signals and speed boards as simple placeholders: a mast, dark heads with lamps, and boards with figures.
+/// Signals and speed boards. In the plain look they are a mast, dark heads with lamps, and boards with figures; SignalView.Detailed.cs
+/// has the other one.
 /// Lit lamps also get a small dot of constant size, so that they can be seen from far away like real ones.
 /// </summary>
 public partial class SignalView : Node3D
@@ -53,6 +56,12 @@ public partial class SignalView : Node3D
         IReadOnlyList<StationStyle> styles)
     {
         _rules = rules;
+        var detailed = Graphics.Current.Signals;
+        if (detailed)
+        {
+            (_look, _frame) = (LookStyle.For(platforms.Select(p => p.Platform.Country).FirstOrDefault(c => c.Length > 0) ?? "", Library.LoadLooks()), GeoFrame.Of(graph.Data));
+            AddChild(_field = new LodField());
+        }
         var hanging = new Dictionary<Signal, Support>();
         foreach (var signal in interlocking.Signals)
         {
@@ -64,10 +73,14 @@ public partial class SignalView : Node3D
         foreach (var gantry in SignalGantries.Build(interlocking.Signals.Where(s => !hanging.ContainsKey(s)).ToList(), graph))
         {
             foreach (var (signal, at) in gantry.Signals) hanging[signal] = new(at, gantry.Rail, null);
-            Build(gantry);
+            if (detailed) BuildDetailed(gantry);
+            else Build(gantry);
         }
         foreach (var signal in interlocking.Signals)
-            if (Build(signal, hanging.TryGetValue(signal, out var place) ? place : null) is { } view) _views.Add(view);
+        {
+            Support? from = hanging.TryGetValue(signal, out var place) ? place : null;
+            if ((detailed ? BuildDetailed(signal, from) : Build(signal, from)) is { } view) _views.Add(view);
+        }
     }
 
     /// <summary>The posts and the beam; the signals hang on it by themselves.</summary>

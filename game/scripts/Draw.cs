@@ -3,7 +3,7 @@ using Weltgleis.Core.Track;
 
 namespace Weltgleis.Game;
 
-/// <summary>Small helpers for building the placeholder geometry.</summary>
+/// <summary>Small helpers for building simple geometry.</summary>
 internal static class Draw
 {
     public static StandardMaterial3D Material(Color colour, float roughness = 0.8f) =>

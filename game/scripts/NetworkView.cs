@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Track;
+using Weltgleis.Game.Models;
 using Weltgleis.Geo.Packs;
 
 namespace Weltgleis.Game;
@@ -24,13 +26,19 @@ public partial class NetworkView : Node3D
         public required HeightReference Heights { get; init; }
         public required TerrainShaper Shaper { get; init; }
         public required TerrainView.Plan Terrain { get; init; }
+        public required LookStyle Look { get; init; }
+        /// <summary>The track in the plain look, or none.</summary>
         public required IReadOnlyList<TrackPiece> Track { get; init; }
+        public required TrackStream.Plan? DetailedTrack { get; init; }
         public required CatenaryLayout Catenary { get; init; }
+        public required CatenaryView.Plan? DetailedCatenary { get; init; }
         public required RoadLayout Roads { get; init; }
         public required IReadOnlyList<PlatformPiece> Platforms { get; init; }
     }
 
     private TerrainView _terrain = null!;
+    // Draws the models of everything that repeats.
+    private LodField? _field;
     private Node3D? _roads, _bridges, _stations, _walls;
 
     /// <summary>The route as it is shown now.</summary>
@@ -38,6 +46,8 @@ public partial class NetworkView : Node3D
     internal TerrainShaper Shaper { get; private set; } = null!;
     internal Planting Planting { get; private set; } = null!;
     internal HeightReference Heights { get; private set; } = null!;
+    internal GeoFrame Frame { get; private set; } = null!;
+    internal LookStyle Look { get; private set; } = null!;
     /// <summary>What was placed, one node for each pack.</summary>
     internal List<PackView> Packs { get; } = [];
 
@@ -52,12 +62,18 @@ public partial class NetworkView : Node3D
         var (graph, grid, scenery) = (world.Graph, world.Layered.Terrain, world.Layered.Scenery);
         var shaper = new TerrainShaper(grid, graph);
         var roads = new RoadLayout(scenery.Roads, graph, shaper.Height, shaper.Ground);
+        var settings = Graphics.Current;
+        var frame = GeoFrame.Of(graph.Data);
+        var look = LookOf(scenery);
+        var from = new Vector3((float)start.X, 0, (float)start.Z);
+        if (settings.Trees) TreeModel.Prepare(look.Trees.Select(t => t.Species));
         progress(0.2);
         var planting = new Planting(scenery, graph, roads);
-        var terrain = TerrainView.Prepare(grid, shaper, planting, graph, new Vector3((float)start.X, 0, (float)start.Z));
+        var terrain = TerrainView.Prepare(grid, shaper, planting, graph, look, from);
         progress(0.5);
-        var track = graph.Chains().ToList().AsParallel().AsOrdered()
+        var track = settings.Track ? [] : graph.Chains().ToList().AsParallel().AsOrdered()
             .SelectMany(chain => TrackMesh.Compute(Poses(graph, chain))).ToList();
+        var detailedTrack = settings.Track ? TrackStream.Prepare(TrackModel.Lay(graph, Poses, frame, look.Sleepers), frame, from) : null;
         progress(0.8);
         var catenary = Catenary.Build(graph);
         progress(1);
@@ -68,20 +84,29 @@ public partial class NetworkView : Node3D
             Heights = new HeightReference(shaper, graph),
             Shaper = shaper,
             Terrain = terrain,
+            Look = look,
             Track = track,
+            DetailedTrack = detailedTrack,
             Catenary = catenary,
+            DetailedCatenary = settings.Catenary ? CatenaryView.Prepare(catenary, frame, look.Masts) : null,
             Roads = roads,
             Platforms = PlatformLayout.Build(scenery.Platforms, graph)
         };
     }
+
+    /// <summary>What things look like in the country of the route. The platforms know in which one it is.</summary>
+    internal static LookStyle LookOf(Scenery scenery) => LookStyle.For(scenery.Platforms.Select(p => p.Country).FirstOrDefault(c => c.Length > 0) ?? "", Library.LoadLooks());
 
     /// <summary>Makes the nodes. Each step takes some milliseconds and returns how far it is, from 0 to 1.</summary>
     internal IEnumerable<double> Build(Plan plan)
     {
         var graph = plan.Graph;
         (World, Shaper, Planting, Heights) = (plan.World, plan.Shaper, plan.Planting, plan.Heights);
-        TrackMesh.AddScenery(this);
-        AddChild(_terrain = new TerrainView(plan.Terrain));
+        (Frame, Look) = (GeoFrame.Of(graph.Data), plan.Look);
+        Skins.SetGlobe(Frame);
+        Daylight.Add(this);
+        if (Graphics.Current.AnyDetail) AddChild(_field = new LodField());
+        AddChild(_terrain = new TerrainView(plan.Terrain, _field));
         foreach (var step in _terrain.BuildFirst()) yield return 0.3 * step;
         AddChild(new BridgeView(graph, plan.Shaper));
         yield return 0.35;
@@ -91,7 +116,7 @@ public partial class NetworkView : Node3D
         AddChild(_bridges = new RoadBridgeView(plan.Roads, plan.Shaper));
         yield return 0.45;
         Platforms = plan.Platforms;
-        AddChild(_stations = new StationView(plan.Platforms, Library.LoadStationStyles()));
+        AddChild(_stations = new StationView(plan.Platforms, Library.LoadStationStyles(), Frame));
         AddChild(_walls = new WallView(graph.Data.Walls ?? [], graph.Data.OriginHeight));
         yield return 0.5;
         for (var i = 0; i < plan.Track.Count; i++)
@@ -99,9 +124,15 @@ public partial class NetworkView : Node3D
             TrackMesh.Add(this, plan.Track[i]);
             yield return 0.5 + 0.35 * i / plan.Track.Count;
         }
+        if (plan.DetailedTrack is { } detailed)
+        {
+            var stream = new TrackStream(detailed, _field!);
+            AddChild(stream);
+            foreach (var step in stream.Build()) yield return 0.5 + 0.35 * step;
+        }
         var catenary = new CatenaryView();
         AddChild(catenary);
-        foreach (var step in catenary.Build(plan.Catenary)) yield return 0.85 + 0.15 * step;
+        foreach (var step in plan.DetailedCatenary is { } models ? catenary.Build(models, _field!) : catenary.Build(plan.Catenary)) yield return 0.85 + 0.15 * step;
 
         foreach (var station in graph.Data.Stations)
             AddChild(new Label3D
@@ -148,7 +179,7 @@ public partial class NetworkView : Node3D
         if (!ReferenceEquals(Platforms, revision.Platforms))
         {
             Platforms = revision.Platforms;
-            Replace(ref _stations, new StationView(Platforms, Library.LoadStationStyles()));
+            Replace(ref _stations, new StationView(Platforms, Library.LoadStationStyles(), Frame));
         }
         Replace(ref _walls, new WallView(World.Network.Walls ?? [], World.Network.OriginHeight));
         foreach (var pack in Packs) pack.Settle(this, revision.Places);
@@ -163,7 +194,7 @@ public partial class NetworkView : Node3D
     /// <summary>Ends the work that still goes on in the background, when the route is left.</summary>
     public void Stop() => _terrain?.Stop(); // null if opening failed
 
-    private static List<TrackPose> Poses(TrackGraph graph, List<int> chain) => chain.Select((point, i) =>
+    internal static List<TrackPose> Poses(TrackGraph graph, List<int> chain) => chain.Select((point, i) =>
     {
         var d = graph[chain[Math.Min(i + 1, chain.Count - 1)]] - graph[chain[Math.Max(i - 1, 0)]];
         var (before, after) = (chain[Math.Max(i - 1, 0)], chain[Math.Min(i + 1, chain.Count - 1)]);

@@ -1,5 +1,6 @@
 using Godot;
 using Weltgleis.Core.Network;
+using Weltgleis.Game.Models;
 
 namespace Weltgleis.Game;
 
@@ -8,25 +9,18 @@ public partial class WallView : Node3D
 {
     private const float Ledge = 3.5f; // m, covers the step in the terrain mesh behind the wall
 
-    private static readonly Color Masonry = new(0.43f, 0.37f, 0.33f);
-    private static readonly Color Coping = new(0.6f, 0.58f, 0.54f);
-    private static readonly Color Gravel = new(0.33f, 0.3f, 0.26f);
+    private static readonly Color Masonry = Skins.With(new(0.43f, 0.37f, 0.33f), Finish.Stone);
+    private static readonly Color Coping = Skins.With(new(0.6f, 0.58f, 0.54f), Finish.Concrete);
+    private static readonly Color Gravel = Skins.With(new(0.33f, 0.3f, 0.26f), Finish.Gravel);
     private static readonly Color Meadow = new(0.24f, 0.36f, 0.16f);
 
     public WallView(WallData[] walls, double originHeight)
     {
-        var material = new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            Roughness = 0.95f,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        };
         foreach (var wall in walls)
         {
             var surface = new SurfaceTool();
             surface.Begin(Mesh.PrimitiveType.Triangles);
-            surface.SetMaterial(material);
+            surface.SetMaterial(Skins.TwoSided);
             for (var i = 0; i + 1 < wall.Points.Length; i++)
                 AddPiece(surface, wall.Cut, wall.Points[i], wall.Points[i + 1], originHeight,
                     first: i == 0, last: i + 2 == wall.Points.Length);
@@ -70,6 +64,7 @@ public partial class WallView : Node3D
         foreach (var vertex in reversed ? new[] { a, c, b, a, d, c } : new[] { a, b, c, a, c, d })
         {
             surface.SetNormal(normal);
+            surface.SetUV(Skins.OnFace(normal, a, vertex));
             surface.SetColor(colour);
             surface.AddVertex(vertex);
         }
