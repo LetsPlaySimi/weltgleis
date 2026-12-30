@@ -32,7 +32,10 @@ public sealed class Library
     public ServiceAddresses Addresses { get; } = LoadAddresses();
     public MapTiles Tiles { get; }
     public PackStore Packs { get; } = new(User("packs"), User("projects"));
-    public TrainStore Trains { get; } = new(User("trains"));
+    /// <summary>Own vehicles are in my-vehicles, or in the folder after --vehicles.</summary>
+    public TrainStore Trains { get; } = new(User("trains"), Main.Option("--vehicles") ?? User("my-vehicles"));
+    public VehicleModels Models { get; } = new();
+    public SidePictures Pictures { get; } = new();
 
     public Library() => Tiles = new MapTiles(User("cache/map"), Addresses.MapTiles);
 
@@ -109,7 +112,7 @@ public sealed class Library
     public IReadOnlyList<Carriage> Find(IReadOnlyList<PlannedVehicle> plan)
     {
         var stock = plan.Count == 0 ? [] : Stock();
-        return plan.Select(p => stock.FirstOrDefault(v => v.Info.Id == p.Vehicle) is { } vehicle && vehicle.Liveries.FirstOrDefault(l => l.Id == p.Livery) is { } livery
+        return plan.Select(p => stock.FirstOrDefault(v => v.Info.Id == p.Vehicle) is { } vehicle && vehicle.Liveries.FirstOrDefault(l => l.Info.Id == p.Livery) is { } livery
             ? new Carriage(vehicle, livery, p.Turned) : null).OfType<Carriage>().ToArray();
     }
 
@@ -130,7 +133,7 @@ public sealed class Library
         const string license = "CC-BY-SA-4.0";
         return new StockVehicle(
             new() { Format = VehicleInfo.CurrentFormat, Id = id, Name = definition.Name, Description = "Comes with the game", Kind = kind, Authors = authors, License = license }, definition,
-            [new() { Format = VehicleInfo.CurrentFormat, Id = "plain", Name = "Plain", Authors = authors, License = license, Paint = new() { Body = colour, Roof = "#6b7075" } }]);
+            [new(new() { Format = VehicleInfo.CurrentFormat, Id = "plain", Name = "Plain", Authors = authors, License = license, Paint = new() { Body = colour, Roof = "#6b7075" } }, null)], null);
     }).ToArray());
 
     // ---- Signals and looks

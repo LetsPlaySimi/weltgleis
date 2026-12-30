@@ -31,6 +31,7 @@ public partial class Drive : Node3D
     private readonly TrackGraph _graph;
     private readonly IReadOnlyList<PlatformPiece> _platforms;
     private readonly IReadOnlyList<Carriage> _carriages;
+    private readonly VehicleModels _models;
     private readonly Actions _actions;
     private readonly VariableRegistry _registry = new();
     private RouteLine _route = null!;
@@ -46,8 +47,8 @@ public partial class Drive : Node3D
     private ApiServer? _api;
 
     /// <param name="graph">The network to drive on.</param>
-    internal Drive(TrackGraph graph, IReadOnlyList<PlatformPiece> platforms, IReadOnlyList<Carriage> carriages, Actions actions) =>
-        (_graph, _platforms, _carriages, _actions) = (graph, platforms, carriages, actions);
+    internal Drive(TrackGraph graph, IReadOnlyList<PlatformPiece> platforms, IReadOnlyList<Carriage> carriages, VehicleModels models, Actions actions) =>
+        (_graph, _platforms, _carriages, _models, _actions) = (graph, platforms, carriages, models, actions);
 
     public override void _Ready()
     {
@@ -72,7 +73,7 @@ public partial class Drive : Node3D
         AddChild(new CrossingView(_crossings, _graph));
         RegisterDownload();
 
-        AddChild(_trainView = new TrainView(_train, _route, _carriages));
+        AddChild(_trainView = new TrainView(_train, _route, _carriages, _models));
         AddChild(_cameras = new CameraRig(_trainView));
         AddChild(_hud = new Hud(_registry, _train, _route, _signals));
         _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals));

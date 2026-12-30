@@ -6,13 +6,13 @@ using Weltgleis.Geo.Trains;
 namespace Weltgleis.Game.Trains;
 
 /// <summary>
-/// Draws a vehicle from the side, made up from its measures and colours alone. Its front is on the left, unless it is
-/// turned. Sizes that the files do not give are typical ones, chosen by eye.
+/// Draws a vehicle from the side: the picture of its model, or something made up from its measures and colours alone. Its
+/// front is on the left, unless it is turned. Sizes that the files do not give are typical ones, chosen by eye.
 /// </summary>
 internal static class VehicleDrawing
 {
     /// <summary>Metres above the rails that a picture needs.</summary>
-    public const float Height = 5.5f;
+    public const float Height = VehicleFiles.PictureHeight;
 
     /// <summary>Behind every picture: dark wheels and white coaches both stand out from it.</summary>
     public static readonly Color Sky = new("8fa5b5");
@@ -20,10 +20,20 @@ internal static class VehicleDrawing
     private const float Floor = 1, Nose = 1.9f, Eaves = 3.5f, Top = 4.05f, Inset = 0.35f; // m
     private static readonly Color Glass = new("1c252d"), Steel = new("3c4043"), Tyre = new("17181a"), Light = new("fff3c4");
 
+    // For models whose picture is still being taken.
+    private static readonly Paint Unknown = new() { Body = "#9aa0a5", Roof = "#7d8387" };
+
     /// <param name="origin">The end on the left at the top of the rails, in pixels.</param>
     /// <param name="scale">Pixels per metre.</param>
-    public static void Draw(CanvasItem canvas, Vector2 origin, float scale, VehicleShape shape, VehicleKind kind, Paint paint, bool turned)
+    public static void Draw(CanvasItem canvas, Vector2 origin, float scale, SideView view, bool turned)
     {
+        if ((turned ? view.Right : view.Left) is { } picture)
+        {
+            var area = new Vector2((float)view.Shape.Length, Height) * scale;
+            canvas.DrawTextureRect(picture, new Rect2(origin - new Vector2(0, area.Y), area), tile: false);
+            return;
+        }
+        var (shape, kind, paint) = (view.Shape, view.Kind, view.Paint ?? Unknown);
         var (length, gear) = ((float)shape.Length, shape.RunningGear);
         var (cabInFront, cabAtRear) = (shape.Cabs != Cabs.None, shape.Cabs == Cabs.Both);
         var (body, under) = (Color.FromHtml(paint.Body), Color.FromHtml(paint.Underframe));
@@ -131,14 +141,15 @@ internal static class VehicleDrawing
 }
 
 /// <summary>A picture of one vehicle on a piece of track.</summary>
-public partial class VehiclePicture(VehicleShape shape, VehicleKind kind, Paint paint, float scale, bool turned = false) : Control
+public partial class VehiclePicture(SideView view, float scale, bool turned = false) : Control
 {
     private const float Below = 5; // pixels under the rails
 
     public override void _Ready()
     {
-        CustomMinimumSize = new Vector2((float)shape.Length * scale + 8, VehicleDrawing.Height * scale + Below);
+        CustomMinimumSize = new Vector2((float)view.Shape.Length * scale + 8, VehicleDrawing.Height * scale + Below);
         MouseFilter = MouseFilterEnum.Ignore;
+        TextureFilter = TextureFilterEnum.LinearWithMipmaps;
     }
 
     public override void _Draw()
@@ -147,6 +158,6 @@ public partial class VehiclePicture(VehicleShape shape, VehicleKind kind, Paint 
         DrawRect(new Rect2(Vector2.Zero, Size), VehicleDrawing.Sky);
         DrawRect(new Rect2(0, rail, Size.X, Below), new Color("6b655d"));
         DrawRect(new Rect2(0, rail, Size.X, 2), new Color("d5d9dc"));
-        VehicleDrawing.Draw(this, new Vector2((Size.X - (float)shape.Length * scale) / 2, rail), scale, shape, kind, paint, turned);
+        VehicleDrawing.Draw(this, new Vector2((Size.X - (float)view.Shape.Length * scale) / 2, rail), scale, view, turned);
     }
 }

@@ -17,6 +17,7 @@ namespace Weltgleis.Game;
 /// The game: shows the main menu, opens routes behind a loading screen and lets the player drive. Options after
 /// "--" skip the menu: --route ID (with --edit in the editor). It takes the train of the last time,
 /// or a test train with --coaches N, --diesel or --electric. Others: --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra or a file, for this start only),
+/// --vehicles DIR (vehicles to work on, instead of my-vehicles in the user folder), --take-pictures (of them, then quits),
 /// --showcase (see <see cref="Models.Showcase"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
 /// </summary>
 public partial class Main : Node
@@ -38,6 +39,7 @@ public partial class Main : Node
         Graphics.Apply(GetViewport());
         GD.Print("Weltgleis started."); // the export check in CI looks for this line
         if (args.Contains("--bake-trees")) _ = BakeTrees();
+        else if (args.Contains("--take-pictures")) _ = TakePictures();
         else if (args.Contains("--showcase")) Show(new Models.Showcase());
         else if (Option("--route") is { } route)
         {
@@ -51,7 +53,22 @@ public partial class Main : Node
     }
 
     // Static fields would keep them until after the engine has gone.
-    public override void _ExitTree() => Graphics.Forget();
+    public override void _ExitTree()
+    {
+        _library.Models.Clear();
+        Graphics.Forget();
+    }
+
+    /// <summary>Takes the missing pictures of own vehicles, as the train builder does.</summary>
+    private async Task TakePictures()
+    {
+        foreach (var carriage in Trains.SidePictures.Missing(_library.Stock()))
+        {
+            GD.Print($"Taking pictures: {carriage.Name}");
+            await Trains.SidePictures.Take(this, carriage);
+        }
+        GetTree().Quit();
+    }
 
     private async Task BakeTrees()
     {
@@ -128,7 +145,7 @@ public partial class Main : Node
             (_view, _name) = (view, name);
             await NextFrame();
             if (edit) StartEditor(null);
-            else StartDrive();
+            else await StartDrive();
             if (OS.GetCmdlineUserArgs().Contains("--check"))
             {
                 for (var i = 0; i < 10; i++) await NextFrame();
@@ -186,22 +203,29 @@ public partial class Main : Node
             at = pose.TranslatedLocal(new Vector3(18, 14, 35));
         }
         Show(new Editor(view, _library, at.Value.Origin, at.Value.Basis.GetEuler().Y, new Editor.Actions(
-            Drive: () => Callable.From(() => StartDrive()).CallDeferred(),
+            Drive: () => Callable.From(() => { _ = StartDrive(); }).CallDeferred(),
             Leave: () => Callable.From(() => ShowMenu("")).CallDeferred())));
     }
 
     private SignalAwaiter NextFrame() => ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
 
-    private void StartDrive()
+    private async Task StartDrive()
     {
         var graph = _view!.World.Graph;
         var args = OS.GetCmdlineUserArgs();
         var train = _train ?? _library.TestTrain(
             args.Contains("--diesel") || !args.Contains("--electric") && !RouteLine.Between(graph).HasCatenary(),
             int.TryParse(Option("--coaches"), out var coaches) ? Math.Clamp(coaches, 0, 8) : 0);
-        Show(new Drive(graph, _view.Platforms, train, new Drive.Actions(
+        if (!_library.Models.Has(train))
+        {
+            var screen = new LoadingScreen(_name);
+            Show(screen);
+            screen.Say("Getting the train ready", canSkip: false);
+            await Task.Run(() => _library.Models.Prepare(train));
+        }
+        Show(new Drive(graph, _view.Platforms, train, _library.Models, new Drive.Actions(
             // Deferred, because the drive that asks for this goes away.
-            Restart: () => Callable.From(StartDrive).CallDeferred(),
+            Restart: () => Callable.From(() => { _ = StartDrive(); }).CallDeferred(),
             ChangeTrain: () => Callable.From(ChangeTrain).CallDeferred(),
             Leave: () => Callable.From(() => ShowMenu("")).CallDeferred(),
             Edit: at => Callable.From(() => StartEditor(at)).CallDeferred())));
@@ -211,7 +235,7 @@ public partial class Main : Node
     private void ChangeTrain()
     {
         var graph = _view!.World.Graph;
-        void Drive() => Callable.From(StartDrive).CallDeferred();
+        void Drive() => Callable.From(() => { _ = StartDrive(); }).CallDeferred();
         var page = new TrainPage(_library, Drive, train =>
         {
             _train = train;

@@ -10,12 +10,12 @@ namespace Weltgleis.Game.Trains;
 /// The train from the side on a piece of track, with its front on the left. Vehicles are clicked to choose them, dragged
 /// to another place, and dropped here from the catalogue.
 /// </summary>
-public partial class TrainStrip : Control
+public partial class TrainStrip(SidePictures pictures) : Control
 {
     /// <param name="From">Its place in the train, or -1 if it comes from the catalogue.</param>
     private sealed record Load(Carriage Carriage, int From);
 
-    private const float Margin = 40, Below = 22, Smallest = 5, Largest = 21, Usual = 9; // pixels, and pixels per metre
+    private const float Margin = 40, Below = 22, Smallest = 5, Largest = 20, Usual = 9; // pixels, and pixels per metre
     private static readonly Color Choice = new(1, 0.5f, 0);
 
     // Godot can only hand over its own types, so this is what the mouse carries.
@@ -39,6 +39,7 @@ public partial class TrainStrip : Control
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         SizeFlagsVertical = SizeFlags.ExpandFill;
         FocusMode = FocusModeEnum.Click;
+        TextureFilter = TextureFilterEnum.LinearWithMipmaps;
         GetParent<Control>().Resized += Fit;
         Fit();
     }
@@ -94,10 +95,10 @@ public partial class TrainStrip : Control
     // ---- Dragging
 
     /// <summary>What a control gives to the mouse when a vehicle is dragged away from it.</summary>
-    public static Variant Take(Control from, Carriage carriage, int place = -1)
+    public static Variant Take(Control from, SidePictures pictures, Carriage carriage, int place = -1)
     {
         _load = new Load(carriage, place);
-        var picture = new VehiclePicture(VehicleShape.Of(carriage.Definition), carriage.Vehicle.Info.Kind, carriage.Livery.Paint, Usual, carriage.Turned) { Modulate = new Color(1, 1, 1, 0.85f) };
+        var picture = new VehiclePicture(pictures.Of(carriage), Usual, carriage.Turned) { Modulate = new Color(1, 1, 1, 0.85f) };
         from.SetDragPreview(picture);
         return "vehicle";
     }
@@ -105,7 +106,7 @@ public partial class TrainStrip : Control
     public override Variant _GetDragData(Vector2 at)
     {
         var place = PlaceAt(at.X);
-        return place < 0 ? default : Take(this, _train[place], place);
+        return place < 0 ? default : Take(this, pictures, _train[place], place);
     }
 
     public override bool _CanDropData(Vector2 at, Variant data)
@@ -217,7 +218,7 @@ public partial class TrainStrip : Control
                 DrawRect(frame, new Color(Choice, 0.15f));
                 DrawRect(frame, Choice, filled: false, width: 2);
             }
-            VehicleDrawing.Draw(this, new Vector2(left, rail), _scale, VehicleShape.Of(carriage.Definition), carriage.Vehicle.Info.Kind, carriage.Livery.Paint, carriage.Turned);
+            VehicleDrawing.Draw(this, new Vector2(left, rail), _scale, pictures.Of(carriage), carriage.Turned);
         }
         if (_gap >= 0) DrawRect(new Rect2(Left(_gap) - 2, rail - VehicleDrawing.Height * _scale, 4, VehicleDrawing.Height * _scale + 4), Choice);
         if (_train.Count == 0)

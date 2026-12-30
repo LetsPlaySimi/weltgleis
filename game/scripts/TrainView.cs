@@ -11,10 +11,10 @@ using Weltgleis.Geo.Trains;
 
 namespace Weltgleis.Game;
 
-/// <summary>Boxes on bogies in the colours of the liveries, plus a very rough cab in the leading vehicle.</summary>
+/// <summary>The models of the vehicles, or boxes on bogies in their colours, plus a very rough cab in the leading vehicle.</summary>
 public partial class TrainView : Node3D
 {
-    private sealed record Unit(Vehicle Vehicle, Node3D Body, Node3D[] Bogies, List<Node3D> Wheelsets);
+    private sealed record Unit(Vehicle Vehicle, Node3D Body, Node3D[] Bogies, List<Node3D> Wheelsets, bool HasModel);
 
     private readonly TrainSimulation _train;
     private readonly ILine _track;
@@ -23,7 +23,8 @@ public partial class TrainView : Node3D
     private Label3D _cabSpeed = null!;
 
     /// <param name="carriages">The vehicles of the train in the same order.</param>
-    public TrainView(TrainSimulation train, ILine track, IReadOnlyList<Carriage> carriages)
+    /// <param name="models">Has to be prepared for them.</param>
+    public TrainView(TrainSimulation train, ILine track, IReadOnlyList<Carriage> carriages, VehicleModels models)
     {
         _train = train;
         _track = track;
@@ -42,7 +43,24 @@ public partial class TrainView : Node3D
             // Turned vehicles run with their rear in front.
             var shell = new Node3D { Name = "Shell", RotationDegrees = new Vector3(0, vehicle.Turned ? 180 : 0, 0) };
             body.AddChild(shell);
-            AddShell(shell, length, vehicle.Definition.Cabs, carriage.Vehicle.Info.Kind, carriage.Livery.Paint);
+            var parts = models.Make(carriage);
+            if (parts is not null) shell.AddChild(parts.Body);
+            else AddShell(shell, length, vehicle.Definition.Cabs, carriage.Vehicle.Info.Kind, carriage.Livery.Info.Paint ?? new() { Body = "#9aa0a5", Roof = "#7d8387" });
+            if (parts is null && vehicle.Definition.Drive is { NeedsCatenary: true }) AddPantograph(shell, length, steel);
+            var unit = new Unit(vehicle, body, bogies, wheelsets, parts?.Bogies is not null);
+            _units.Add(unit);
+            if (parts?.Bogies is { } own)
+            {
+                foreach (var bogie in bogies) AddChild(bogie);
+                // The front bogie of a turned vehicle is the second one, and faces backwards.
+                for (var end = 0; end < 2; end++)
+                {
+                    bogies[vehicle.Turned ? 1 - end : end].AddChild(own[end]);
+                    if (vehicle.Turned) own[end].RotateY(Mathf.Pi);
+                }
+                wheelsets.AddRange(parts.Wheelsets);
+                continue;
+            }
 
             var radius = (float)gear.WheelDiameter / 2;
             foreach (var bogie in bogies)
@@ -68,8 +86,6 @@ public partial class TrainView : Node3D
                     }
                 }
             }
-            if (vehicle.Definition.Drive is { NeedsCatenary: true }) AddPantograph(shell, length, steel);
-            _units.Add(new Unit(vehicle, body, bogies, wheelsets));
         }
         BuildCab();
     }
@@ -100,7 +116,8 @@ public partial class TrainView : Node3D
                 Basis.LookingAt(front.Origin - rear.Origin, Vector3.Up), (front.Origin + rear.Origin) / 2);
 
             var angle = (float)(unit.Vehicle.WheelSpeed * delta / (unit.Vehicle.Definition.RunningGear.WheelDiameter / 2));
-            foreach (var wheelset in unit.Wheelsets) wheelset.RotateX(-angle);
+            // In a turned vehicle the axles point the other way.
+            foreach (var wheelset in unit.Wheelsets) wheelset.RotateX(unit.Vehicle.Turned && unit.HasModel ? angle : -angle);
         }
 
         var controls = _train.Controls;

@@ -16,7 +16,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
 {
     private const float CardScale = 7.5f; // pixels per metre
 
-    private readonly TrainStrip _strip = new();
+    private readonly TrainStrip _strip = new(library.Pictures);
     private readonly Label _route = Text(), _facts = Text(), _problem = Text(), _name = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly HFlowContainer _stock = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly OptionButton _livery = new() { FocusMode = FocusModeEnum.None };
@@ -25,6 +25,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
     private VehicleKind? _kind;
     private bool? _catenary;
     private int _visit, _lost;
+    private bool _taking;
 
     protected override void Fill()
     {
@@ -120,13 +121,36 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         var train = Library.Find(plan);
         _lost = plan.Count - train.Count;
         _strip.Show(train);
+        TakePictures();
+    }
+
+    /// <summary>Own vehicles have no pictures until somebody takes them.</summary>
+    private async void TakePictures()
+    {
+        if (_taking) return;
+        _taking = true;
+        try
+        {
+            foreach (var carriage in SidePictures.Missing(Library.Stock()))
+            {
+                await SidePictures.Take(this, carriage);
+                if (!IsInstanceValid(this)) return;
+                ShowStock();
+                _strip.QueueRedraw();
+            }
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"Pictures of vehicles: {e.Message}");
+        }
+        _taking = false;
     }
 
     private void ShowStock()
     {
         Clear(_stock);
         foreach (var vehicle in Library.Stock().Where(v => _kind is null || v.Info.Kind == _kind))
-            foreach (var livery in vehicle.Liveries) _stock.AddChild(new VehicleCard(new Carriage(vehicle, livery), CardScale, _strip.Add));
+            foreach (var livery in vehicle.Liveries) _stock.AddChild(new VehicleCard(Library.Pictures, new Carriage(vehicle, livery), CardScale, _strip.Add));
         if (_stock.GetChildCount() == 0) _stock.AddChild(new Label { Text = "Nothing of this kind on this computer yet." });
     }
 
@@ -137,8 +161,8 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         foreach (var button in _edits) button.Disabled = chosen is null;
         _livery.Visible = chosen is { Vehicle.Liveries.Count: > 1 };
         _livery.Clear();
-        foreach (var livery in chosen?.Vehicle.Liveries ?? []) _livery.AddItem(livery.Name);
-        if (chosen is not null) _livery.Select(chosen.Vehicle.Liveries.ToList().FindIndex(l => l.Id == chosen.Livery.Id));
+        foreach (var livery in chosen?.Vehicle.Liveries ?? []) _livery.AddItem(livery.Info.Name);
+        if (chosen is not null) _livery.Select(chosen.Vehicle.Liveries.ToList().FindIndex(l => l.Info.Id == chosen.Livery.Info.Id));
 
         var consist = new Consist(_strip.Train.Select(c => c.Coupled).ToArray());
         _facts.Text = consist.Vehicles.Count == 0 ? "" : $"{consist.Vehicles.Count} {(consist.Vehicles.Count == 1 ? "vehicle" : "vehicles")}, {consist.Length:0} m, {consist.Mass / 1000:0} t, "
@@ -158,7 +182,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
 }
 
 /// <summary>A vehicle in the catalogue. A click puts it at the end of the train, or it is dragged to its place.</summary>
-public partial class VehicleCard(Carriage carriage, float scale, Action<Carriage> add) : PanelContainer
+public partial class VehicleCard(SidePictures pictures, Carriage carriage, float scale, Action<Carriage> add) : PanelContainer
 {
     private readonly StyleBoxFlat _style = new() { BgColor = Usual, ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 6, ContentMarginBottom = 6 };
     private static readonly Color Usual = new(0.18f, 0.19f, 0.22f), Under = new(0.26f, 0.28f, 0.32f);
@@ -170,9 +194,9 @@ public partial class VehicleCard(Carriage carriage, float scale, Action<Carriage
         _style.SetCornerRadiusAll(4);
         var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         AddChild(column);
-        column.AddChild(new VehiclePicture(VehicleShape.Of(carriage.Definition), carriage.Vehicle.Info.Kind, carriage.Livery.Paint, scale));
+        column.AddChild(new VehiclePicture(pictures.Of(carriage), scale));
         column.AddChild(new Label { Text = carriage.Vehicle.Info.Name, MouseFilter = MouseFilterEnum.Ignore });
-        var livery = new Label { Text = carriage.Livery.Name, MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.65f) };
+        var livery = new Label { Text = carriage.Livery.Info.Name + (carriage.Vehicle.Own ? " (yours)" : ""), MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.65f) };
         livery.AddThemeFontSizeOverride("font_size", 13);
         column.AddChild(livery);
         TooltipText = carriage.Vehicle.Info.Description;
@@ -183,7 +207,7 @@ public partial class VehicleCard(Carriage carriage, float scale, Action<Carriage
     public override Variant _GetDragData(Vector2 at)
     {
         _pressed = false;
-        return TrainStrip.Take(this, carriage);
+        return TrainStrip.Take(this, pictures, carriage);
     }
 
     public override void _GuiInput(InputEvent input)

@@ -45,6 +45,7 @@ public partial class VehiclesPage(Library library, Action back) : Page(library, 
         progress.Report(new("Looking for vehicles", 0, 0));
         using var downloader = new TrainDownloader(Library.Trains, Library.Addresses);
         if (!await downloader.RefreshAsync(cancel)) return "No connection to the list of vehicles. This is what was there last time.";
+        await downloader.FetchPicturesAsync(cancel);
         var outdated = downloader.Outdated();
         await downloader.DownloadAsync(outdated, progress, cancel);
         return outdated.Count == 0 ? "" : $"Brought up to date: {string.Join(", ", outdated.Select(p => p.Vehicle.Name).Distinct())}.";
@@ -110,7 +111,7 @@ public partial class VehiclesPage(Library library, Action back) : Page(library, 
             row.AddThemeConstantOverride("separation", 16);
             // As wide as the longest, so that the names stand below each other.
             var picture = new CenterContainer { CustomMinimumSize = new Vector2(27 * PictureScale, 0) };
-            picture.AddChild(new VehiclePicture(vehicle.Shape, vehicle.Kind, livery.Paint, PictureScale));
+            picture.AddChild(new VehiclePicture(Library.Pictures.Of(Library.Trains, vehicle, livery), PictureScale));
             row.AddChild(picture);
             var there = Library.Trains.Has(vehicle.Id, livery.Id);
             var text = Text($"{livery.Name}\nby {string.Join(", ", livery.Authors)}, {(there ? "on this computer" : Bytes(livery.Size + (Library.Trains.Has(vehicle.Id) ? 0 : vehicle.Size)))}");
