@@ -98,6 +98,8 @@ public partial class CabView : Node3D
     /// <summary>At the eyes of the driver, or null if the model does not say.</summary>
     public Node3D? Eye { get; }
 
+    public bool HasKey => _cab.Controls.Any(c => c.Definition.Variable == "cab.key");
+
     /// <summary>Whether the driver sits in it. Otherwise nothing moves and nothing can be used.</summary>
     public bool Active
     {

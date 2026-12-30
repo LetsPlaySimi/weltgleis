@@ -80,6 +80,12 @@ public partial class Drive : Node3D
         WorldVariables.Register(_registry, () => DateTime.Now.TimeOfDay.TotalSeconds, () => Job.IsBusy, () => Job.Current?.Progress.Fraction ?? 0);
 
         AddChild(_trainView = new TrainView(_train, _route, _carriages, _models, _registry));
+        if (_trainView.HasKey)
+        {
+            // Parked. The driver starts with the key.
+            _train.Controls.Key = DriverKey.Out;
+            _train.Controls.ParkingBrake = true;
+        }
         AddChild(_cameras = new CameraRig(_trainView));
         AddChild(_hud = new Hud(_registry, _train, _route, _signals));
         _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals));
