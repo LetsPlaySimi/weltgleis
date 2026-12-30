@@ -40,6 +40,10 @@ The file keeps the points as they are on the map. A curve there is a row of stra
 lays an arc over each of them so that one runs into the next without a corner, and may move the points by a few
 decimetres for that (`TrackCurves`). Heights are measured along the arcs.
 
+Where the map says in which direction trains usually use a track (`railway:preferred_direction`), the route follows it.
+Elsewhere trains keep to the right if there is a second track beside theirs, or to the left if `keepLeft` is set. The
+Route Creator sets it when the tracks with a direction in the same area show left-hand running.
+
 ## Heights and landscape
 
 The heights come from DGM1, the 1 m terrain model of the German state surveys. Two states are supported:
@@ -82,7 +86,8 @@ Objects keep their OpenStreetMap id, so corrections survive a new import as long
 }
 ```
 
-`speed` is in m/s and applies to both directions. Node offsets are in metres. Signals can be corrected too, see
+`speed` is in m/s and applies to both directions. Node offsets are in metres. `"keepLeft": true` next to `ways`
+makes trains keep to the left on lines with two tracks. Signals can be corrected too, see
 [signals.md](signals.md#correcting-signals).
 
 ## What the import does not have yet

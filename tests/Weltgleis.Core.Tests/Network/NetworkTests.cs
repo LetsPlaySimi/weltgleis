@@ -66,6 +66,40 @@ public class NetworkTests
         }
     }
 
+    /// <summary>Two tracks 4 m apart from A in the west to B in the east, joined at both ends. Ways 1 (north) and 2 (south).</summary>
+    private static NetworkData DoubleTrack(int north = 0, int south = 0) => Network(
+        [
+            new(1, -300, 0), new(2, 0, 0, Switch: true), new(3, 60, -2), new(4, 3000, -2), new(5, 3060, 0, Switch: true),
+            new(6, 60, 2), new(7, 3000, 2), new(8, 3400, 0),
+        ],
+        Way(10, 1, 2), Way(1, 2, 3, 4, 5) with { Direction = north }, Way(2, 2, 6, 7, 5) with { Direction = south }, Way(11, 5, 8)) with
+    {
+        Stations = [new(1, "A", -200, 0), new(2, "B", 3300, 0)],
+    };
+
+    [Theory]
+    [InlineData("A", "B", false, 2)] // eastwards the southern track is on the right
+    [InlineData("B", "A", false, 1)]
+    [InlineData("A", "B", true, 1)]
+    [InlineData("B", "A", true, 2)]
+    public void TrainsKeepToTheirSideOfTwoTracks(string from, string to, bool keepLeft, long expected)
+    {
+        var line = RouteLine.Between(new TrackGraph(DoubleTrack() with { From = from, To = to, KeepLeft = keepLeft }));
+        Assert.Equal(expected, line.WayAt((line.Origin + line.Destination) / 2).Way.Id);
+    }
+
+    [Fact]
+    public void DirectionsOnTheMapCountMoreThanTheSide()
+    {
+        // The northern track is for running east, the southern one for running west: left-hand running.
+        var graph = new TrackGraph(DoubleTrack(north: 1, south: -1));
+        Assert.True(graph.RunsOnLeft());
+        var line = RouteLine.Between(graph);
+        Assert.Equal(1, line.WayAt((line.Origin + line.Destination) / 2).Way.Id);
+        Assert.False(new TrackGraph(DoubleTrack(north: -1, south: 1)).RunsOnLeft());
+        Assert.False(new TrackGraph(DoubleTrack()).RunsOnLeft());
+    }
+
     [Fact]
     public void ACrossingClosesBeforeTheTrainAndOpensBehindIt()
     {

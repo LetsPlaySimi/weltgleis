@@ -70,7 +70,7 @@ public sealed class RoutePlanner(TrackGraph graph)
         var way = graph.Way(a, b);
         var cost = (graph[b] - graph[a]).Length;
         if (way.Service) cost *= ServicePenalty;
-        if (way.Direction != 0 && (way.Direction > 0) != graph.IsForward(a, b)) cost *= WrongDirectionPenalty;
+        if (graph.Side.IsWrong(a, b)) cost *= WrongDirectionPenalty;
         return cost;
     }
 

@@ -32,8 +32,10 @@ public static class RouteCutter
             // A name may occur twice, for example for the underground station below. Only the chosen one counts.
             Stations = data.Stations.Where(s => stops.Contains(s.Id) || !names.Contains(s.Name)).ToArray(),
         };
-        var line = Find(new TrackGraph(search)) ?? Find(new TrackGraph(search with { Ways = data.Ways }))
-            ?? throw new RouteException(Explain(new TrackGraph(search)));
+        var graph = new TrackGraph(search);
+        if (graph.RunsOnLeft()) graph = new TrackGraph(search = search with { KeepLeft = true });
+        var line = Find(graph) ?? Find(new TrackGraph(search with { Ways = data.Ways }))
+            ?? throw new RouteException(Explain(graph));
 
         var near = Cells(line.Points.Select(p => line.Graph[p]), Beside);
         bool IsNear(double x, double z) => near.Contains(CellOf(x, z));

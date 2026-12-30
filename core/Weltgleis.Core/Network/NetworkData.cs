@@ -21,7 +21,7 @@ public sealed record WayData
     public bool Tunnel { get; init; }
     /// <summary>Yard, siding and spur tracks, which routes avoid.</summary>
     public bool Service { get; init; }
-    /// <summary>The usual running direction relative to the node order: 1, -1 or 0 for both.</summary>
+    /// <summary>The usual running direction relative to the node order: 1, -1 or 0 if the map does not say.</summary>
     public int Direction { get; init; }
     /// <summary>
     /// Height of the ground along the way in metres above sea level, evenly spaced from the first to the last
@@ -100,6 +100,9 @@ public sealed record NetworkData
     /// <summary>Metres between the heights of the terrain model if it was a coarse one, otherwise null.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? HeightSpacing { get; init; }
+    /// <summary>Whether trains keep to the left where there are two tracks. Counts where the map gives no direction.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool KeepLeft { get; init; }
     /// <summary>Names of the stations where a run starts and ends by default.</summary>
     public required string From { get; init; }
     public required string To { get; init; }
@@ -137,6 +140,7 @@ public sealed record NetworkData
     /// <summary>Applies a layer of corrections on top. Later layers win.</summary>
     public NetworkData Apply(NetworkOverrides overrides) => this with
     {
+        KeepLeft = overrides.KeepLeft ?? KeepLeft,
         Ways = Ways.Select(w => overrides.Ways.TryGetValue($"osm:way/{w.Id}", out var o) ? o.ApplyTo(w) : w).ToArray(),
         Nodes = Nodes.Select(n => overrides.Nodes.TryGetValue($"osm:node/{n.Id}", out var o)
             ? n with { X = n.X + o.East, Z = n.Z - o.North }
@@ -187,6 +191,7 @@ public sealed record SignalOverride
 /// <summary>Hand-made corrections, keyed by stable object ids such as "osm:way/123".</summary>
 public sealed record NetworkOverrides
 {
+    public bool? KeepLeft { get; init; }
     public Dictionary<string, WayOverride> Ways { get; init; } = [];
     public Dictionary<string, NodeOverride> Nodes { get; init; } = [];
     public Dictionary<string, SignalOverride> Signals { get; init; } = [];

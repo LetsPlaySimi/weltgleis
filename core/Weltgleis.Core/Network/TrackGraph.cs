@@ -32,7 +32,7 @@ public sealed class TrackGraph
 
     public TrackGraph(NetworkData data)
     {
-        Data = data;
+        (Data, Side) = (data, new RunningSide(this));
         Build(data);
         Smooth();
         _heights = HeightProfile.Solve(_points, Passages(), _neighbours, _ground, _structure, data.OriginHeight,
@@ -40,6 +40,9 @@ public sealed class TrackGraph
     }
 
     public NetworkData Data { get; }
+    internal RunningSide Side { get; }
+    /// <summary>Whether the map shows that trains keep to the left here.</summary>
+    public bool RunsOnLeft() => Side.RunsOnLeft();
     public int Count => _points.Count;
     public Point this[int point] => _points[point];
     public IReadOnlyList<int> Neighbours(int point) => _neighbours[point];

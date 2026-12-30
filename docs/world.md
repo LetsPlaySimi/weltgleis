@@ -115,6 +115,8 @@ keep them. Routes are derived from OpenStreetMap and fall under the
   wide or narrow: up to about 0.35 % for 18 km.
 - Signals only work where a rule set exists, so far for Germany. Elsewhere none are shown.
 - The sea is always at height zero, without tides. Mud flats are under water.
+- Trains keep to the right where the map does not say anything about directions, also in countries with left-hand
+  running, unless enough tracks near the route show it. See [route-format.md](route-format.md#corrections) to change it.
 - Level crossings close about 40 seconds before the train arrives at the speed limit, in every country (an estimate).
   Barriers stand on the right-hand side of the road.
 - No change of direction on the way, and no routes across the 180th meridian.
