@@ -9,7 +9,7 @@ namespace Weltgleis.Game;
 public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, Controls.Actions actions) : Node
 {
     /// <summary>Things outside the train that keys can do.</summary>
-    public sealed record Actions(Action<int> SetCoaches, Action ChangeLocomotive, Action Restart, Action ToggleMap,
+    public sealed record Actions(Action ChangeTrain, Action Restart, Action ToggleMap,
         Action HoldNextSignal, Action Escape);
 
     private const double LeverRate = 0.6; // of full travel per second
@@ -72,12 +72,10 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
                     case Key.C: cameras.Toggle(); break;
                     case Key.M: actions.ToggleMap(); break;
                     case Key.N: actions.HoldNextSignal(); break;
-                    case Key.V: actions.ChangeLocomotive(); break;
+                    case Key.V: actions.ChangeTrain(); break;
                     case Key.H: hud.ToggleHelp(); break;
                     case Key.Backspace: actions.Restart(); break;
                     case Key.Escape: actions.Escape(); break;
-                    case >= Key.Key0 and <= Key.Key8: actions.SetCoaches((int)(key.Keycode - Key.Key0)); break;
-                    case >= Key.Kp0 and <= Key.Kp8: actions.SetCoaches((int)(key.Keycode - Key.Kp0)); break;
                 }
                 break;
             case InputEventJoypadButton { Pressed: true } button:

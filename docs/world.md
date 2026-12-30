@@ -83,6 +83,9 @@ In the user folder of the game (`~/.local/share/godot/app_userdata/Weltgleis` on
 - `packs/`: downloaded [scenery packs](pack-format.md) and the settings for them. `projects/`: those made in the
   [editor](editor.md). Nothing else has a copy of `projects/` until you share them.
 
+- `trains/`: downloaded [vehicles and liveries](train-format.md), and the train you put together last (`train.json`).
+- `my-vehicles/`: vehicles that you are [working on](train-format.md#trying-it-out).
+
 ## Scenery
 
 What others have built by hand along a line comes by itself: when a route is opened, after downloading a section and
@@ -107,7 +110,8 @@ in the user folder; `{z}`, `{x}` and `{y}` stand for the tile:
   "mapTiles": "https://example.org/{z}/{x}/{y}.png",
   "glo30": "https://example.org/copernicus-dem-30m/",
   "packs": "https://example.org/packs/",
-  "packsRepository": "somebody/another-world"
+  "packsRepository": "somebody/another-world",
+  "trains": "https://example.org/trains/"
 }
 ```
 

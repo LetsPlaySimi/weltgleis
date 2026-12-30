@@ -1,6 +1,6 @@
 # Vehicle file format, version 1
 
-One JSON file per vehicle in `content/vehicles/`. Comments are allowed, unknown fields are rejected.
+The physics of one vehicle: a JSON file in `content/vehicles/`, or `physics.json` in a [vehicle to download](train-format.md). Comments are allowed, unknown fields are rejected.
 All values are SI units (kg, m, N, W, m/s).
 
 | Field | Meaning |
@@ -15,6 +15,8 @@ All values are SI units (kg, m, N, W, m/s).
 | `parkingBrakeForce` | Optional |
 | `hasWheelSlideProtection`, `hasWheelSlipProtection` | Optional, default false |
 | `adhesionUtilisation` | Optional, default 1 |
+| `cabs` | Ends it can be driven from: `none` (usual), `front` for a driving trailer, `both` |
+| `maxSpeed` | Highest speed it may run at. Optional with a `drive`, which has its own |
 | `drive` | Only for powered vehicles: `maxTractiveForce`, `maxPower`, `maxDynamicBrakeForce`, `maxDynamicBrakePower`, `forceRampRate`, `maxSpeed`, and `needsCatenary` (optional, default true; false for a diesel) |
 
 See `test-locomotive.json` for a complete example and [physics.md](physics.md) for how the values act.

@@ -16,9 +16,9 @@ public static class PackFiles
     ];
 
     /// <summary>What is wrong with a file, or nothing.</summary>
-    public static IEnumerable<string> Problems(string name, byte[] content)
+    public static IEnumerable<string> Problems(string name, byte[] content, long largest = LargestFile)
     {
-        if (content.Length > LargestFile) return [$"{name} is larger than {LargestFile / 1_000_000} MB."];
+        if (content.Length > largest) return [$"{name} is larger than {largest / 1_000_000} MB."];
         try
         {
             return Path.GetExtension(name) switch

@@ -3,6 +3,7 @@
   "format": 1,
   "name": "Test diesel locomotive",
   "runningGear": { "bogieSpacing": 10.44, "axleSpacing": 2.6, "wheelDiameter": 1.25 },
+  "cabs": "both",
   "mass": 83000,
   "length": 18.9,
   "rotatingMassFactor": 1.2,

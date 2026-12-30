@@ -493,35 +493,7 @@ internal sealed class PackFileCache(Pack pack)
     private (Node3D?, Aabb) Load(string file)
     {
         if (Read(file) is not { } content) return default;
-        var (document, state) = (new GltfDocument(), new GltfState());
-        // Without a folder, so that the model cannot ask for files beside it.
-        if (document.AppendFromBuffer(content, "", state) != Error.Ok || document.GenerateScene(state) is not { } scene) return default;
-        if (scene is not Node3D model)
-        {
-            scene.Free();
-            return default;
-        }
-        Aabb? bounds = null;
-        void Visit(Node node, Transform3D place)
-        {
-            foreach (var child in node.GetChildren())
-            {
-                // Only what can be seen: no cameras, lamps or animations.
-                if (child is not Node3D part || child is Camera3D or Light3D)
-                {
-                    node.RemoveChild(child);
-                    child.Free();
-                    continue;
-                }
-                Visit(part, place * part.Transform);
-            }
-            if (node is not MeshInstance3D { Mesh: { } mesh }) return;
-            var box = place * mesh.GetAabb();
-            bounds = bounds?.Merge(box) ?? box;
-        }
-        Visit(model, model.Transform);
-        if (bounds is { } all) return (model, all);
-        model.Free();
+        if (ModelFile.Open(content) is var (model, bounds)) return (model, bounds);
         return default;
     }
 }

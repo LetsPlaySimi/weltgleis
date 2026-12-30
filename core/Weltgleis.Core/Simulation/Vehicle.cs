@@ -4,7 +4,7 @@ using Weltgleis.Core.Vehicles;
 namespace Weltgleis.Core.Simulation;
 
 /// <summary>One vehicle of a train and its current state.</summary>
-public sealed class Vehicle(VehicleDefinition definition)
+public sealed class Vehicle(VehicleDefinition definition, bool turned = false)
 {
     /// <summary>
     /// Retarding force per kilogram of braked weight at full cylinder pressure, in N/kg. Calibrated so that a
@@ -13,6 +13,8 @@ public sealed class Vehicle(VehicleDefinition definition)
     public const double BrakeForcePerBrakedKilogram = 0.78;
 
     public VehicleDefinition Definition { get; } = definition;
+    /// <summary>Whether its rear end is in front.</summary>
+    public bool Turned { get; } = turned;
     public BrakeMode Mode { get; set; } = BrakeMode.P;
     public Distributor Distributor { get; } = new();
 
@@ -22,6 +24,8 @@ public sealed class Vehicle(VehicleDefinition definition)
     public double CylinderPressure { get; internal set; }
     public double TractiveForce { get; internal set; }     // N, positive towards increasing distance
     public double DynamicBrakeForce { get; internal set; } // N, always positive
+    /// <summary>What is asked of the motors in N: ramped, positive for traction and negative for the electric brake.</summary>
+    internal double DriveForce { get; set; }
     /// <summary>Circumferential speed of the wheels in m/s. Differs from the train speed when slipping or sliding.</summary>
     public double WheelSpeed { get; internal set; }
     public bool IsSlipping { get; internal set; }

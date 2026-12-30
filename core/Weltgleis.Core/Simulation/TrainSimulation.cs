@@ -5,11 +5,11 @@ using Weltgleis.Core.Vehicles;
 namespace Weltgleis.Core.Simulation;
 
 /// <summary>What keeps the motors from pulling. The numbers are part of the API.</summary>
-public enum TractionLock { None = 0, NeutralDirection = 1, NoCatenary = 2, ParkingBrake = 3, TrainBrake = 4 }
+public enum TractionLock { None = 0, NeutralDirection = 1, NoCatenary = 2, ParkingBrake = 3, TrainBrake = 4, NoDrive = 5 }
 
 /// <summary>
-/// A train as a rigid chain of vehicles on a line. The first vehicle leads. Runs with a fixed internal
-/// time step, so results do not depend on the frame rate.
+/// A train as a rigid chain of vehicles on a line. The first vehicle leads, and all vehicles with a drive
+/// follow its lever. Runs with a fixed internal time step, so results do not depend on the frame rate.
 /// </summary>
 public sealed class TrainSimulation
 {
@@ -27,13 +27,17 @@ public sealed class TrainSimulation
     private readonly ITrackProfile _track;
     private readonly BrakePipe _pipe;
     private double _pending;
-    private double _force; // drive force requested from the motors, ramped, N
     private double _directPressure;
     private double _afbIntegral; // lever travel the AFB has learnt it needs on this gradient
 
     public TrainSimulation(IEnumerable<VehicleDefinition> consist, ITrackProfile track, double position = 0)
+        : this(consist.Select(definition => new CoupledVehicle(definition)), track, position)
     {
-        _vehicles = consist.Select(definition => new Vehicle(definition)).ToArray();
+    }
+
+    public TrainSimulation(IEnumerable<CoupledVehicle> consist, ITrackProfile track, double position = 0)
+    {
+        _vehicles = consist.Select(v => new Vehicle(v.Definition, v.Turned)).ToArray();
         if (_vehicles.Length == 0) throw new ArgumentException("A train needs at least one vehicle.");
         _track = track;
         Position = position;
@@ -50,7 +54,14 @@ public sealed class TrainSimulation
     public DriverControls Controls { get; } = new();
     public IReadOnlyList<Vehicle> Vehicles => _vehicles;
     public Vehicle Leader => _vehicles[0];
+    /// <summary>The vehicle whose motors the displays show: the first with a drive, which is not the leader behind a driving trailer.</summary>
+    public Vehicle Motor => _vehicles.FirstOrDefault(v => v.Definition.Drive is not null) ?? Leader;
     public RailCondition RailCondition { get; set; }
+
+    /// <summary>What all motors together pull, in N, positive towards increasing distance.</summary>
+    public double TractiveForce => _vehicles.Sum(v => v.TractiveForce);
+    /// <summary>What all electric brakes together hold, in N, always positive.</summary>
+    public double DynamicBrakeForce => _vehicles.Sum(v => v.DynamicBrakeForce);
 
     public double Length { get; }
     public double Mass => _vehicles.Sum(v => v.Definition.Mass);
@@ -62,11 +73,16 @@ public sealed class TrainSimulation
 
     /// <summary>The first reason why there would be no traction now, whatever the lever says.</summary>
     public TractionLock TractionLock =>
-        Leader.Definition.Drive is { NeedsCatenary: true } && !_track.IsElectrifiedAt(Position - Leader.Offset) ? TractionLock.NoCatenary
+        _vehicles.All(v => v.Definition.Drive is null) ? TractionLock.NoDrive
+        : !_vehicles.Any(HasSupply) ? TractionLock.NoCatenary
         : Controls.ParkingBrake ? TractionLock.ParkingBrake
         : Leader.PipePressure < TractionLockoutPressure ? TractionLock.TrainBrake
         : Controls.Reverser == 0 ? TractionLock.NeutralDirection
         : TractionLock.None;
+
+    /// <summary>Whether a vehicle has motors and power for them.</summary>
+    private bool HasSupply(Vehicle vehicle) => vehicle.Definition.Drive is { } drive
+        && (!drive.NeedsCatenary || _track.IsElectrifiedAt(Position - vehicle.Offset));
 
     public void SetBrakeMode(BrakeMode mode)
     {
@@ -92,7 +108,7 @@ public sealed class TrainSimulation
         var directTarget = Math.Clamp(Controls.DirectBrake, 0, 1) * Distributor.MaxCylinderPressure;
         var directRate = Distributor.MaxCylinderPressure / 1.5 * TimeStep;
         _directPressure += Math.Clamp(directTarget - _directPressure, -directRate, directRate);
-        UpdateDriveForce();
+        UpdateDriveForces();
 
         var condition = Adhesion.ConditionFactor(RailCondition, Controls.Sander);
         var driving = 0.0;  // forces with a direction: motors and gravity
@@ -108,13 +124,13 @@ public sealed class TrainSimulation
 
             var traction = 0.0;
             var dynamicBrake = 0.0;
-            if (ReferenceEquals(vehicle, Leader) && definition.Drive is not null)
+            if (definition.Drive is not null)
             {
-                if (_force > 0) traction = _force * Controls.Reverser;
-                if (_force < 0) dynamicBrake = -_force * Math.Min(1, Math.Abs(Speed) / DynamicBrakeFadeSpeed);
+                if (vehicle.DriveForce > 0) traction = vehicle.DriveForce * Controls.Reverser;
+                if (vehicle.DriveForce < 0) dynamicBrake = -vehicle.DriveForce * Math.Min(1, Math.Abs(Speed) / DynamicBrakeFadeSpeed);
             }
 
-            // Air brake. On the powered vehicle the electric brake replaces as much of it as it can.
+            // Air brake. On powered vehicles the electric brake replaces as much of it as it can.
             var automatic = vehicle.Distributor.CylinderPressure / Distributor.MaxCylinderPressure * vehicle.FullBrakeForce;
             var friction = Math.Max(0, automatic - dynamicBrake);
             var cylinder = friction / vehicle.FullBrakeForce * Distributor.MaxCylinderPressure;
@@ -171,11 +187,9 @@ public sealed class TrainSimulation
         SetSpeed(0);
     }
 
-    /// <summary>Follows the combined lever with the ramp rate and the force and power limits of the drive.</summary>
-    private void UpdateDriveForce()
+    /// <summary>Every drive follows the combined lever with its own ramp rate and force and power limits.</summary>
+    private void UpdateDriveForces()
     {
-        var drive = Leader.Definition.Drive;
-        if (drive is null) return;
         var lever = Math.Clamp(Controls.CombinedLever, -1, 1);
         // With the AFB on, the lever only limits the traction; the AFB may also use the electric brake.
         if (Controls.AfbSpeed > 0 && lever >= 0)
@@ -189,21 +203,27 @@ public sealed class TrainSimulation
         }
         else
             _afbIntegral = 0;
+
         var v = Math.Abs(Speed);
-        var target = 0.0;
-        if (lever > 0 && TractionLock == TractionLock.None && v < drive.MaxSpeed)
-            target = lever * drive.MaxTractiveForce;
-        else if (lever < 0)
-            target = lever * drive.MaxDynamicBrakeForce;
+        var free = TractionLock == TractionLock.None;
+        foreach (var vehicle in _vehicles)
+        {
+            if (vehicle.Definition.Drive is not { } drive) continue;
+            var target = 0.0;
+            if (lever > 0 && free && v < drive.MaxSpeed && HasSupply(vehicle))
+                target = lever * drive.MaxTractiveForce;
+            else if (lever < 0)
+                target = lever * drive.MaxDynamicBrakeForce;
 
-        var step = drive.ForceRampRate * TimeStep;
-        _force += Math.Clamp(target - _force, -step, step);
+            var step = drive.ForceRampRate * TimeStep;
+            var force = vehicle.DriveForce + Math.Clamp(target - vehicle.DriveForce, -step, step);
 
-        // The power limit applies at once, not through the ramp.
-        var speed = Math.Max(v, 0.1);
-        _force = Math.Clamp(_force,
-            -Math.Min(drive.MaxDynamicBrakeForce, drive.MaxDynamicBrakePower / speed),
-            Math.Min(drive.MaxTractiveForce, drive.MaxPower / speed));
+            // The power limit applies at once, not through the ramp.
+            var speed = Math.Max(v, 0.1);
+            vehicle.DriveForce = Math.Clamp(force,
+                -Math.Min(drive.MaxDynamicBrakeForce, drive.MaxDynamicBrakePower / speed),
+                Math.Min(drive.MaxTractiveForce, drive.MaxPower / speed));
+        }
     }
 
     private void UpdateWheels(Vehicle vehicle, double excessTraction, bool locking)

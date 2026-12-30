@@ -29,6 +29,9 @@ passenger locomotive that also runs on the line to Sylt [5]. At the wheel it has
 an estimate for generator, motors and auxiliaries. Its electric brake (150 kN, 1500 kW), force ramp, resistance and
 braked weights are estimates too; the last two are those of the electric locomotive scaled with the mass.
 
+All vehicles with a drive in a train follow the same lever, each within its own limits and only where it has power. The
+driver sits in the first vehicle, which may be a driving trailer without motors.
+
 There is no traction without an overhead line (except for the diesel), with the parking brake or the train brake
 applied, or with the direction in neutral. `loco.traction_lock` says which of these it is.
 
@@ -71,8 +74,8 @@ from 120 km/h in about 1000 m [4].
 ## Electric brake and other brakes
 
 - The electric brake is limited by force and power and fades out below 1.5 m/s (estimate).
-- It **replaces** the locomotive's air brake as far as it can (blending).
-- The direct brake acts on the locomotive only; the parking brake holds with a fixed force.
+- It **replaces** the air brake of its locomotive as far as it can (blending).
+- The direct brake acts on the leading vehicle only; the parking brake holds with a fixed force.
 - There is no traction while the brake pipe is below 4.5 bar or the parking brake is applied (estimate).
 
 ## Height of the track
@@ -115,7 +118,7 @@ vehicle data sheets) is still open.
 - Track gradient and curvature change abruptly; buffer stops just halt the train.
 - Curve radius comes from the smoothed map geometry and is approximate.
 - The train is rigid: no play or springs in the couplers.
-- Only the first vehicle is powered.
+- Several locomotives share the lever perfectly: no delay on the way to the rear one, no limit on the current they draw together.
 - Brake reservoirs never run empty, so repeated braking cannot exhaust the brake.
 - No two-stage high-speed braking in position R, no magnetic track brake, no load-dependent braking.
 - Motors do not overheat; tunnels do not add air resistance.

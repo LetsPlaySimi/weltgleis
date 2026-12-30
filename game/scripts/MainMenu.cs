@@ -1,14 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Weltgleis.Core.Network;
+using Weltgleis.Game.Trains;
 using Weltgleis.Geo;
 
 namespace Weltgleis.Game;
-
-/// <summary>The train for the next drive.</summary>
-/// <param name="Diesel">Null takes the electric locomotive wherever there is an overhead line all the way.</param>
-public sealed record TrainChoice(int Coaches = 0, bool? Diesel = null);
 
 /// <summary>What the game shows at the start: the routes, and the way to the downloads and the route creator.</summary>
 public partial class Menu : CanvasLayer
@@ -22,30 +21,54 @@ public partial class Menu : CanvasLayer
     private readonly CreatorPage _creator;
     private readonly SceneryPage _scenery;
     private readonly SettingsPage _settings;
+    private readonly VehiclesPage _vehicles;
+    private readonly TrainPage _train;
+    private readonly Page[] _pages;
+    // The route that a train is being put together for.
+    private (string Id, string Name)? _next;
 
-    /// <param name="drive">Called with the id and the name of a route.</param>
-    /// <param name="edit">The same for a route that is to be edited.</param>
-    public Menu(Library library, Action<string, string> drive, Action<string, string> edit, string message)
+    /// <param name="drive">Called with the id and the name of a route and the train for it.</param>
+    /// <param name="edit">Called with the id and the name of a route that is to be edited.</param>
+    public Menu(Library library, Action<string, string, IReadOnlyList<Carriage>> drive, Action<string, string> edit, string message)
     {
         _library = library;
-        _routes = new RoutesPage(library, drive, edit, page => Show(page switch { "downloads" => _downloads!, "scenery" => _scenery!, "settings" => _settings!, _ => _creator! }), message);
+        _routes = new RoutesPage(library, ChooseTrain, edit, page => Show(page switch
+        {
+            "downloads" => _downloads!,
+            "vehicles" => _vehicles!,
+            "scenery" => _scenery!,
+            "settings" => _settings!,
+            _ => _creator!,
+        }), message);
         _downloads = new DownloadsPage(library, () => Show(_routes), () => Show(_creator!), ReadOverview);
-        _creator = new CreatorPage(library, () => Show(_routes), drive);
+        _creator = new CreatorPage(library, () => Show(_routes), ChooseTrain);
         _scenery = new SceneryPage(library, () => Show(_routes));
         _settings = new SettingsPage(library, () => Show(_routes));
+        // Back to the train, if that is where the player came from.
+        _vehicles = new VehiclesPage(library, () => Show(_next is null ? _routes : _train!));
+        _train = new TrainPage(library, () => Show(_routes), train => drive(_next!.Value.Id, _next.Value.Name, train), () => Show(_vehicles));
+        _pages = [_routes, _downloads, _creator, _scenery, _settings, _vehicles, _train];
     }
 
     public override void _Ready()
     {
-        foreach (var page in new Page[] { _routes, _downloads, _creator, _scenery, _settings }) AddChild(page);
+        foreach (var page in _pages) AddChild(page);
         Show(_routes);
         if (_overview is null) ReadOverview();
         else _downloads.Overview = _overview;
     }
 
+    private void ChooseTrain(string id, string name)
+    {
+        _next = (id, name);
+        Show(_train);
+        _train.SetRoute(name, () => RouteLine.Between(new TrackGraph(_library.LoadNetwork(id))).HasCatenary());
+    }
+
     private void Show(Page page)
     {
-        foreach (var other in new Page[] { _routes, _downloads, _creator, _scenery, _settings })
+        if (page == _routes) _next = null;
+        foreach (var other in _pages)
         {
             other.Visible = other == page;
             other.ProcessMode = other == page ? ProcessModeEnum.Inherit : ProcessModeEnum.Disabled;
@@ -71,9 +94,6 @@ public partial class Menu : CanvasLayer
 public partial class RoutesPage(Library library, Action<string, string> drive, Action<string, string> edit, Action<string> goTo, string message)
     : Page(library, "Weltgleis")
 {
-    /// <summary>Kept for the next visit.</summary>
-    public static TrainChoice Train { get; set; } = new();
-
     private VBoxContainer _list = null!;
 
     protected override void Fill()
@@ -83,21 +103,8 @@ public partial class RoutesPage(Library library, Action<string, string> drive, A
         _list = AddList();
 
         Column.AddChild(new HSeparator());
-        var locomotive = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        foreach (var name in new[] { "Locomotive to suit the line", "Electric locomotive", "Diesel locomotive" }) locomotive.AddItem(name);
-        locomotive.Selected = Train.Diesel switch { null => 0, false => 1, true => 2 };
-        locomotive.ItemSelected += i => Train = Train with { Diesel = i switch { 1 => false, 2 => true, _ => null } };
-        var coaches = new OptionButton { FocusMode = FocusModeEnum.None };
-        for (var i = 0; i <= 8; i++) coaches.AddItem(i switch { 0 => "no coaches", 1 => "1 coach", _ => $"{i} coaches" });
-        coaches.Selected = Train.Coaches;
-        coaches.ItemSelected += i => Train = Train with { Coaches = (int)i };
-        var train = new HBoxContainer();
-        train.AddChild(locomotive);
-        train.AddChild(coaches);
-        Column.AddChild(train);
-
-        Column.AddChild(new HSeparator());
         Column.AddChild(Button("Downloads", () => goTo("downloads")));
+        Column.AddChild(Button("Vehicles", () => goTo("vehicles")));
         Column.AddChild(Button("Route Creator", () => goTo("creator")));
         Column.AddChild(Button("Scenery", () => goTo("scenery")));
         Column.AddChild(Button("Settings", () => goTo("settings")));

@@ -1,0 +1,90 @@
+# Vehicles to download, version 1
+
+The vehicles that players can download live in [weltgleis-trains](https://github.com/LetsPlaySimi/weltgleis-trains).
+A vehicle is a 3D model with textures. The text files beside it only say what a model cannot: what it is called, how heavy
+and strong it is, and who made it.
+
+```
+vehicles/class-101/
+  model.glb                    the 3D model with its textures inside
+  vehicle.json                 name, kind, authors, licence
+  physics.json                 mass, brakes, drive and measures, see vehicle-format.md
+  liveries/
+    wb-traffic-red/
+      livery.json              name, authors, licence
+      left.png, right.png      made by the game
+    another-one/
+      livery.json
+      textures/paint.png       takes the place of the texture of the material "paint"
+      left.png, right.png
+```
+
+A livery without `textures/` shows the model as it is. A livery with textures replaces the colours of the materials that
+its files are called after (`.png`, `.jpg` or `.webp`). So a new livery needs no 3D program, only a repainted picture.
+
+## Making a model in Blender
+
+1. **Size and place:** units are metres. The vehicle lies along the Y axis with its **front towards -Y** (what "front view" shows).
+   The origin is in the middle of the vehicle, **Z = 0 is the top of the rails**. The length over buffers is that in `physics.json`.
+2. **Bogies:** two empties or objects called `bogie_front` and `bogie_rear`, with everything that belongs to a bogie as their children.
+   Their distance is `bogieSpacing` in `physics.json`. The game turns them in curves.
+3. **Wheelsets:** objects in the bogies whose names begin with `axle`, such as `axle_1`. Their origin is in the middle of the axle, and
+   the game rolls them. Without any of these names the whole model stays rigid, on simple bogies of the game.
+4. **Materials:** Principled BSDF with pictures for base colour, normal, roughness and metallic. Call the one that liveries change
+   `paint` or the like: small letters, digits, `-` and `_`. Glass can be transparent (alpha).
+5. **Pantographs** are part of the body. The contact wire is 5.5 m above the rails.
+6. **Export:** File > Export > glTF 2.0, format *glTF Binary (.glb)*, "+Y Up" on, compression (Draco) off.
+
+At most 150 000 triangles, 4096 pixels for the side of a texture and 40 MB. Usually 20 000 to 60 000 triangles and textures of 2048 or
+4096 pixels are enough, since the vehicle may be in the train ten times. The game makes simpler versions for the distance, compresses
+the textures for the graphics card and shrinks them according to the settings; nobody has to do that by hand.
+
+## Trying it out
+
+Put the folder of the vehicle into `my-vehicles/` in the [user folder](world.md#where-things-are-stored), or start the game
+with `-- --vehicles <folder with vehicles>`. It appears first in the train builder, marked "yours", and takes the place of a
+downloaded one with the same id.
+
+The train builder also makes `left.png` and `right.png`, the pictures from the side, whenever the model or a texture is newer than they
+are. `godot-mono --path game -- --vehicles <folder> --take-pictures` does only that.
+
+`dotnet run --project tools/Weltgleis.Packs -- check-trains <folder>` finds what would keep a vehicle from being published, for example a
+model in centimetres or without a second bogie.
+
+## vehicle.json
+
+```json
+{
+  "format": 1,
+  "id": "class-101",
+  "name": "Class 101",
+  "description": "Electric locomotive for fast passenger trains, built from 1996",
+  "kind": "locomotive",
+  "authors": ["Somebody"],
+  "license": "CC-BY-SA-4.0",
+  "source": "https://example.org/the-original-model"
+}
+```
+
+- `id` is the name of the folder: small letters, digits and hyphens. The same goes for liveries.
+- `kind` is `locomotive`, `coach` or `wagon`. A driving trailer is a coach with `"cabs": "front"` in `physics.json`.
+- `license` is `CC-BY-SA-4.0`, `CC-BY-4.0` or `CC0-1.0`.
+- `source` says where the model is from if it is not your own work. It can be left out.
+
+`livery.json` has `format`, `id`, `name`, `authors`, `license` and `source` in the same way.
+
+## Vehicles without a model yet
+
+As a stand-in, a vehicle may have no `model.glb`. Then every `livery.json` has a `paint`, and the game draws a box in these
+colours: `body`, `roof`, `underframe`, `bands` (stripes with `from`, `to` in metres above the rails and `colour`), `text` and `textColour`.
+With a model there is no `paint`.
+
+## How vehicles get to the players
+
+1. A pull request in weltgleis-trains is checked by a GitHub Action, and a person looks at it.
+2. Another action runs `Weltgleis.Packs build-trains`. It makes an archive of each vehicle with its model (`<vehicle>-<hash>.zip`)
+   and of each livery (`<vehicle>.<livery>-<hash>.zip`), puts the pictures from the left beside them, writes an `index.json`, and uploads
+   all of it to the release `trains`.
+3. "Vehicles" in the main menu reads the index and shows everything in it with a picture. A livery is downloaded together with
+   its vehicle, unless that is there already. Archives with another hash than in the index are thrown away.
+4. Opening the page also updates what is on the computer, and deletes what is gone from the index.

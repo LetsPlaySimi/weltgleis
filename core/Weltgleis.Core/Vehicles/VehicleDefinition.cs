@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Weltgleis.Core.Vehicles;
 
@@ -24,6 +25,9 @@ public sealed record BrakeWeights(double G, double P, double R);
 /// <summary>Two bogies with two axles each. Lengths in metres.</summary>
 public sealed record RunningGear(double BogieSpacing, double AxleSpacing, double WheelDiameter);
 
+/// <summary>The ends of a vehicle that it can be driven from.</summary>
+public enum Cabs { None, Front, Both }
+
 /// <summary>Everything the simulation knows about a vehicle. Loaded from JSON, all values in SI units.</summary>
 public sealed record VehicleDefinition
 {
@@ -43,12 +47,19 @@ public sealed record VehicleDefinition
     public double AdhesionUtilisation { get; init; } = 1;
     public Drive? Drive { get; init; }
     public required RunningGear RunningGear { get; init; }
+    public Cabs Cabs { get; init; }
+    /// <summary>What the vehicle is allowed to run in m/s. Can be left out for vehicles with a drive, which has its own.</summary>
+    public double? MaxSpeed { get; init; }
+
+    [JsonIgnore]
+    public double? TopSpeed => MaxSpeed ?? Drive?.MaxSpeed;
 
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
-        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
     };
 
     public static VehicleDefinition FromJson(string json)
@@ -59,6 +70,11 @@ public sealed record VehicleDefinition
             throw new JsonException($"{vehicle.Name}: unsupported vehicle format {vehicle.Format}.");
         if (vehicle.Mass <= 0 || vehicle.Length <= 0 || vehicle.RotatingMassFactor < 1)
             throw new JsonException($"{vehicle.Name}: mass and length must be positive, rotatingMassFactor at least 1.");
+        if (vehicle.RunningGear.BogieSpacing <= 0 || vehicle.RunningGear.AxleSpacing <= 0 || vehicle.RunningGear.WheelDiameter <= 0
+            || vehicle.RunningGear.BogieSpacing >= vehicle.Length)
+            throw new JsonException($"{vehicle.Name}: the running gear does not fit the vehicle.");
+        if (vehicle.MaxSpeed <= 0 || vehicle.Drive is { MaxSpeed: <= 0 } or { MaxPower: <= 0 } or { MaxTractiveForce: <= 0 })
+            throw new JsonException($"{vehicle.Name}: speed, power and tractive force must be positive.");
         return vehicle;
     }
 }

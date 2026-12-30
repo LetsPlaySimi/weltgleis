@@ -3,6 +3,7 @@
   "format": 1,
   "name": "Test freight wagon",
   "runningGear": { "bogieSpacing": 11, "axleSpacing": 1.8, "wheelDiameter": 0.92 },
+  "maxSpeed": 33.3,
   "mass": 80000,
   "length": 16,
   "rotatingMassFactor": 1.04,

@@ -21,7 +21,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         P parking brake   G sand   L rail condition   N next signal stop / clear
         M map and destination
         C camera (right mouse button looks around, wheel zooms)
-        0 ... 8        number of coaches, V electric or diesel locomotive (restarts)
+        V change the train (starts again)
         Backspace restart   H hide help   Esc pause and main menu
         """;
 
@@ -71,10 +71,11 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     /// <summary>Says why nothing happens when the driver asks for traction in vain.</summary>
     private string NoTraction() => train.Controls.CombinedLever <= 0 ? "" : train.TractionLock switch
     {
-        TractionLock.NoCatenary => "   NO TRACTION: no overhead line here (V = diesel)",
+        TractionLock.NoCatenary => "   NO TRACTION: no overhead line here (V = other train)",
         TractionLock.ParkingBrake => "   NO TRACTION: parking brake (P)",
         TractionLock.TrainBrake => "   NO TRACTION: train brake applied (A)",
         TractionLock.NeutralDirection => "   NO TRACTION: direction neutral (PageUp)",
+        TractionLock.NoDrive => "   NO TRACTION: no locomotive (V = other train)",
         _ => "",
     };
 
@@ -88,16 +89,16 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         var afb = controls.AfbSpeed > 0 ? $"{V("cab.afb.speed_kmh"):0} km/h" : "off";
 
         _values.Text = $"""
-            Train       {(train.Leader.Definition.Drive!.NeedsCatenary ? "electric" : "diesel")} loco + {train.Vehicles.Count - 1} coaches, {train.Mass / 1000:0} t, {train.Length:0} m
+            Train       {train.Leader.Definition.Name}{(train.Vehicles.Count > 1 ? $" + {train.Vehicles.Count - 1}" : "")}, {train.Mass / 1000:0} t, {train.Length:0} m
             Speed       {V("loco.speed_kmh"),6:0.0} km/h    AFB {afb}
             Lever       {controls.CombinedLever,6:+0.00;-0.00;0.00}         {direction}
-            Traction    {V("loco.traction_force") / 1000,6:0} kN      E-brake {V("loco.dynamic_brake_force") / 1000:0} kN{NoTraction()}
+            Traction    {V("train.traction_force") / 1000,6:0} kN      E-brake {V("train.dynamic_brake_force") / 1000:0} kN{NoTraction()}
             Train brake {brake}
             Pipe        {V("loco.brake.pipe_pressure"),6:0.00} bar     Cylinder {V("loco.brake.cylinder_pressure"):0.00} bar
             Gradient    {V("track.gradient_permille"),6:0;-0;0} ‰
             Next stop   {V("track.stop.distance"),6:0.0} m
             {LineText(V)}
-            Rail        {train.RailCondition.ToString().ToLowerInvariant()}{(controls.ParkingBrake ? "   PARKING BRAKE" : "")}{(controls.Sander ? "   SAND" : "")}{(train.Leader.IsSlipping ? "   WHEEL SLIP" : "")}
+            Rail        {train.RailCondition.ToString().ToLowerInvariant()}{(controls.ParkingBrake ? "   PARKING BRAKE" : "")}{(controls.Sander ? "   SAND" : "")}{(V("loco.wheel_slip") != 0 ? "   WHEEL SLIP" : "")}
             Remote cab  {Address}{(Job.IsBusy ? $"\nIn the background {Job.Current!.Progress.Fraction:P0}" : "")}
             """;
     }

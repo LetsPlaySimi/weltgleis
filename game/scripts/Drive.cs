@@ -11,6 +11,7 @@ using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
+using Weltgleis.Game.Trains;
 
 namespace Weltgleis.Game;
 
@@ -22,14 +23,15 @@ public partial class Drive : Node3D
 {
     /// <summary>Starting again from the beginning, with the same or another train, and going back to the menu.</summary>
     /// <param name="Edit">Opens the editor at a place.</param>
-    public sealed record Actions(Action<TrainChoice> Restart, Action Leave, Action<Transform3D> Edit);
+    public sealed record Actions(Action Restart, Action ChangeTrain, Action Leave, Action<Transform3D> Edit);
 
     // Stays the same for every drive, so a paired device can reconnect.
     private static readonly string PairingCode = ApiServer.NewPairingCode();
 
     private readonly TrackGraph _graph;
     private readonly IReadOnlyList<PlatformPiece> _platforms;
-    private readonly TrainChoice _choice;
+    private readonly IReadOnlyList<Carriage> _carriages;
+    private readonly VehicleModels _models;
     private readonly Actions _actions;
     private readonly VariableRegistry _registry = new();
     private RouteLine _route = null!;
@@ -45,20 +47,17 @@ public partial class Drive : Node3D
     private ApiServer? _api;
 
     /// <param name="graph">The network to drive on.</param>
-    internal Drive(TrackGraph graph, IReadOnlyList<PlatformPiece> platforms, TrainChoice choice, Actions actions) =>
-        (_graph, _platforms, _choice, _actions) = (graph, platforms, choice, actions);
+    internal Drive(TrackGraph graph, IReadOnlyList<PlatformPiece> platforms, IReadOnlyList<Carriage> carriages, VehicleModels models, Actions actions) =>
+        (_graph, _platforms, _carriages, _models, _actions) = (graph, platforms, carriages, models, actions);
 
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
         _route = RouteLine.Between(_graph);
 
-        var diesel = _choice.Diesel ?? !_route.HasCatenary();
-        var consist = new[] { Library.Vehicle(diesel ? "test-diesel" : "test-locomotive") }
-            .Concat(Enumerable.Repeat(Library.Vehicle("test-coach"), _choice.Coaches)).ToArray();
-        var length = consist.Sum(v => v.Length);
+        var length = _carriages.Sum(c => c.Definition.Length);
         // Centred at the start station.
-        _train = new TrainSimulation(consist, _route, Math.Max(_route.Origin + length / 2, length + 10));
+        _train = new TrainSimulation(_carriages.Select(c => c.Coupled), _route, Math.Max(_route.Origin + length / 2, length + 10));
         _train.Controls.Reverser = 1;
 
         TrainVariables.Register(_registry, _train);
@@ -74,15 +73,14 @@ public partial class Drive : Node3D
         AddChild(new CrossingView(_crossings, _graph));
         RegisterDownload();
 
-        AddChild(_trainView = new TrainView(_train, _route));
+        AddChild(_trainView = new TrainView(_train, _route, _carriages, _models));
         AddChild(_cameras = new CameraRig(_trainView));
         AddChild(_hud = new Hud(_registry, _train, _route, _signals));
         _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals));
         _hud.AddChild(_pause = PauseMenu());
         AddChild(_controls = new Controls(_registry, _cameras, _hud, new Controls.Actions(
-            SetCoaches: count => _actions.Restart(_choice with { Coaches = count }),
-            ChangeLocomotive: () => _actions.Restart(_choice with { Diesel = !diesel }),
-            Restart: () => _actions.Restart(_choice),
+            ChangeTrain: _actions.ChangeTrain,
+            Restart: _actions.Restart,
             ToggleMap: () => _map.Toggle(),
             HoldNextSignal: () =>
             {
@@ -136,7 +134,8 @@ public partial class Drive : Node3D
         foreach (var (text, action) in new (string, Action)[]
                  {
                      ("Continue", () => shade.Visible = false),
-                     ("Start again", () => _actions.Restart(_choice)),
+                     ("Start again", _actions.Restart),
+                     ("Change the train", _actions.ChangeTrain),
                      ("Edit the surroundings", () => _actions.Edit(_trainView.LeadBody.GlobalTransform.TranslatedLocal(new Vector3(14, 12, 30)))),
                      ("Main menu", _actions.Leave),
                      ("Quit", () => GetTree().Quit()),
