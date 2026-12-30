@@ -22,6 +22,8 @@ public partial class NetworkView : Node3D
         public required TerrainView.Plan Terrain { get; init; }
         public required IReadOnlyList<TrackPiece> Track { get; init; }
         public required CatenaryLayout Catenary { get; init; }
+        public required IReadOnlyList<Road> Roads { get; init; }
+        public required IReadOnlyList<PlatformPiece> Platforms { get; init; }
     }
 
     private TerrainView? _terrain;
@@ -40,7 +42,16 @@ public partial class NetworkView : Node3D
         progress(0.8);
         var catenary = Catenary.Build(graph);
         progress(1);
-        return new Plan { Graph = graph, Shaper = shaper, Terrain = terrain, Track = track, Catenary = catenary };
+        return new Plan
+        {
+            Graph = graph,
+            Shaper = shaper,
+            Terrain = terrain,
+            Track = track,
+            Catenary = catenary,
+            Roads = scenery.Roads,
+            Platforms = PlatformLayout.Build(scenery.Platforms, graph)
+        };
     }
 
     /// <summary>Makes the nodes. Each step takes some milliseconds and returns how far it is, from 0 to 1.</summary>
@@ -55,6 +66,9 @@ public partial class NetworkView : Node3D
         AddChild(new TunnelView(graph, plan.Shaper));
         yield return 0.4;
         AddChild(new CrossingRoadView(graph, plan.Shaper));
+        AddChild(new RoadBridgeView(plan.Roads, graph, plan.Shaper));
+        yield return 0.45;
+        AddChild(new StationView(plan.Platforms, Library.LoadStationStyles()));
         AddChild(new WallView(graph.Data.Walls ?? [], graph.Data.OriginHeight));
         yield return 0.5;
         for (var i = 0; i < plan.Track.Count; i++)

@@ -23,13 +23,28 @@ public sealed class LandReader(double originLatitude, double originLongitude)
     private readonly List<Point> _trees = [];
     private readonly List<(Point At, double Radius)> _places = [];
     private readonly HashSet<(string, long)> _seen = [];
+    private readonly List<Road> _roads = [];
+    private readonly List<(AreaShape? Shape, List<Point> Line, double Width, string Tracks, double Height, bool? Covered)> _platforms = [];
+    private readonly List<AreaShape> _roofs = [];
+    private readonly List<(Point At, string Code)> _countries = [];
 
     /// <summary>Adds an Overpass answer with "out geom". What was in an earlier one already is skipped.</summary>
     public void Add(string answer)
     {
         using var document = JsonDocument.Parse(answer);
+        Point? station = null;
         foreach (var element in document.RootElement.GetProperty("elements").EnumerateArray())
+        {
+            // The country of a station comes right after it, and the same one many times.
+            if (OsmImporter.Type(element) == "country")
+            {
+                if (station is { } at && OsmImporter.Tag(element, "ISO3166-1") is { Length: 2 } code) _countries.Add((at, code));
+                continue;
+            }
+            station = OsmImporter.Type(element) == "node" && OsmImporter.Tag(element, "railway") is "station" or "halt"
+                ? WaterAreas.Project(element, originLatitude, originLongitude) : null;
             if (_seen.Add((OsmImporter.Type(element), element.GetProperty("id").GetInt64()))) Add(element);
+        }
     }
 
     private void Add(JsonElement element)
@@ -43,8 +58,17 @@ public sealed class LandReader(double originLatitude, double originLongitude)
             else if (Tag("place") is "town" or "village") _places.Add((Project(element), Village));
             else if (Tag("place") is "hamlet") _places.Add((Project(element), Hamlet));
         }
+        else if (Tag("railway") == "platform" || Tag("public_transport") == "platform" && Tag("train") == "yes")
+        {
+            var line = element.TryGetProperty("geometry", out var course) ? course.EnumerateArray().Select(Project).ToList() : [];
+            _platforms.Add((AreaShape.Read(element, Project), line, Number(Tag("width")) ?? LinePlatform, Tag("ref") ?? Tag("local_ref") ?? "",
+                Number(Tag("height")) is < 1.5 and var height ? height : 0,
+                Tag("covered") switch { null => (bool?)null, "no" => false, _ => true }));
+        }
+        else if (Tag("highway") is { } highway) AddRoad(element, highway, Tag, Project);
         else if (Tag("building") is { } building)
         {
+            if (building is "roof" or "train_station" && AreaShape.Read(element, Project) is { } roof) _roofs.Add(roof);
             if (building is not ("no" or "roof" or "carport" or "bridge" or "ruins" or "construction" or "tent")
                 && Tag("location") != "underground" && AreaShape.Read(element, Project) is { } shape)
                 AddBuilding(shape, building, Tag);
@@ -97,6 +121,149 @@ public sealed class LandReader(double originLatitude, double originLongitude)
             _ => (LandCover?)null,
         };
     }
+
+    // ---- Roads and platforms
+
+    private void AddRoad(JsonElement way, string kind, Func<string, string?> tag, Func<JsonElement, Point> project)
+    {
+        if (kind is "platform" or "corridor" or "construction" or "proposed" or "abandoned" or "razed" or "elevator" or "bus_stop"
+                or "raceway" or "via_ferrata" or "no"
+            || tag("tunnel") is not (null or "no") || tag("indoor") is not (null or "no") || tag("footway") is "sidewalk" or "crossing"
+            || !way.TryGetProperty("geometry", out var geometry)) return;
+        if (tag("area") == "yes")
+        {
+            if (AreaShape.Read(way, project) is { } square) _areas.Add((square, LandCover.Works, square.Size()));
+            return;
+        }
+        var course = geometry.EnumerateArray().Where(p => p.ValueKind == JsonValueKind.Object).Select(project).ToList();
+        if (course.Count < 2) return;
+        var surface = kind is "path" or "footway" or "steps" or "bridleway" or "cycleway" ? RoadSurface.Path
+            : CrossingReader.IsUnpaved(way, kind) ? RoadSurface.Gravel : RoadSurface.Asphalt;
+        _roads.Add(new(course, CrossingReader.Width(way, kind), surface, tag("bridge") is not (null or "no")));
+    }
+
+    /// <summary>
+    /// Bridges are often cut into several ways, some of them above the tracks. Put together again, both ends stand on
+    /// solid ground.
+    /// </summary>
+    private static List<Road> JoinBridges(IEnumerable<Road> roads)
+    {
+        var (result, bridges) = (new List<Road>(), new LinkedList<Road>());
+        foreach (var road in roads)
+        {
+            if (road.Bridge) bridges.AddLast(road);
+            else result.Add(road);
+        }
+        static bool Same(Point a, Point b) => (a - b).Length < 0.05;
+        while (bridges.First is { } first)
+        {
+            bridges.RemoveFirst();
+            var course = first.Value.Course.ToList();
+            var width = first.Value.Width;
+            for (var grown = true; grown;)
+            {
+                grown = false;
+                for (var node = bridges.First; node is not null && !grown; node = node.Next)
+                {
+                    var other = node.Value.Course;
+                    // A path beside the road is a bridge of its own, also when they meet at the end.
+                    if (Math.Abs(node.Value.Width - width) > 2.5) continue;
+                    if (Same(course[^1], other[0])) course.AddRange(other.Skip(1));
+                    else if (Same(course[^1], other[^1])) course.AddRange(other.Reverse().Skip(1));
+                    else if (Same(course[0], other[^1])) course.InsertRange(0, other.SkipLast(1));
+                    else if (Same(course[0], other[0])) course.InsertRange(0, other.Skip(1).Reverse());
+                    else continue;
+                    bridges.Remove(node);
+                    grown = true;
+                }
+            }
+            result.Add(first.Value with { Course = course });
+        }
+        return result;
+    }
+
+    private IEnumerable<Road> RoadsNear(Func<Point, bool> isNear)
+    {
+        foreach (var road in JoinBridges(_roads))
+        {
+            if (road.Bridge)
+            {
+                if (road.Course.Any(isNear)) yield return road;
+                continue;
+            }
+            // Long roads are kept only as far as they stay near the line.
+            var piece = new List<Point>();
+            foreach (var (a, b) in road.Course.Zip(road.Course.Skip(1)))
+            {
+                var steps = (int)Math.Ceiling((b - a).Length / 50);
+                for (var i = 0; i < steps; i++)
+                {
+                    var (from, to) = (a + (b - a) * ((double)i / steps), a + (b - a) * ((i + 1.0) / steps));
+                    if (isNear(from) || isNear(to))
+                    {
+                        if (piece.Count == 0) piece.Add(from);
+                        // Straight on, the point before is not needed.
+                        else if (i > 0 && piece.Count > 1) piece.RemoveAt(piece.Count - 1);
+                        piece.Add(to);
+                    }
+                    else if (piece.Count > 0)
+                    {
+                        yield return road with { Course = piece };
+                        piece = [];
+                    }
+                }
+            }
+            if (piece.Count > 1) yield return road with { Course = piece };
+        }
+    }
+
+    private List<Platform> Platforms(NetworkData network, Func<Point, bool> isNear)
+    {
+        var found = new List<(List<(Point Left, Point Right)> Cuts, string Station, string Tracks, double Height, bool? Covered)>();
+        foreach (var (shape, line, width, tracks, height, covered) in _platforms)
+        {
+            var cuts = shape is not null && Box(shape.Outline) is var (_, _, _, turn) ? shape.CutsAlong(turn, PlatformStep, Stairs)
+                : shape is null && line.Count > 1 ? Widen(line, width) : [];
+            if (cuts.Count < 2 || !cuts.Any(c => isNear(c.Left))) continue;
+            var middle = cuts[cuts.Count / 2].Left;
+            var station = network.Stations.Select(s => (s.Name, Away: (new Point(s.X, s.Z) - middle).Length))
+                .Where(s => s.Away < StationReach).OrderBy(s => s.Away).Select(s => s.Name).FirstOrDefault() ?? "";
+            found.Add((cuts, station, tracks, height, covered));
+        }
+        return found.Select(p =>
+        {
+            var (from, to) = (0.0, 0.0);
+            var under = Enumerable.Range(0, p.Cuts.Count).Where(i => (p.Cuts[i].Left + p.Cuts[i].Right) * 0.5 is var m && _roofs.Any(r => r.Contains(m))).ToList();
+            var large = found.Count(o => o.Station == p.Station) >= LargeStation && p.Cuts.Count * PlatformStep > 150;
+            if (p.Covered == false) (from, to) = (0, 0);
+            else if (under.Count > 1) (from, to) = ((double)under[0] / (p.Cuts.Count - 1), (double)under[^1] / (p.Cuts.Count - 1));
+            else if (p.Covered == true || large) (from, to) = p.Cuts.Count * PlatformStep < 80 ? (0, 1) : (0.25, 0.75);
+            var at = p.Cuts[p.Cuts.Count / 2].Left;
+            var country = _countries.Count == 0 ? "" : _countries.MinBy(c => (c.At - at).Length).Code;
+            return new Platform(p.Station, p.Tracks, country, p.Height, from, to, p.Cuts.Select(c => c.Left).ToList(), p.Cuts.Select(c => c.Right).ToList());
+        }).ToList();
+    }
+
+    /// <summary>A platform that is only a line on the map.</summary>
+    private static List<(Point Left, Point Right)> Widen(List<Point> line, double width)
+    {
+        var result = new List<(Point, Point)>();
+        foreach (var (a, b) in line.Zip(line.Skip(1)))
+        {
+            var length = (b - a).Length;
+            if (length < 0.5) continue;
+            var forward = (b - a) * (1 / length);
+            var side = new Point(-forward.Z, forward.X) * (width / 2);
+            var steps = (int)Math.Ceiling(length / PlatformStep);
+            for (var i = result.Count == 0 ? 0 : 1; i <= steps; i++)
+                if (a + (b - a) * ((double)i / steps) is var p) result.Add((p - side, p + side));
+        }
+        return result;
+    }
+
+    private const double PlatformStep = 5, LinePlatform = 3, Stairs = 8; // m, stairs down are holes in a platform
+    private const double StationReach = 700;                 // m from a platform to the point of its station
+    private const int LargeStation = 3;                      // with so many platforms, some roof is likely (estimate)
 
     private void AddRow(List<Point> points)
     {
@@ -202,7 +369,10 @@ public sealed class LandReader(double originLatitude, double originLongitude)
 
         const double block = 100;
         var near = HeightImporter.Corridor(network, KeptBeside).ToHashSet();
-        bool IsNear(Point p) => near.Contains(((int)Math.Floor(p.X / block), (int)Math.Floor(p.Z / block)));
+        var beside = HeightImporter.Corridor(network, RoadsBeside).ToHashSet();
+        static (int, int) BlockOf(Point p) => ((int)Math.Floor(p.X / block), (int)Math.Floor(p.Z / block));
+        bool IsNear(Point p) => near.Contains(BlockOf(p));
+        bool IsBeside(Point p) => beside.Contains(BlockOf(p));
 
         var buildings = _buildings.Where(b => IsNear(new(b.X, b.Z))).ToList();
         var taken = buildings.Select(b => CoarseCell(new(b.X, b.Z))).ToHashSet();
@@ -241,7 +411,11 @@ public sealed class LandReader(double originLatitude, double originLongitude)
                     buildings.Add(new(place.X, place.Z, 10 + 4 * chance, 9, street, chance < 0.7 ? 2 * Storey : Storey + 0.5, 3.8, BuildingUse.House));
                 }
 
-        return new Scenery(terrain.MinX, terrain.MinZ, cell, columns, rows, cover, buildings, _trees.Where(IsNear).ToList());
+        return new Scenery(terrain.MinX, terrain.MinZ, cell, columns, rows, cover, buildings, _trees.Where(IsNear).ToList())
+        {
+            Roads = RoadsNear(IsBeside).ToList(),
+            Platforms = Platforms(network, IsBeside),
+        };
 
         IEnumerable<Point> Around(Point at, double radius)
         {
@@ -252,6 +426,7 @@ public sealed class LandReader(double originLatitude, double originLongitude)
     }
 
     private const double KeptBeside = 900; // m beside the tracks, as far as the game builds its landscape
+    private const double RoadsBeside = 300; // m, further away houses and trees hide them
     private const double Coarse = 40;
     private static (int, int) CoarseCell(Point p) => ((int)Math.Floor(p.X / Coarse), (int)Math.Floor(p.Z / Coarse));
 }

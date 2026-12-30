@@ -1,0 +1,10 @@
+// How stations look in Germany. See docs/route-format.md.
+{
+  "format": 1,
+  "name": "Germany",
+  "countries": ["DE"],
+  // The usual height of new platforms; many old ones are lower (38 or 55 cm). Used where the map has no height.
+  "platformHeight": 0.76,
+  // White on dark blue. The shade is an estimate.
+  "sign": { "background": "#123f8c", "text": "#ffffff" }
+}

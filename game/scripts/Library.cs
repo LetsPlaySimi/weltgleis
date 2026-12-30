@@ -114,6 +114,12 @@ public sealed class Library
         .Select(n => SignalRules.FromJson(Text(n)))
         .ToArray());
 
+    public static IReadOnlyList<StationStyle> LoadStationStyles() => typeof(Library).Assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith("stations."))
+        .Order(StringComparer.Ordinal)
+        .Select(n => StationStyle.FromJson(Text(n)))
+        .ToArray();
+
     private static Stream Stream(string name) =>
         typeof(Library).Assembly.GetManifestResourceStream(name) ?? throw new FileNotFoundException(name);
 

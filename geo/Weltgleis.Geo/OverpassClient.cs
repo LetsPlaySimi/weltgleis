@@ -10,10 +10,10 @@ public sealed class OverpassClient(Downloader downloader, ServiceAddresses addre
     /// Counts up when a section needs more than before. Those downloaded earlier then get what they lack: up to
     /// <see cref="MapContent"/> it is the map of the railway, after that the land beside it.
     /// </summary>
-    public const int SectionContent = 3, MapContent = 2;
+    public const int SectionContent = 4, MapContent = 2;
 
     // All distances in metres.
-    private const int Tracks = 350, Nodes = 500, Water = 1000, AtTheEnds = 1200, Buildings = 600, Land = 1000;
+    private const int Tracks = 350, Nodes = 500, Water = 1000, AtTheEnds = 1200, Buildings = 600, Land = 1000, Roads = 300, Platforms = 200;
     private const double LandPiece = 8000; // of the line in one question about the land, because towns are large
     private const double Course = 60; // so far the course in a question may be off, to keep it short
 
@@ -77,6 +77,20 @@ public sealed class OverpassClient(Downloader downloader, ServiceAddresses addre
             + Areas("[\"leisure\"~\"^(park|golf_course|garden|pitch)$\"]", Land)
             + $"way[\"natural\"=\"tree_row\"](around:{Land},{course});node[\"natural\"=\"tree\"](around:{Land},{course});"
             + $"node[\"place\"~\"^(town|village|hamlet)$\"](around:{Land},{course}););out geom qt;", cancel);
+    }
+
+    /// <summary>
+    /// Roads and platforms beside a piece of the line, and the stations each followed by the country it is in, as an
+    /// element of the type "country".
+    /// </summary>
+    public Task<string> RoadsAsync(IReadOnlyList<GeoPoint> piece, CancellationToken cancel)
+    {
+        var course = Places(RailNetworkBuilder.Simplify([.. piece], Course));
+        string Areas(string filter) => $"way{filter}(around:{Platforms},{course});relation{filter}[\"type\"=\"multipolygon\"](around:{Platforms},{course});";
+        return AskAsync($"way[\"highway\"](around:{Roads},{course});out geom qt;("
+            + Areas("[\"railway\"=\"platform\"]") + Areas("[\"public_transport\"=\"platform\"][\"train\"=\"yes\"]") + ");out geom qt;"
+            + $"node[\"railway\"~\"^(station|halt)$\"](around:{Nodes},{course})->.all;foreach.all->.s(.s out body;.s is_in->.a;"
+            + "area.a[\"admin_level\"=\"2\"][\"ISO3166-1\"];convert country ::id=id(),\"ISO3166-1\"=t[\"ISO3166-1\"];out tags;);", cancel);
     }
 
     private static string Places(IEnumerable<GeoPoint> points) => string.Join(',', points.SelectMany(p => new[] { p.Latitude, p.Longitude })

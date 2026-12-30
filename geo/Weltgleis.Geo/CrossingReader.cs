@@ -73,7 +73,6 @@ internal sealed class CrossingReader
         var tags = ids.Select(id => crossings[id]).ToList();
         bool Any(string key, params string[] values) => tags.Any(t => OsmImporter.Tag(t, key) is { } v && values.Contains(v));
         var kind = OsmImporter.Tag(way, "highway")!;
-        var surface = OsmImporter.Tag(way, "surface");
         var barrier = Any("crossing:barrier", "full", "double_half", "gate", "gates") ? "full"
             : Any("crossing:barrier", "half", "yes") ? "half" : null;
         return new CrossingData
@@ -82,7 +81,7 @@ internal sealed class CrossingReader
             Nodes = ids,
             Road = road.Select(p => new[] { Math.Round(p.X, 2), Math.Round(p.Z, 2) }).ToArray(),
             Width = Width(way, kind),
-            Unpaved = surface is null ? kind == "track" : surface is not ("asphalt" or "concrete" or "paved" or "paving_stones" or "sett"),
+            Unpaved = IsUnpaved(way, kind),
             Barrier = barrier,
             // Often only the barrier is on the map, and those that move by themselves come with lights.
             Crosses = Any("crossing:saltire", "yes") || Any("railway", "level_crossing") && !Any("crossing:saltire", "no"),
@@ -127,8 +126,11 @@ internal sealed class CrossingReader
         return next;
     }
 
+    internal static bool IsUnpaved(JsonElement way, string kind) => OsmImporter.Tag(way, "surface") is { } surface
+        ? surface is not ("asphalt" or "concrete" or "paved" or "paving_stones" or "sett") : kind == "track";
+
     /// <summary>In metres. Where the map does not say, usual values for the kind of road (estimates).</summary>
-    private static double Width(JsonElement way, string kind)
+    internal static double Width(JsonElement way, string kind)
     {
         double Number(string key) => double.TryParse(OsmImporter.Tag(way, key), NumberStyles.Float, CultureInfo.InvariantCulture, out var v) ? v : 0;
         if (Number("width") is >= 1 and <= 30 and var width) return width;

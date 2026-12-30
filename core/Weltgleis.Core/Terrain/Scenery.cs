@@ -22,14 +22,32 @@ public enum BuildingUse : byte { House, Block, Hall, Shed, Church }
 public readonly record struct Building(double X, double Z, double Width, double Depth, double Turn, double Height, double Roof,
     BuildingUse Use);
 
+/// <summary>Stored in files like the land cover.</summary>
+public enum RoadSurface : byte { Asphalt, Gravel, Path }
+
+/// <summary>A road or path near the tracks. The width is in metres.</summary>
+public sealed record Road(IReadOnlyList<Point> Course, double Width, RoadSurface Surface, bool Bridge);
+
 /// <summary>
-/// What stands and grows along a route: the land cover on a grid, buildings and single trees, in the local coordinates
+/// A platform as cuts at right angles to it, about 5 m apart, each from the left to the right edge as on the map.
+/// <see cref="PlatformLayout"/> fits it to the tracks.
+/// </summary>
+/// <param name="Station">The name on the signs, empty if unknown.</param>
+/// <param name="Tracks">The numbers of the platform edges, for example "6;7". Empty if unknown.</param>
+/// <param name="Country">ISO 3166-1 code of two letters, empty if unknown.</param>
+/// <param name="Height">Metres above the rails, 0 if unknown.</param>
+/// <param name="RoofFrom">Where a roof begins, from 0 to 1 along the platform. Without a roof both are 0.</param>
+public sealed record Platform(string Station, string Tracks, string Country, double Height, double RoofFrom, double RoofTo,
+    IReadOnlyList<Point> Left, IReadOnlyList<Point> Right);
+
+/// <summary>
+/// What stands and grows along a route: the land cover on a grid, buildings, single trees, roads and platforms, in the local coordinates
 /// of the route. Stored gzip-compressed, see docs/route-format.md.
 /// </summary>
-public sealed class Scenery
+public sealed record Scenery
 {
     private const string Magic = "WGSC";
-    private const int CurrentFormat = 1;
+    private const int CurrentFormat = 2; // the first one had no roads and platforms
 
     private readonly byte[] _cover;
 
@@ -56,6 +74,8 @@ public sealed class Scenery
     public IReadOnlyList<Building> Buildings { get; }
     /// <summary>Trees that are on the map one by one.</summary>
     public IReadOnlyList<Point> Trees { get; }
+    public IReadOnlyList<Road> Roads { get; init; } = [];
+    public IReadOnlyList<Platform> Platforms { get; init; } = [];
 
     /// <summary>The land cover at a place, unknown outside the grid.</summary>
     public LandCover CoverAt(double x, double z)
@@ -92,10 +112,34 @@ public sealed class Scenery
             writer.Write((byte)b.Use);
         }
         writer.Write(Trees.Count);
-        foreach (var tree in Trees)
+        void WritePoints(IReadOnlyList<Point> points)
         {
-            writer.Write(Place(tree.X));
-            writer.Write(Place(tree.Z));
+            foreach (var p in points)
+            {
+                writer.Write(Place(p.X));
+                writer.Write(Place(p.Z));
+            }
+        }
+        WritePoints(Trees);
+        writer.Write(Roads.Count);
+        foreach (var road in Roads)
+        {
+            writer.Write(Size(road.Width));
+            writer.Write((byte)road.Surface);
+            writer.Write(road.Bridge);
+            writer.Write(road.Course.Count);
+            WritePoints(road.Course);
+        }
+        writer.Write(Platforms.Count);
+        foreach (var platform in Platforms)
+        {
+            foreach (var text in new[] { platform.Station, platform.Tracks, platform.Country }) writer.Write(text);
+            writer.Write((float)platform.Height);
+            writer.Write((float)platform.RoofFrom);
+            writer.Write((float)platform.RoofTo);
+            writer.Write(platform.Left.Count);
+            WritePoints(platform.Left);
+            WritePoints(platform.Right);
         }
     }
 
@@ -104,7 +148,8 @@ public sealed class Scenery
         using var zip = new GZipStream(stream, CompressionMode.Decompress, leaveOpen: true);
         using var reader = new BinaryReader(zip);
         if (new string(reader.ReadChars(4)) != Magic) throw new InvalidDataException("Not a scenery file.");
-        if (reader.ReadInt32() is var format && format != CurrentFormat) throw new InvalidDataException($"Unsupported scenery format {format}.");
+        var format = reader.ReadInt32();
+        if (format is < 1 or > CurrentFormat) throw new InvalidDataException($"Unsupported scenery format {format}.");
         var (minX, minZ, cell) = (reader.ReadDouble(), reader.ReadDouble(), reader.ReadDouble());
         var (columns, rows) = (reader.ReadInt32(), reader.ReadInt32());
         if (columns < 1 || rows < 1 || (long)columns * rows > 100_000_000 || !(cell > 0))
@@ -127,8 +172,29 @@ public sealed class Scenery
             var (height, roof, use) = (Metres(), Metres(), (BuildingUse)reader.ReadByte());
             buildings.Add(new(x, z, width, depth, turn, height, roof, Enum.IsDefined(use) ? use : BuildingUse.House));
         }
-        var trees = new List<Point>();
-        for (var left = Count(); left > 0; left--) trees.Add(new(reader.ReadInt32() / 10.0, reader.ReadInt32() / 10.0));
-        return new Scenery(minX, minZ, cell, columns, rows, cover, buildings, trees);
+        List<Point> Points(int count)
+        {
+            var points = new List<Point>();
+            for (; count > 0; count--) points.Add(new(reader.ReadInt32() / 10.0, reader.ReadInt32() / 10.0));
+            return points;
+        }
+        var trees = Points(Count());
+        var (roads, platforms) = (new List<Road>(), new List<Platform>());
+        if (format > 1)
+        {
+            for (var left = Count(); left > 0; left--)
+            {
+                var (width, surface, bridge) = (Metres(), (RoadSurface)reader.ReadByte(), reader.ReadBoolean());
+                roads.Add(new(Points(Count()), width, Enum.IsDefined(surface) ? surface : RoadSurface.Asphalt, bridge));
+            }
+            for (var left = Count(); left > 0; left--)
+            {
+                var (station, tracks, country) = (reader.ReadString(), reader.ReadString(), reader.ReadString());
+                var (height, from, to) = (reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+                var cuts = Count();
+                platforms.Add(new(station, tracks, country, height, from, to, Points(cuts), Points(cuts)));
+            }
+        }
+        return new Scenery(minX, minZ, cell, columns, rows, cover, buildings, trees) { Roads = roads, Platforms = platforms };
     }
 }

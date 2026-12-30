@@ -86,17 +86,22 @@ public sealed class SectionStore(string folder, string heights)
     public string LoadMap(string id) => LoadAnswer(Path.Combine(FolderOf(id), MapName));
 
     /// <summary>What is beside the line, in pieces along it, see <see cref="OverpassClient.LandPieces"/>.</summary>
-    public bool HasLand(string id, int piece) => File.Exists(LandFile(id, piece));
+    /// <param name="kind">One of <see cref="LandKinds"/>.</param>
+    public bool HasLand(string id, string kind, int piece) => File.Exists(LandFile(id, kind, piece));
 
-    public void SaveLand(string id, int piece, string answer) => SaveAnswer(LandFile(id, piece), answer);
+    public void SaveLand(string id, string kind, int piece, string answer) => SaveAnswer(LandFile(id, kind, piece), answer);
+
+    /// <summary>What is asked for separately: "land" is all that stands and grows, "roads" also has the platforms.</summary>
+    public static readonly string[] LandKinds = ["land", "roads"];
 
     /// <summary>All pieces one after the other, because together they may be large. None for older sections.</summary>
     public IEnumerable<string> LoadLand(string id)
     {
-        for (var piece = 0; HasLand(id, piece); piece++) yield return LoadAnswer(LandFile(id, piece));
+        foreach (var kind in LandKinds)
+            for (var piece = 0; HasLand(id, kind, piece); piece++) yield return LoadAnswer(LandFile(id, kind, piece));
     }
 
-    private string LandFile(string id, int piece) => Path.Combine(FolderOf(id), $"land-{piece}.json.gz");
+    private string LandFile(string id, string kind, int piece) => Path.Combine(FolderOf(id), $"{kind}-{piece}.json.gz");
 
     private static void SaveAnswer(string file, string answer)
     {

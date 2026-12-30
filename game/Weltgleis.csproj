@@ -15,6 +15,7 @@
     <EmbeddedResource Include="..\content\routes\*.scenery" LogicalName="scenery.%(Filename)" />
     <EmbeddedResource Include="..\content\overrides\*.json" LogicalName="overrides.%(Filename).json" />
     <EmbeddedResource Include="..\content\network\*.json.gz" LogicalName="network.%(Filename)" />
+    <EmbeddedResource Include="..\content\stations\*.json" LogicalName="stations.%(Filename).json" />
     <EmbeddedResource Include="..\content\signals\*.json" LogicalName="signals.%(Filename).json" />
   </ItemGroup>
 </Project>

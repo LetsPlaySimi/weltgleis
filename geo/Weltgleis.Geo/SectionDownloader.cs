@@ -58,11 +58,13 @@ public sealed class SectionDownloader(SectionStore store, ServiceAddresses addre
             {
                 var pieces = OverpassClient.LandPieces(info.Section);
                 for (var piece = 0; piece < pieces.Count; piece++)
-                {
-                    Report($"Woods and towns, part {piece + 1} of {pieces.Count}", 0.05 + 0.15 * piece / pieces.Count);
-                    if (!store.HasLand(info.Section.Id, piece))
-                        store.SaveLand(info.Section.Id, piece, await overpass.LandAsync(pieces[piece], cancel));
-                }
+                    foreach (var kind in SectionStore.LandKinds)
+                    {
+                        Report($"Towns, woods and roads, part {piece + 1} of {pieces.Count}", 0.05 + 0.15 * piece / pieces.Count);
+                        if (!store.HasLand(info.Section.Id, kind, piece))
+                            store.SaveLand(info.Section.Id, kind, piece, await (kind == "roads"
+                                ? overpass.RoadsAsync(pieces[piece], cancel) : overpass.LandAsync(pieces[piece], cancel)));
+                    }
                 store.Save(info = info with { Content = OverpassClient.SectionContent });
             }
 

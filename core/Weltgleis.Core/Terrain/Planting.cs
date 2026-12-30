@@ -20,12 +20,15 @@ public sealed class Planting
     private const double AtWalls = 1.5;           // m between a trunk and a building
     private const double Spacing = 7;             // m between the places where something may grow
     private const double Bucket = 50;
+    private const double EarthworksReach = TerrainShaper.FlatHalfWidth + 1; // m from a track that roads do not change
 
     private readonly Scenery _scenery;
     private readonly Dictionary<(int, int), List<Point>> _track = [];
     private readonly Dictionary<(int, int), List<Building>> _buildings = [];
     private readonly Dictionary<(int, int), List<Point>> _trees = [];
+    // Places on roads and platforms, and how far around each nothing grows.
     private readonly Dictionary<(int, int), List<(Point At, double Reach)>> _roads = [];
+    private readonly Dictionary<(int, int), List<RoadPiece>> _pieces = [];
 
     public Planting(Scenery scenery, TrackGraph graph)
     {
@@ -38,9 +41,16 @@ public sealed class Planting
             {
                 var (a, b) = (new Point(from[0], from[1]), new Point(to[0], to[1]));
                 var steps = (int)Math.Ceiling((b - a).Length / 2) + 1;
-                for (var i = 0; i <= steps; i++)
-                    Add(_roads, a + (b - a) * ((double)i / steps), (a + (b - a) * ((double)i / steps), crossing.Width / 2 + RoadClearance));
+                for (var i = 0; i <= steps; i++) KeepFree(a + (b - a) * ((double)i / steps), crossing.Width);
             }
+        foreach (var piece in RoadLayout.Pieces(scenery.Roads, graph))
+        {
+            Add(_pieces, piece.Middle, piece);
+            KeepFree(piece.Middle, (piece.RightA - piece.LeftA).Length);
+        }
+        foreach (var platform in scenery.Platforms)
+            foreach (var (left, right) in platform.Left.Zip(platform.Right)) KeepFree((left + right) * 0.5, (right - left).Length + 2);
+        void KeepFree(Point at, double width) => Add(_roads, at, (at, Math.Min(width / 2 + RoadClearance, 20)));
 
         foreach (var building in scenery.Buildings)
             if (!StandsOnTrack(building)) Add(_buildings, new(building.X, building.Z), building);
@@ -53,6 +63,51 @@ public sealed class Planting
     /// <summary>All buildings with their middle in a square.</summary>
     public IEnumerable<Building> Buildings(double minX, double minZ, double size) =>
         Within(_buildings, minX, minZ, size).Where(b => Inside(b.X, b.Z, minX, minZ, size));
+
+    /// <summary>All pieces of road with their middle in a square.</summary>
+    public IEnumerable<RoadPiece> Roads(double minX, double minZ, double size) =>
+        Within(_pieces, minX, minZ, size).Where(r => Inside(r.Middle.X, r.Middle.Z, minX, minZ, size));
+
+    /// <summary>
+    /// Makes the ground under roads level from side to side, so that it does not show through them. Close to the tracks
+    /// the earthworks of the line stay as they are.
+    /// </summary>
+    /// <param name="heights">A grid of heights, row by row, which is changed.</param>
+    /// <param name="ground">The height at any place before the change, also outside the grid.</param>
+    public void LevelRoads(float[] heights, double minX, double minZ, double cell, int columns, int rows, Func<double, double, double> ground)
+    {
+        var margin = cell * 1.5; // all corners of a triangle under the road have to be level
+        var size = (Math.Max(columns, rows) - 1) * cell;
+        var nearest = new double[heights.Length];
+        Array.Fill(nearest, double.PositiveInfinity);
+        const double reach = 20;
+        foreach (var piece in Within(_pieces, minX - reach, minZ - reach, size + 2 * reach))
+        {
+            var (a, b) = ((piece.LeftA + piece.RightA) * 0.5, (piece.LeftB + piece.RightB) * 0.5);
+            var half = Math.Max((piece.RightA - piece.LeftA).Length, (piece.RightB - piece.LeftB).Length) / 2 + margin;
+            if (Math.Max(a.X, b.X) < minX - half || Math.Min(a.X, b.X) > minX + size + half
+                || Math.Max(a.Z, b.Z) < minZ - half || Math.Min(a.Z, b.Z) > minZ + size + half) continue;
+            var (d, heightA, heightB) = (b - a, ground(a.X, a.Z), ground(b.X, b.Z));
+            var squared = Math.Max(d.X * d.X + d.Z * d.Z, 1e-9);
+            var (firstColumn, lastColumn) = (Math.Max(0, (int)Math.Ceiling((Math.Min(a.X, b.X) - half - minX) / cell)),
+                Math.Min(columns - 1, (int)Math.Floor((Math.Max(a.X, b.X) + half - minX) / cell)));
+            var (firstRow, lastRow) = (Math.Max(0, (int)Math.Ceiling((Math.Min(a.Z, b.Z) - half - minZ) / cell)),
+                Math.Min(rows - 1, (int)Math.Floor((Math.Max(a.Z, b.Z) + half - minZ) / cell)));
+            for (var row = firstRow; row <= lastRow; row++)
+                for (var column = firstColumn; column <= lastColumn; column++)
+                {
+                    var from = new Point(minX + column * cell, minZ + row * cell) - a;
+                    var t = Math.Clamp((from.X * d.X + from.Z * d.Z) / squared, 0, 1);
+                    var distance = (from - d * t).Length;
+                    var i = row * columns + column;
+                    if (distance > half || distance >= nearest[i]) continue;
+                    var place = a + from;
+                    if (Around(_track, place, EarthworksReach).Any(p => (p - place).Length < EarthworksReach)) continue;
+                    nearest[i] = distance;
+                    heights[i] = (float)(heightA + (heightB - heightA) * t);
+                }
+        }
+    }
 
     /// <summary>All trees and bushes in a square, without a look at the water.</summary>
     public IEnumerable<Plant> Plants(double minX, double minZ, double size)

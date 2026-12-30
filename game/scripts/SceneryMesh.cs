@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
 
 namespace Weltgleis.Game;
@@ -13,7 +14,7 @@ namespace Weltgleis.Game;
 internal static class SceneryMesh
 {
     /// <summary>What a tile has besides its ground. Trees are the raw content of a MultiMesh for each kind.</summary>
-    public sealed record Computed(TerrainView.Shape? Houses, IReadOnlyList<(PlantKind Kind, int Count, float[] Buffer)> Plants);
+    public sealed record Computed(TerrainView.Shape? Houses, TerrainView.Shape? Roads, IReadOnlyList<(PlantKind Kind, int Count, float[] Buffer)> Plants);
 
     private const float HousesSeenFrom = 2500, TreesSeenFrom = 2500, BushesSeenFrom = 400;
     private const int Numbers = 16;             // for each tree: a transform of 3 x 4 and a colour
@@ -70,10 +71,17 @@ internal static class SceneryMesh
         _ => new(0.24f, 0.36f, 0.16f),
     };
 
+    public static Color ColourOf(RoadSurface surface) => surface switch
+    {
+        RoadSurface.Asphalt => new(0.24f, 0.24f, 0.25f),
+        RoadSurface.Gravel => new(0.46f, 0.42f, 0.34f),
+        _ => new(0.5f, 0.48f, 0.43f),
+    };
+
     // ---- What stands on it
 
     /// <param name="minX">The north-western corner of the tile. The meshes are made around its middle.</param>
-    /// <param name="height">Height of the drawn ground at a place in the tile.</param>
+    /// <param name="height">Height of the drawn ground at a place in the tile or right beside it.</param>
     /// <param name="isWater">Where nothing grows.</param>
     public static Computed Compute(Planting planting, double minX, double minZ, double size, Func<double, double, double> height,
         Func<double, double, bool> isWater)
@@ -83,6 +91,9 @@ internal static class SceneryMesh
 
         var houses = new Builder();
         foreach (var building in planting.Buildings(minX, minZ, size)) AddHouse(houses, building, cx, cz, Ground);
+
+        var roads = new Builder();
+        foreach (var piece in planting.Roads(minX, minZ, size)) AddRoad(roads, piece, cx, cz, height);
 
         var plants = new List<(PlantKind, int, float[])>();
         foreach (var kind in planting.Plants(minX, minZ, size).Where(p => !isWater(p.X, p.Z)).GroupBy(p => p.Kind))
@@ -108,7 +119,18 @@ internal static class SceneryMesh
             }
             plants.Add((kind.Key, all.Count, buffer));
         }
-        return new(houses.IsEmpty ? null : houses.ToShape(), plants);
+        return new(houses.IsEmpty ? null : houses.ToShape(), roads.IsEmpty ? null : roads.ToShape(), plants);
+    }
+
+    private static void AddRoad(Builder to, RoadPiece piece, double cx, double cz, Func<double, double, double> ground)
+    {
+        // Where they meet, the larger one is on top.
+        var over = piece.Surface switch { RoadSurface.Asphalt => 0.12, RoadSurface.Gravel => 0.1, _ => 0.08 };
+        Vector3 On(Point p) => new((float)(p.X - cx), (float)(ground(p.X, p.Z) + over), (float)(p.Z - cz));
+        // The middle follows the ground as well, or a hump would show through a wide road.
+        var (middleA, middleB) = (On((piece.LeftA + piece.RightA) * 0.5), On((piece.LeftB + piece.RightB) * 0.5));
+        to.Quad(On(piece.LeftA), middleA, middleB, On(piece.LeftB), ColourOf(piece.Surface));
+        to.Quad(middleA, On(piece.RightA), On(piece.RightB), middleB, ColourOf(piece.Surface));
     }
 
     private static void AddHouse(Builder to, Building b, double cx, double cz, Func<double, double, double> ground)
@@ -171,6 +193,14 @@ internal static class SceneryMesh
     {
         if (computed.Houses is { } houses)
             parent.AddChild(new MeshInstance3D { Mesh = TerrainView.Mesh(houses, Models.Painted), Position = centre, VisibilityRangeEnd = HousesSeenFrom });
+        if (computed.Roads is { } roads)
+            parent.AddChild(new MeshInstance3D
+            {
+                Mesh = TerrainView.Mesh(roads, Models.Painted),
+                Position = centre,
+                VisibilityRangeEnd = TerrainView.FarAway, // the coarse ground further out would show through
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            });
         foreach (var (kind, count, buffer) in computed.Plants)
             parent.AddChild(new MultiMeshInstance3D
             {
@@ -249,7 +279,7 @@ internal static class SceneryMesh
     }
 
     /// <summary>Collects flat faces. Corners go counterclockwise as seen from outside.</summary>
-    private sealed class Builder
+    public sealed class Builder
     {
         private readonly List<Vector3> _vertices = [], _normals = [];
         private readonly List<Color> _colours = [];
@@ -259,6 +289,18 @@ internal static class SceneryMesh
 
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color colour) => Face([a, b, c], colour);
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color colour) => Face([a, b, c, d], colour);
+
+        /// <summary>A box in a place of its own.</summary>
+        public void Box(Transform3D place, Vector3 middle, Vector3 size, Color colour)
+        {
+            Vector3 At(int x, int y, int z) => place * (middle + new Vector3(x, y, z) * size / 2);
+            Quad(At(-1, 1, 1), At(1, 1, 1), At(1, 1, -1), At(-1, 1, -1), colour);
+            Quad(At(-1, -1, -1), At(1, -1, -1), At(1, -1, 1), At(-1, -1, 1), colour);
+            Quad(At(-1, -1, 1), At(1, -1, 1), At(1, 1, 1), At(-1, 1, 1), colour);
+            Quad(At(1, -1, -1), At(-1, -1, -1), At(-1, 1, -1), At(1, 1, -1), colour);
+            Quad(At(1, -1, 1), At(1, -1, -1), At(1, 1, -1), At(1, 1, 1), colour);
+            Quad(At(-1, -1, -1), At(-1, -1, 1), At(-1, 1, 1), At(-1, 1, -1), colour);
+        }
 
         private void Face(ReadOnlySpan<Vector3> corners, Color colour)
         {
@@ -273,6 +315,8 @@ internal static class SceneryMesh
             // Godot draws the side from which the corners go clockwise.
             for (var i = 2; i < corners.Length; i++) _indices.AddRange([first, first + i, first + i - 1]);
         }
+
+        public ArrayMesh ToMesh() => TerrainView.Mesh(ToShape(), Models.Painted);
 
         public TerrainView.Shape ToShape() => new([.. _vertices], [.. _normals], [.. _colours], [.. _indices]);
     }

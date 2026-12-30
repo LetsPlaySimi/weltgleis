@@ -22,7 +22,8 @@ public partial class TerrainView : Node3D
     private const double Corridor = 900;   // m from the track that are built as tiles
     private const double AtOnce = 500;     // m around the start that are ready when the game appears
     private const double Outer = 100, Around = 3000;
-    private const float FarAway = 800, Skirt = 12;
+    internal const float FarAway = 800;
+    private const float Skirt = 12;
     private const int TilesPerFrame = 3;
 
     private static readonly Color Water = new(0.14f, 0.22f, 0.25f);
@@ -115,7 +116,8 @@ public partial class TerrainView : Node3D
         double Distance((int Column, int Row) t) => new Vector2((float)(grid.MinX + (t.Column + 0.5) * Tile) - start.X,
             (float)(grid.MinZ + (t.Row + 0.5) * Tile) - start.Z).Length();
         var plans = tiles.OrderBy(Distance)
-            .Select(t => new Square(t.Item1, t.Item2, withWalls.Contains(t) ? 160 : withTrack.Contains(t) ? 80 : 20))
+            .Select(t => new Square(t.Item1, t.Item2, withWalls.Contains(t) ? 160 : withTrack.Contains(t) ? 80
+                : planting.Roads(grid.MinX + t.Item1 * Tile, grid.MinZ + t.Item2 * Tile, Tile).Any() ? 40 : 20))
             .ToList();
         var first = plans.TakeWhile(p => Distance((p.Column, p.Row)) <= AtOnce).ToList();
 
@@ -187,14 +189,17 @@ public partial class TerrainView : Node3D
         Func<Vector3, Vector3, Color> Colour(bool far) =>
             (at, normal) => SceneryMesh.GroundColour(planting, x + Tile / 2 + at.X, z + Tile / 2 + at.Z, normal, far);
         var near = Sample(plan.NearSteps);
-        // Between the corners of the fine mesh, so that houses and trees stand on the ground as it is drawn.
+        planting.LevelRoads(near, x - Tile / plan.NearSteps, z - Tile / plan.NearSteps, Tile / plan.NearSteps, plan.NearSteps + 3, plan.NearSteps + 3, shaper.Height);
+        // On the triangles of the fine mesh, so that everything stands on the ground as it is drawn. The ring of extra
+        // points serves roads that reach a little into the next tile.
         double Height(double px, double pz)
         {
-            var (fx, fz) = ((px - x) / Tile * plan.NearSteps, (pz - z) / Tile * plan.NearSteps);
-            var (i, j) = (Math.Min((int)fx, plan.NearSteps - 1), Math.Min((int)fz, plan.NearSteps - 1));
+            var (fx, fz) = (Math.Clamp((px - x) / Tile * plan.NearSteps, -1, plan.NearSteps + 1), Math.Clamp((pz - z) / Tile * plan.NearSteps, -1, plan.NearSteps + 1));
+            var (i, j) = (Math.Min((int)Math.Floor(fx), plan.NearSteps), Math.Min((int)Math.Floor(fz), plan.NearSteps));
             var (tx, tz) = (fx - i, fz - j);
             double At(int column, int row) => near[(row + 1) * (plan.NearSteps + 3) + column + 1];
-            return (At(i, j) * (1 - tx) + At(i + 1, j) * tx) * (1 - tz) + (At(i, j + 1) * (1 - tx) + At(i + 1, j + 1) * tx) * tz;
+            return tx + tz <= 1 ? At(i, j) + (At(i + 1, j) - At(i, j)) * tx + (At(i, j + 1) - At(i, j)) * tz
+                : At(i + 1, j + 1) + (At(i, j + 1) - At(i + 1, j + 1)) * (1 - tx) + (At(i + 1, j) - At(i + 1, j + 1)) * (1 - tz);
         }
         return new Computed(plan, Patch(near, plan.NearSteps, inTunnel, Colour(far: false)), Patch(Sample(10), 10, null, Colour(far: true)), wet,
             SceneryMesh.Compute(planting, x, z, Tile, Height, grid.IsWater));

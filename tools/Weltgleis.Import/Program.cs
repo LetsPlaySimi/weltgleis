@@ -56,7 +56,7 @@ if (args is ["land", var routeFile, .. { Length: > 0 } landAnswers])
     var scenery = land.Build(route, ground);
     var sceneryFile = Path.ChangeExtension(routeFile, ".scenery");
     using (var stream = File.Create(sceneryFile)) scenery.Write(stream);
-    Console.WriteLine($"{scenery.Buildings.Count} buildings, {scenery.Trees.Count} single trees, {new FileInfo(sceneryFile).Length / 1024} KiB.");
+    Console.WriteLine($"{scenery.Buildings.Count} buildings, {scenery.Trees.Count} single trees, {scenery.Roads.Count} roads, {scenery.Platforms.Count} platforms, {new FileInfo(sceneryFile).Length / 1024} KiB.");
     return 0;
 }
 
