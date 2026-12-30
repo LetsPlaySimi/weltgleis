@@ -21,14 +21,22 @@ Cab controls, keyboard, gamepad and the API all use the same variables, so inter
 | `POST /api/v1/variables/{name}` with `{"value": 0.5}` | 204 done, 409 read-only or locked, 404 unknown |
 | `GET /api/v1/ws` (WebSocket) | Server sends `{"values": {name: value}}` ten times a second; client sends `{"set": name, "value": number}` |
 
-Switches are 0 or 1. Values outside the range are limited to it.
+Switches are 0 or 1. The kind `text` has a string as its value and cannot be written. Values outside the range are limited to it.
 `cab.brake_valve.position`: 0 release, 1 running, 2 service, 3 lap, 4 emergency.
+`cab.brake_lever` is the same valve as one lever: -1 release, 0 running, up to 1 service, 2 emergency.
 `world.rail_condition`: 0 dry, 1 wet, 2 leaves.
 `loco.traction_lock`: why the motors would not pull, 0 nothing, 1 direction neutral, 2 no overhead line, 3 parking brake,
 4 train brake applied, 5 no vehicle with a drive.
 
 `loco.*` is the first vehicle with a drive, except for the brake pressures, which are those in the cab. `train.traction_force`
 and `train.dynamic_brake_force` are the sums over all locomotives.
+
+`train.traction_force_max` and `train.dynamic_brake_force_max` are what the drives can reach at most, for bars on a display.
+
+`track.station.next.*` is the next station on the route, `track.stop.*` the destination (`name` and `distance`). Without a next
+station its name is empty and its distance -1.
+`world.time_of_day` is in seconds since midnight. The cab of the vehicle adds the page of each screen (`cab.screen.<id>.page`) and what
+only it has (`cab.own.*`), see [cab-format.md](cab-format.md).
 
 `track.speed_limit_kmh` is 0 where the limit is unknown. Writing a track point number to `route.destination.point` moves the
 destination there if it can be reached without reversing.

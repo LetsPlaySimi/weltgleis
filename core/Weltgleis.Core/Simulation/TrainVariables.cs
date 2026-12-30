@@ -25,6 +25,8 @@ public static class TrainVariables
             v => controls.BrakeValve = (BrakeValvePosition)(int)v, 0, (int)BrakeValvePosition.Emergency));
         registry.Add(new Variable("cab.brake_valve.service", VariableKind.Number, "", () => controls.ServiceBrake,
             v => controls.ServiceBrake = v, 0, 1));
+        registry.Add(new Variable("cab.brake_lever", VariableKind.Number, "", () => controls.BrakeLever,
+            v => controls.BrakeLever = v, DriverControls.LeverFill, DriverControls.LeverEmergency));
         registry.Add(new Variable("cab.direct_brake", VariableKind.Number, "", () => controls.DirectBrake,
             v => controls.DirectBrake = v, 0, 1));
         Flag("cab.parking_brake", () => controls.ParkingBrake, v => controls.ParkingBrake = v);
@@ -43,6 +45,9 @@ public static class TrainVariables
         Read("train.length", "m", () => train.Length);
         Read("train.traction_force", "N", () => Math.Abs(train.TractiveForce));
         Read("train.dynamic_brake_force", "N", () => train.DynamicBrakeForce);
+        Read("train.traction_force_max", "N", () => train.MaxTractiveForce);
+        Read("train.dynamic_brake_force_max", "N", () => train.MaxDynamicBrakeForce);
+        Read("train.max_speed_kmh", "km/h", () => SpeedConversion.ToKilometresPerHour(train.MaxSpeed));
         Read("loco.speed_kmh", "km/h", () => Math.Abs(SpeedConversion.ToKilometresPerHour(train.Speed)));
         Read("loco.wheel_speed_kmh", "km/h", () => Math.Abs(SpeedConversion.ToKilometresPerHour(loco.WheelSpeed)));
         Read("loco.traction_force", "N", () => Math.Abs(loco.TractiveForce));

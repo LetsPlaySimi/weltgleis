@@ -11,12 +11,14 @@ public sealed class RouteLine : ILine
     private const double BehindStart = 300, BeyondDestination = 400; // m of track kept at both ends
     private const double CurveWindow = 10;                           // m, to each side for the radius
     private const double LongestGap = 200, AtStart = 20;            // m without catenary, see HasCatenary
+    private const double StationReach = 300;                         // m beside the line where a station still belongs to it (estimate)
     private const double SwitchMargin = 10;                          // m, switches closer than this stay
 
     private readonly RoutePlanner _planner;
     private List<int> _points;
     private double[] _distances = [];
     private int _destination;
+    private IReadOnlyList<(string Name, double Distance)>? _stations;
 
     private RouteLine(TrackGraph graph, List<int> points, int destination)
     {
@@ -56,6 +58,22 @@ public sealed class RouteLine : ILine
         var line = new RouteLine(graph, points, destination);
         return new RouteLine(graph, points, destination) { Origin = line._distances[origin] };
     }
+
+    /// <summary>The stations along the line in the order of the way.</summary>
+    public IReadOnlyList<(string Name, double Distance)> Stations => _stations ??= Graph.Data.Stations.Select(station =>
+    {
+        var place = new Point(station.X, station.Z);
+        var nearest = Enumerable.Range(0, _points.Count).MinBy(i => (Graph[_points[i]] - place).Length);
+        return (station.Name, Distance: _distances[nearest], Beside: (Graph[_points[nearest]] - place).Length);
+    }).Where(s => s.Beside < StationReach).OrderBy(s => s.Distance).Select(s => (s.Name, s.Distance)).ToList();
+
+    /// <summary>The first station beyond a place on the line, or null after the last one.</summary>
+    public (string Name, double Distance)? NextStation(double distance) =>
+        Stations.Where(s => s.Distance > distance).Select(s => ((string, double)?)s).FirstOrDefault();
+
+    /// <summary>The name of the station at a place on the line, or nothing out on the open line.</summary>
+    public string StationNear(double distance) =>
+        Stations.Where(s => Math.Abs(s.Distance - distance) < StationReach).OrderBy(s => Math.Abs(s.Distance - distance)).Select(s => s.Name).FirstOrDefault("");
 
     /// <summary>Whether a train can call at these stations one after the other without reversing.</summary>
     public static bool CanRun(TrackGraph graph, IReadOnlyList<string> stations) =>
@@ -165,6 +183,7 @@ public sealed class RouteLine : ILine
     private void Measure()
     {
         _distances = new double[_points.Count];
+        _stations = null;
         for (var i = 1; i < _points.Count; i++)
             _distances[i] = _distances[i - 1] + (Graph[_points[i]] - Graph[_points[i - 1]]).Length;
     }

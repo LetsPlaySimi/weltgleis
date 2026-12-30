@@ -21,7 +21,7 @@ public sealed class ApiServer : IDisposable
     private const int MaxConnections = 16;
     private const int MaxWrongCodes = 20;
 
-    private sealed record Entry(string Name, string Kind, string Unit, bool Writable, double Value, double? Min, double? Max);
+    private sealed record Entry(string Name, string Kind, string Unit, bool Writable, object Value, double? Min, double? Max);
     private sealed record Write(string Name, double Value, TaskCompletionSource<bool> Done);
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -58,7 +58,7 @@ public sealed class ApiServer : IDisposable
         while (_writes.TryDequeue(out var write))
             write.Done.TrySetResult(_registry.TryGet(write.Name, out var v) && v!.TryWrite(write.Value));
         _snapshot = _registry.All.Select(v => new Entry(v.Name, v.Kind.ToString().ToLowerInvariant(), v.Unit,
-            v.IsWritable, v.Value, v.IsWritable ? v.Minimum : null, v.IsWritable ? v.Maximum : null)).ToArray();
+            v.IsWritable, (object?)v.Text ?? v.Value, v.IsWritable ? v.Minimum : null, v.IsWritable ? v.Maximum : null)).ToArray();
     }
 
     public void Dispose()

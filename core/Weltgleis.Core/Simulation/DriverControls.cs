@@ -12,6 +12,30 @@ public sealed class DriverControls
     public BrakeValvePosition BrakeValve { get; set; } = BrakeValvePosition.Running;
     /// <summary>Strength of service braking on the driver's brake valve, 0 to 1.</summary>
     public double ServiceBrake { get; set; }
+    /// <summary>The ends of <see cref="BrakeLever"/>.</summary>
+    public const double LeverFill = -1, LeverEmergency = 2;
+
+    /// <summary>
+    /// The driver's brake valve as one lever: -1 fills, 0 is the running position, up to 1 brakes more and more, 2 is the
+    /// emergency brake. Between 1 and 1.5 it stays at full service.
+    /// </summary>
+    public double BrakeLever
+    {
+        get => BrakeValve switch
+        {
+            BrakeValvePosition.Release => LeverFill,
+            BrakeValvePosition.Service => ServiceBrake,
+            BrakeValvePosition.Emergency => LeverEmergency,
+            _ => 0,
+        };
+        set
+        {
+            BrakeValve = value <= -0.5 ? BrakeValvePosition.Release : value < 0.01 ? BrakeValvePosition.Running
+                : value < 1.5 ? BrakeValvePosition.Service : BrakeValvePosition.Emergency;
+            ServiceBrake = Math.Clamp(value, 0, 1);
+        }
+    }
+
     /// <summary>Locomotive-only air brake, 0 to 1.</summary>
     public double DirectBrake { get; set; }
     public bool ParkingBrake { get; set; }
