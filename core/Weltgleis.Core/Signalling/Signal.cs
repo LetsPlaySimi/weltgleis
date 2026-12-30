@@ -36,6 +36,12 @@ public sealed class Signal
     /// <summary>Whether it hangs above the track instead, from a gantry.</summary>
     public bool Overhead => Data.Tags.GetValueOrDefault("position") is "bridge" or "overhead";
 
+    /// <summary>Whether it stands between the rails of its own track.</summary>
+    public bool IsInTrack => Data.Tags.GetValueOrDefault("position") == "in_track";
+    /// <summary>Whether it is a small one close to the ground.</summary>
+    public bool IsLow => Main is null && Data.Tags.GetValueOrDefault("minor:height") == "dwarf"
+        || Data.Tags.GetValueOrDefault("main:height") == "dwarf";
+
     public SignalType? Main { get; }
     public SignalType? Distant { get; }
     public SignalType? Combined { get; }

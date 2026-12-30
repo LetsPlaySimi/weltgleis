@@ -72,7 +72,7 @@ public partial class Drive : Node3D
             _signals = new Interlocking(_route!, rules);
             SignalVariables.Register(_registry, _signals, _train);
             UpdateSignals();
-            AddChild(new SignalView(_signals, rules));
+            AddChild(new SignalView(_signals, rules, _graph!));
             AddStopBoard(_route!);
             _crossings = new LevelCrossings(_route!);
             CrossingVariables.Register(_registry, _crossings, _train);

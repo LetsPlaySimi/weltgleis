@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Track;
 using Signal = Weltgleis.Core.Signalling.Signal;
@@ -16,6 +17,7 @@ public partial class SignalView : Node3D
 {
     private const float LampSpacing = 0.24f;
     private const float MainHeight = 4.8f, DwarfHeight = 0.7f, OverheadHeight = 7;
+    private const float BeamHeight = 8.4f, BeamDepth = 0.5f, BeamBehind = 0.45f; // m, the middle of a gantry's beam, behind the heads
     private const float SeenFrom = 2500; // m, further away signals are not drawn
 
     private sealed record Lit(Lamp Lamp, bool Distant, Node3D Bulb, Node3D Dot);
@@ -38,12 +40,48 @@ public partial class SignalView : Node3D
     private readonly Dictionary<string, (Material Surface, Mesh Bulb, Mesh Dot)> _colours = [];
     private double _time;
 
-    public SignalView(Interlocking interlocking, SignalRules rules)
+    public SignalView(Interlocking interlocking, SignalRules rules, TrackGraph graph)
     {
         _rules = rules;
+        var hanging = new Dictionary<Signal, (Point At, double Rail)>();
+        foreach (var gantry in SignalGantries.Build(interlocking.Signals, graph))
+        {
+            foreach (var (signal, at) in gantry.Signals) hanging[signal] = (at, gantry.Rail);
+            Build(gantry);
+        }
         foreach (var signal in interlocking.Signals)
-            if (Build(signal) is { } view) _views.Add(view);
+            if (Build(signal, hanging.TryGetValue(signal, out var place) ? place : null) is { } view) _views.Add(view);
     }
+
+    /// <summary>The posts and the beam; the signals hang on it by themselves.</summary>
+    private void Build(SignalGantry gantry)
+    {
+        var (from, to) = (gantry.From, gantry.To);
+        var across = to - from;
+        var middle = from + across * 0.5;
+        // Local +X runs along the beam.
+        var root = new Node3D
+        {
+            Transform = new Transform3D(new Basis(Vector3.Up, (float)Math.Atan2(-across.Z, across.X)),
+                new Vector3((float)middle.X, (float)gantry.Rail, (float)middle.Z)),
+        };
+        AddChild(root);
+        var length = (float)across.Length;
+        // Two bars with struts between them, so that it does not look like a wall.
+        foreach (var side in new[] { -0.5f, 0.5f })
+            Beam(root, new Vector3(length + 0.3f, 0.12f, 0.3f), new Vector3(0, BeamHeight + side * BeamDepth, 0));
+        var struts = Math.Max(1, (int)Math.Round(length / 1.5f));
+        for (var i = 0; i <= struts; i++)
+            Beam(root, new Vector3(0.08f, BeamDepth, 0.08f), new Vector3(length * ((float)i / struts - 0.5f), BeamHeight, 0));
+        foreach (var post in gantry.Posts)
+        {
+            const float below = 0.6f; // m, down into the ballast
+            var x = (float)((post - middle).X * across.X + (post - middle).Z * across.Z) / Math.Max(length, 0.01f);
+            Beam(root, new Vector3(0.3f, BeamHeight + BeamDepth / 2 + below, 0.3f), new Vector3(x, (BeamHeight + BeamDepth / 2 - below) / 2, 0));
+        }
+    }
+
+    private void Beam(Node3D root, Vector3 size, Vector3 at) => Draw.Box(root, size, at, _steel).VisibilityRangeEnd = SeenFrom;
 
     public override void _Process(double delta)
     {
@@ -77,11 +115,10 @@ public partial class SignalView : Node3D
 
     private string Figure(double? speed) => speed is { } v ? (v / _rules.DigitUnitKmh).ToString("0") : "";
 
-    private View? Build(Signal signal)
+    /// <param name="hanging">The place on a gantry and the height of the rail there, if it does not have its own mast.</param>
+    private View? Build(Signal signal, (Point At, double Rail)? hanging)
     {
-        var tags = signal.Data.Tags;
-        var dwarf = tags.GetValueOrDefault("minor:height") == "dwarf" && signal.Main is null
-            || tags.GetValueOrDefault("main:height") == "dwarf";
+        var dwarf = signal.IsLow && hanging is null;
         var shunting = signal.Main is null ? signal.Shunting : null;
         var main = signal.Main?.Aspects ?? shunting?.Aspects;
         // A combined head shows everything itself.
@@ -91,23 +128,26 @@ public partial class SignalView : Node3D
 
         var heading = Math.Atan2(-signal.Forward.X, -signal.Forward.Z);
         var right = new Vector3(-(float)signal.Forward.Z, 0, (float)signal.Forward.X);
-        var offset = signal.Overhead ? 0 : (float)signal.Offset;
         var root = new Node3D
         {
-            Transform = Draw.ToTransform(new TrackPose(signal.At.X, signal.Height, signal.At.Z, heading, 0))
-                .Translated(right * offset),
+            Transform = hanging is { } place
+                ? Draw.ToTransform(new TrackPose(place.At.X, place.Rail, place.At.Z, heading, 0)).TranslatedLocal(new Vector3(0, 0, BeamBehind))
+                : Draw.ToTransform(new TrackPose(signal.At.X, signal.Height, signal.At.Z, heading, 0)).Translated(right * (float)signal.Offset),
         };
         AddChild(root);
         var view = new View { Signal = signal, Root = root };
 
-        var mainHeight = dwarf ? DwarfHeight : signal.Overhead ? OverheadHeight : MainHeight;
-        var distantHeight = main is null ? mainHeight - 1 : mainHeight - 1.5f;
-        var top = main is not null ? mainHeight : distant is not null ? distantHeight : 2.2f;
-        if (signal.Overhead)
+        var mainHeight = dwarf ? DwarfHeight : hanging is not null ? OverheadHeight : MainHeight;
+        var distantHeight = main is not null ? mainHeight - 1.5f : hanging is null ? mainHeight - 1 : mainHeight;
+        // Boards without lamps: near the ground, or in the place of the head on a gantry.
+        var boardHeight = hanging is null ? 2.2f : mainHeight;
+        var top = main is not null ? mainHeight : distant is not null ? distantHeight : boardHeight;
+        if (hanging is not null)
         {
-            // A gantry: a post beside the track and an arm over it.
-            Draw.Box(root, new Vector3(0.2f, top + 0.8f, 0.2f), new Vector3(3.4f, (top + 0.8f) / 2, 0), _steel);
-            Draw.Box(root, new Vector3(3.5f, 0.15f, 0.15f), new Vector3(1.7f, top + 0.8f, 0), _steel);
+            // A bar down from the beam, and a short one that holds it.
+            var bottom = main is not null && distant is not null ? distantHeight : top;
+            Draw.Box(root, new Vector3(0.1f, BeamHeight - bottom, 0.1f), new Vector3(0, (BeamHeight + bottom) / 2, -0.15f), _steel);
+            Draw.Box(root, new Vector3(0.1f, 0.1f, BeamBehind - 0.1f), new Vector3(0, BeamHeight - BeamDepth / 2, -BeamBehind / 2 - 0.05f), _steel);
         }
         else
             Draw.Box(root, new Vector3(0.12f, top, 0.12f), new Vector3(0, top / 2, -0.12f), _steel);
@@ -116,16 +156,19 @@ public partial class SignalView : Node3D
         if (distant is not null) Head(view, distant, distantHeight, true, false);
 
         // Figures: the speed of this signal above the main head, the announced one below it.
-        var speedHeight = main is not null ? mainHeight + 0.95f : 2.6f;
+        var speedHeight = main is not null ? mainHeight + 0.95f : boardHeight + 0.4f;
         if (signal.Speed?.Board is { } speed) view.Speed = Board(root, speed, speedHeight);
         if (signal.SpeedDistant?.Board is { } ahead)
-            view.DistantSpeed = Board(root, ahead, main is not null ? mainHeight - 2.6f : 1.5f);
-        if (main is null && distant is null && signal.Distant?.Board is { } marker) Board(root, marker, 2.2f);
+            view.DistantSpeed = Board(root, ahead, main is null ? boardHeight - 0.7f
+                : hanging is null ? mainHeight - 2.6f : (distant is null ? mainHeight : distantHeight) - 1.2f);
+        if (main is null && distant is null && signal.Distant?.Board is { } marker) Board(root, marker, boardHeight);
 
         if (signal.Data.Ref is { } name && main is not null && !dwarf)
         {
-            Draw.Box(root, new Vector3(0.5f, 0.24f, 0.03f), new Vector3(0, 1.6f, 0), Draw.Material(new Color(0.85f, 0.85f, 0.85f)));
-            root.AddChild(Text(name, new Vector3(0, 1.6f, 0.025f), 0.003f, Colors.Black));
+            // On a gantry the name is on the beam, beside the signal.
+            var plate = hanging is null ? new Vector3(0, 1.6f, 0) : new Vector3(0.7f, BeamHeight, -BeamBehind + 0.2f);
+            Draw.Box(root, new Vector3(0.5f, 0.24f, 0.03f), plate, Draw.Material(new Color(0.85f, 0.85f, 0.85f)));
+            root.AddChild(Text(name, plate + new Vector3(0, 0, 0.025f), 0.003f, Colors.Black));
         }
         return view;
     }

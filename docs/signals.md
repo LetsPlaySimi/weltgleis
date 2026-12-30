@@ -70,6 +70,16 @@ the file.
 | `world.signal.<id>.state` | State of a main signal, by its OpenStreetMap node id |
 | `world.signal.<id>.hold` | Writable: 1 keeps the signal at stop |
 
+## Where signals stand
+
+A signal stands 2.7 m to the right of its track, or on the left if the map says `position=left`. Between two close tracks it
+stands halfway. If the map names no side and there is no room on the right, it goes to the left.
+
+Signals hang from a gantry if the map says so (`position=bridge` or `overhead`), or if a mast would be less than 2.2 m from
+the middle of a track. Signals within 5 m along the line and on neighbouring tracks share one. Its posts stand outside
+the tracks, at least 2.5 m from the middle of any; a single signal gets one post and an arm where that is close enough. Low
+signals and boards without lamps stay on the ground, unless the map hangs them up. All these distances are estimates.
+
 ## Correcting signals
 
 OpenStreetMap has gaps and mistakes. A file in `content/overrides/` (see [route-format.md](route-format.md)) can

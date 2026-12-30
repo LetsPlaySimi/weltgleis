@@ -192,13 +192,15 @@ public sealed class Interlocking
         }
         if (best is not { } found) return null;
 
-        // Right of the track unless the map says otherwise; between two close tracks, halfway.
+        // Right of the track unless the map says otherwise; between two close tracks, halfway. Where the map does not name
+        // a side and there is no room on the right, on the left.
         if (data.Tags.GetValueOrDefault("position") == "in_track")
             return new Signal(data, _rules, found.Point, found.Height, found.Forward, 0);
+        var others = tracks.CrossSection(found.Point, found.Forward, Neighbourhood);
+        double Room(int to) => others.Where(o => o.Offset * to > 1).Select(o => o.Offset * to / 2).Append(Beside).Min();
         var side = data.Tags.GetValueOrDefault("position") == "left" ? -1 : 1;
-        var offset = Beside;
-        foreach (var other in tracks.CrossSection(found.Point, found.Forward, Neighbourhood))
-            if (other.Offset * side > 1) offset = Math.Min(offset, other.Offset * side / 2);
+        if (!data.Tags.ContainsKey("position") && Room(1) < SignalGantries.Room && Room(-1) >= SignalGantries.Room) side = -1;
+        var offset = Room(side);
         return new Signal(data, _rules, found.Point, found.Height, found.Forward, side * offset);
     }
 
