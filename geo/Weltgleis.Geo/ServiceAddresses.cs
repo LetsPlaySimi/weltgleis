@@ -23,6 +23,8 @@ public sealed record ServiceAddresses
     public string Packs { get; init; } = "https://github.com/LetsPlaySimi/weltgleis-world/releases/download/packs/";
     /// <summary>The repository on GitHub that takes new packs.</summary>
     public string PacksRepository { get; init; } = "LetsPlaySimi/weltgleis-world";
+    /// <summary>Where the list of vehicles and the vehicles themselves are, with a slash at the end.</summary>
+    public string Trains { get; init; } = "https://github.com/LetsPlaySimi/weltgleis-trains/releases/download/trains/";
     /// <summary>
     /// The public number of the game at GitHub for signing in with a code. Empty until it is registered; then only the
     /// sign-in of the GitHub command line tool can be used.

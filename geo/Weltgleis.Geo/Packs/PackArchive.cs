@@ -88,16 +88,18 @@ public static class PackArchive
     public static string NameOf(string id, string hash) => $"{id}-{(hash.Length >= 12 ? hash[..12] : hash)}.zip";
 
     /// <summary>The files that belong to a pack, by their path in it, in a fixed order. Links are left out.</summary>
-    public static IReadOnlyList<string> FilesOf(string folder) => Directory.EnumerateFiles(folder, "*", NoLinks)
-        .Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/')).Where(IsPart).Order(StringComparer.Ordinal).ToList();
+    /// <param name="isPart">What belongs to it, if it is not a scenery pack. Has to refuse every path that leads out of the folder.</param>
+    public static IReadOnlyList<string> FilesOf(string folder, Func<string, bool>? isPart = null) => Directory.EnumerateFiles(folder, "*", NoLinks)
+        .Select(f => Path.GetRelativePath(folder, f).Replace('\\', '/'))
+        .Where(isPart ?? IsPart).Order(StringComparer.Ordinal).ToList();
 
     private static bool IsPart(string path) => path is PackInfo.FileName or PackChanges.FileName || PackChecker.IsFile(path);
 
     /// <summary>A checksum over names and contents. It does not depend on how the files are compressed.</summary>
-    public static string Hash(string folder)
+    public static string Hash(string folder, Func<string, bool>? isPart = null)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var file in FilesOf(folder))
+        foreach (var file in FilesOf(folder, isPart))
         {
             hash.AppendData(Encoding.UTF8.GetBytes(file + "\n"));
             hash.AppendData(SHA256.HashData(File.ReadAllBytes(Path.Combine(folder, file))));
@@ -105,10 +107,10 @@ public static class PackArchive
         return Convert.ToHexStringLower(hash.GetHashAndReset());
     }
 
-    public static void Create(string folder, string file)
+    public static void Create(string folder, string file, Func<string, bool>? isPart = null)
     {
         using var zip = new ZipArchive(File.Create(file), ZipArchiveMode.Create);
-        foreach (var name in FilesOf(folder))
+        foreach (var name in FilesOf(folder, isPart))
         {
             var entry = zip.CreateEntry(name, CompressionLevel.SmallestSize);
             entry.LastWriteTime = new DateTimeOffset(2000, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -119,7 +121,7 @@ public static class PackArchive
     }
 
     /// <summary>Unpacks into a new folder. Throws if it is not exactly what the index promised.</summary>
-    public static void Extract(string file, string folder, string hash)
+    public static void Extract(string file, string folder, string hash, Func<string, bool>? isPart = null)
     {
         using (var zip = ZipFile.OpenRead(file))
         {
@@ -129,7 +131,7 @@ public static class PackArchive
             foreach (var entry in zip.Entries)
             {
                 // Only known names, which cannot lead out of the folder.
-                if (!IsPart(entry.FullName)) throw new InvalidDataException($"The pack contains {entry.FullName}, which does not belong there.");
+                if (!(isPart ?? IsPart)(entry.FullName)) throw new InvalidDataException($"The pack contains {entry.FullName}, which does not belong there.");
                 var target = Path.Combine(folder, entry.FullName);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 using var from = entry.Open();
@@ -142,6 +144,6 @@ public static class PackArchive
                 }
             }
         }
-        if (Hash(folder) != hash) throw new InvalidDataException("The pack was changed on the way.");
+        if (Hash(folder, isPart) != hash) throw new InvalidDataException("The pack was changed on the way.");
     }
 }
