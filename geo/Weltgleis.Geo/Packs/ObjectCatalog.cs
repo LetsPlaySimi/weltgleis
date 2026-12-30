@@ -23,8 +23,8 @@ public sealed record ObjectKind(string Id, string Name, string Group, ObjectShap
 }
 
 /// <summary>
-/// Everything that can be placed. The editor, the check and the drawing all go by this list. The shapes are plain
-/// placeholders, their usual sizes are estimates.
+/// Everything that can be placed. The editor, the check and the drawing all go by this list. The shapes are simple,
+/// their usual sizes are estimates.
 /// </summary>
 public static class ObjectCatalog
 {
