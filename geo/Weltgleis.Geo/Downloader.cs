@@ -44,6 +44,33 @@ public sealed class Downloader : IDisposable
     public Task FetchAsync(string address, string file, CancellationToken cancel) =>
         File.Exists(file) ? Task.CompletedTask : Persist(() => Continue(address, file, cancel), address, cancel);
 
+    /// <summary>Reads something small in one attempt, for when it is better to go on without it than to wait.</summary>
+    /// <returns>Null if that did not work in time.</returns>
+    public async Task<byte[]?> TryReadAsync(string address, int largest, TimeSpan patience, CancellationToken cancel)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        limit.CancelAfter(patience);
+        try
+        {
+            using var response = await _http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            if (!response.IsSuccessStatusCode || response.Content.Headers.ContentLength > largest) return null;
+            await using var source = await response.Content.ReadAsStreamAsync(limit.Token);
+            using var target = new MemoryStream();
+            var buffer = new byte[81920];
+            for (int count; (count = await source.ReadAsync(buffer, limit.Token)) > 0;)
+            {
+                if (target.Length + count > largest) return null;
+                target.Write(buffer, 0, count);
+            }
+            Received += target.Length;
+            return target.ToArray();
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException && !cancel.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Sends a form and returns the answer, which must be JSON. Overloaded servers send a web page instead; then the
     /// next address gets its turn.

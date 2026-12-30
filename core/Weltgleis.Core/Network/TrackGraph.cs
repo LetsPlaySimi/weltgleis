@@ -39,7 +39,20 @@ public sealed class TrackGraph
             data.HeightSpacing is not null);
     }
 
-    public NetworkData Data { get; }
+    public NetworkData Data { get; private set; }
+
+    /// <summary>
+    /// The same track with other data beside it, such as signals and walls. Nodes and ways have to be the same, because
+    /// the track itself is not computed again.
+    /// </summary>
+    public TrackGraph With(NetworkData data)
+    {
+        if (data.Nodes.Length != Data.Nodes.Length || data.Ways.Length != Data.Ways.Length)
+            throw new ArgumentException("That is another network.");
+        var other = (TrackGraph)MemberwiseClone();
+        other.Data = data;
+        return other;
+    }
     internal RunningSide Side { get; }
     /// <summary>Whether the map shows that trains keep to the left here.</summary>
     public bool RunsOnLeft() => Side.RunsOnLeft();

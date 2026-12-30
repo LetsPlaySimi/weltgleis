@@ -5,23 +5,23 @@
   "slowSpeedKmh": 40,
   "digitUnitKmh": 10,
   "types": {
-    "DE-ESO:hp": { "aspects": [
+    "DE-ESO:hp": { "key": "main", "title": "H/V main signal", "aspects": [
       { "name": "Hp0", "own": "stop", "lamps": [ { "colour": "red" } ] },
       { "name": "Hp2", "own": "slow", "lamps": [ { "colour": "green", "y": 1 }, { "colour": "yellow", "y": -1 } ] },
       { "name": "Hp1", "own": "proceed", "lamps": [ { "colour": "green", "y": 1 } ] }
     ] },
-    "DE-ESO:vr": { "aspects": [
+    "DE-ESO:vr": { "key": "distant", "title": "H/V distant signal", "aspects": [
       { "name": "Vr0", "next": "stop", "lamps": [ { "colour": "yellow", "x": -0.5, "y": -0.5 }, { "colour": "yellow", "x": 0.5, "y": 0.5 } ] },
       { "name": "Vr2", "next": "slow", "lamps": [ { "colour": "yellow", "x": -0.5, "y": -0.5 }, { "colour": "green", "x": 0.5, "y": 0.5 } ] },
       { "name": "Vr1", "next": "proceed", "lamps": [ { "colour": "green", "x": -0.5, "y": -0.5 }, { "colour": "green", "x": 0.5, "y": 0.5 } ] }
     ] },
-    "DE-ESO:ks": { "aspects": [
+    "DE-ESO:ks": { "key": "combined", "title": "Ks combined signal", "aspects": [
       { "name": "Hp0", "own": "stop", "lamps": [ { "colour": "red", "y": 1 } ] },
       { "name": "Ks2", "next": "stop", "lamps": [ { "colour": "yellow", "x": 0.5 } ] },
       { "name": "Ks1 blinking", "next": "slow", "lamps": [ { "colour": "green", "x": -0.5, "blinking": true } ] },
       { "name": "Ks1", "lamps": [ { "colour": "green", "x": -0.5 } ] }
     ] },
-    "DE-ESO:sh": { "shunting": true, "aspects": [
+    "DE-ESO:sh": { "key": "minor", "title": "Shunting signal (Sh)", "shunting": true, "aspects": [
       { "name": "Sh0", "own": "stop", "lamps": [ { "colour": "red", "x": -0.5 }, { "colour": "red", "x": 0.5 } ] },
       { "name": "Sh1", "own": "proceed", "lamps": [ { "colour": "white", "x": -0.5, "y": -0.5 }, { "colour": "white", "x": 0.5, "y": 0.5 } ] }
     ] },
@@ -29,10 +29,10 @@
       { "name": "Sh0", "own": "stop", "lamps": [ { "colour": "red", "x": -0.5 }, { "colour": "red", "x": 0.5 } ] },
       { "name": "Sh1", "own": "proceed", "lamps": [ { "colour": "white", "x": -0.5, "y": -0.5 }, { "colour": "white", "x": 0.5, "y": 0.5 } ] }
     ] },
-    "DE-ESO:db:ne2": { "board": { "shape": "square", "background": "white", "text": "black" } },
-    "DE-ESO:zs3": { "withSignal": true, "board": { "shape": "square", "background": "black", "text": "white" } },
-    "DE-ESO:zs3v": { "board": { "shape": "square", "background": "black", "text": "yellow" } },
-    "DE-ESO:lf6": { "board": { "shape": "triangle", "background": "yellow", "text": "black" } },
-    "DE-ESO:lf7": { "board": { "shape": "square", "background": "white", "text": "black" } }
+    "DE-ESO:db:ne2": { "key": "distant", "title": "Distant signal board (Ne 2)", "board": { "shape": "square", "background": "white", "text": "black" } },
+    "DE-ESO:zs3": { "key": "speed_limit", "title": "Speed on the signal (Zs 3)", "withSignal": true, "board": { "shape": "square", "background": "black", "text": "white" } },
+    "DE-ESO:zs3v": { "key": "speed_limit_distant", "title": "Speed announced on the signal (Zs 3v)", "board": { "shape": "square", "background": "black", "text": "yellow" } },
+    "DE-ESO:lf6": { "key": "speed_limit_distant", "title": "Speed announcement (Lf 6)", "board": { "shape": "triangle", "background": "yellow", "text": "black" } },
+    "DE-ESO:lf7": { "key": "speed_limit", "title": "Speed board (Lf 7)", "board": { "shape": "square", "background": "white", "text": "black" } }
   }
 }

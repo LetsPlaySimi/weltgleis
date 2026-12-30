@@ -19,6 +19,16 @@ public sealed record ServiceAddresses
     public string MapTiles { get; init; } = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
     public string Glo30 { get; init; } = "https://copernicus-dem-30m.s3.amazonaws.com/";
 
+    /// <summary>Where the list of scenery packs and the packs themselves are, with a slash at the end.</summary>
+    public string Packs { get; init; } = "https://github.com/LetsPlaySimi/weltgleis-world/releases/download/packs/";
+    /// <summary>The repository on GitHub that takes new packs.</summary>
+    public string PacksRepository { get; init; } = "LetsPlaySimi/weltgleis-world";
+    /// <summary>
+    /// The public number of the game at GitHub for signing in with a code. Empty until it is registered; then only the
+    /// sign-in of the GitHub command line tool can be used.
+    /// </summary>
+    public string GitHubClient { get; init; } = "";
+
     public static ServiceAddresses FromJson(string json) =>
         JsonSerializer.Deserialize<ServiceAddresses>(json, new JsonSerializerOptions
         {
