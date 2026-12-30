@@ -17,6 +17,10 @@ public static class RouteVariables
             v => line.TrySetDestination((int)v, train.Position), 0, line.Graph.Count - 1));
         // The train stops centred on the destination.
         Read("track.stop.distance", "m", () => line.Destination + train.Length / 2 - train.Position);
+        registry.Add(new Variable("track.stop.name", () => line.StationNear(line.Destination)));
+        // The next station on the way, whether the train stops there or not. Without one the distance is -1.
+        registry.Add(new Variable("track.station.next.name", () => line.NextStation(train.Position)?.Name ?? ""));
+        Read("track.station.next.distance", "m", () => line.NextStation(train.Position) is { } next ? next.Distance - train.Position : -1);
         Read("track.gradient_permille", "permille", () => line.GradientAt(train.Position) * 1000);
         Read("track.speed_limit_kmh", "km/h",
             () => SpeedConversion.ToKilometresPerHour(line.SpeedLimitAt(train.Position)));

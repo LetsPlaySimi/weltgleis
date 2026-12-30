@@ -1,0 +1,123 @@
+// The cab of every vehicle that does not bring its own. Its parts are made in game/scripts/Cabin/PlainCab.cs.
+{
+  "format": 1,
+  "controls": [
+    { "part": "lever_power", "kind": "lever", "name": "Combined lever", "variable": "cab.combined_lever", "positions": [0], "turn": { "axis": "x", "points": [[-1, -35], [1, 35]] } },
+    { "part": "lever_brake", "kind": "lever", "name": "Train brake", "variable": "cab.brake_lever", "positions": [0, -1, 1, 2], "turn": { "axis": "x", "points": [[-1, 30], [0, 0], [1, -35], [2, -50]] } },
+    { "part": "lever_direct", "kind": "lever", "name": "Direct brake", "variable": "cab.direct_brake", "positions": [0], "turn": { "axis": "x", "points": [[0, 0], [1, -35]] } },
+    { "part": "lever_direction", "kind": "lever", "name": "Direction", "variable": "cab.reverser", "positions": [0, -1, 1], "turn": { "axis": "x", "points": [[-1, -30], [1, 30]] } },
+    { "part": "button_sand", "kind": "button", "name": "Sand", "press": [{ "set": "cab.sander" }], "release": [{ "set": "cab.sander", "to": "0" }], "slide": { "axis": "z", "points": [[0, 0], [1, -0.008]] } },
+    { "part": "button_parking", "kind": "switch", "name": "Parking brake", "variable": "cab.parking_brake", "slide": { "axis": "z", "points": [[0, 0], [1, -0.008]] } }
+  ],
+  "lamps": [
+    { "part": "lamp_slip", "on": "loco.wheel_slip", "colour": "#ffb020", "blink": true },
+    { "part": "lamp_parking", "on": "cab.parking_brake", "colour": "#ff3020" }
+  ],
+  "screens": [
+    {
+      "part": "screen_speed", "id": "speed", "size": [640, 480],
+      "pages": {
+        "main": {
+          "elements": [
+            { "type": "dial", "at": [250, 240], "radius": 200, "value": "loco.speed_kmh", "min": 0, "max": 250, "step": 10, "numbers": 50, "numberSize": 24, "colour": "#d8dde2", "needleColour": "#ffffff",
+              "marks": [
+                { "value": "track.speed_limit_kmh", "colour": "#ff4030", "when": "track.speed_limit_kmh > 0" },
+                { "value": "cab.afb.speed_kmh", "colour": "#40a0ff", "when": "cab.afb.speed_kmh > 0" }
+              ] },
+            { "type": "text", "at": [250, 385], "text": "{loco.speed_kmh:0}", "size": 56, "align": "centre" },
+            { "type": "text", "at": [250, 412], "text": "km/h", "size": 20, "align": "centre", "colour": "#9aa4ad" },
+            { "type": "text", "at": [490, 60], "text": "AFB", "size": 20, "colour": "#40a0ff" },
+            { "type": "text", "at": [490, 95], "text": "{cab.afb.speed_kmh:0}", "size": 34, "colour": "#40a0ff", "when": "cab.afb.speed_kmh > 0" },
+            { "type": "text", "at": [490, 95], "text": "off", "size": 34, "colour": "#4a5560", "when": "cab.afb.speed_kmh == 0" },
+            { "type": "text", "at": [490, 150], "text": "Limit", "size": 20, "colour": "#ff6050" },
+            { "type": "text", "at": [490, 185], "text": "{track.speed_limit_kmh:0}", "size": 34, "colour": "#ff6050", "when": "track.speed_limit_kmh > 0" },
+            { "type": "text", "at": [490, 240], "text": "Signal", "size": 20, "colour": "#9aa4ad" },
+            { "type": "text", "at": [490, 275], "text": "{track.signal.next.distance:0} m", "size": 28, "when": "track.signal.next.distance >= 0" },
+            { "type": "box", "at": [594, 226], "size": [18, 18], "round": 9, "colour": "#ff3020", "when": "track.signal.next.state == 0" },
+            { "type": "box", "at": [594, 226], "size": [18, 18], "round": 9, "colour": "#ffc020", "when": "track.signal.next.state == 1" },
+            { "type": "box", "at": [594, 226], "size": [18, 18], "round": 9, "colour": "#30d060", "when": "track.signal.next.state == 2" },
+            { "type": "text", "at": [625, 460], "text": "{world.time_of_day:time}", "size": 22, "align": "right", "colour": "#9aa4ad" },
+            { "type": "box", "at": [100, 428], "size": [300, 44], "round": 6, "colour": "#b02018", "blink": true, "when": "track.speed_limit_kmh > 0 and loco.speed_kmh > track.speed_limit_kmh + 3" },
+            { "type": "text", "at": [250, 459], "text": "TOO FAST", "size": 26, "align": "centre", "when": "track.speed_limit_kmh > 0 and loco.speed_kmh > track.speed_limit_kmh + 3" }
+          ]
+        }
+      }
+    },
+    {
+      "part": "screen_drive", "id": "drive", "size": [640, 480],
+      "always": [
+        { "type": "box", "at": [0, 0], "size": [640, 40], "colour": "#16222e" },
+        { "type": "text", "at": [625, 28], "text": "{world.time_of_day:clock}", "size": 20, "align": "right" },
+        { "type": "line", "at": [0, 430], "points": [[0, 0], [640, 0]], "colour": "#3a4a58" }
+      ],
+      "pages": {
+        "drive": {
+          "keys": {
+            "key_1": [{ "page": "trip" }],
+            "key_2": [{ "page": "brake" }],
+            "key_3": [{ "set": "cab.afb.speed_kmh", "to": "cab.afb.speed_kmh - 10" }],
+            "key_4": [{ "set": "cab.afb.speed_kmh", "to": "cab.afb.speed_kmh + 10" }],
+            "key_5": [{ "set": "cab.afb.speed_kmh", "to": "0" }]
+          },
+          "elements": [
+            { "type": "text", "at": [15, 28], "text": "Drive", "size": 20 },
+            { "type": "text", "at": [90, 75], "text": "Traction", "size": 20, "align": "centre", "colour": "#9aa4ad" },
+            { "type": "bar", "at": [50, 90], "size": [80, 260], "value": "train.traction_force", "max": "train.traction_force_max", "colour": "#30c060" },
+            { "type": "box", "at": [50, 90], "size": [80, 260], "line": 2, "colour": "#8a949d" },
+            { "type": "text", "at": [90, 385], "text": "{train.traction_force / 1000:0} kN", "size": 24, "align": "centre" },
+            { "type": "text", "at": [230, 75], "text": "Lever", "size": 20, "align": "centre", "colour": "#9aa4ad" },
+            { "type": "bar", "at": [205, 90], "size": [50, 130], "value": "max(cab.combined_lever, 0)", "colour": "#2f7d4c" },
+            { "type": "bar", "at": [205, 220], "size": [50, 130], "value": "max(-cab.combined_lever, 0)", "reverse": true, "colour": "#a06a1c" },
+            { "type": "box", "at": [205, 90], "size": [50, 260], "line": 2, "colour": "#8a949d" },
+            { "type": "line", "at": [195, 220], "points": [[0, 0], [70, 0]], "colour": "#ffffff" },
+            { "type": "text", "at": [230, 385], "text": "{cab.combined_lever * 100:+0} %", "size": 24, "align": "centre" },
+            { "type": "text", "at": [370, 75], "text": "E-brake", "size": 20, "align": "centre", "colour": "#9aa4ad" },
+            { "type": "bar", "at": [330, 90], "size": [80, 260], "value": "train.dynamic_brake_force", "max": "train.dynamic_brake_force_max", "colour": "#ffa030" },
+            { "type": "box", "at": [330, 90], "size": [80, 260], "line": 2, "colour": "#8a949d" },
+            { "type": "text", "at": [370, 385], "text": "{train.dynamic_brake_force / 1000:0} kN", "size": 24, "align": "centre" },
+            { "type": "text", "at": [460, 80], "text": "AFB target", "size": 20, "colour": "#9aa4ad" },
+            { "type": "text", "at": [460, 115], "text": "{cab.afb.speed_kmh:0} km/h", "size": 28, "colour": "#40a0ff" },
+            { "type": "text", "at": [460, 165], "text": "Brake pipe", "size": 20, "colour": "#9aa4ad" },
+            { "type": "text", "at": [460, 200], "text": "{loco.brake.pipe_pressure:0.0} bar", "size": 28 },
+            { "type": "text", "at": [460, 250], "text": "Next station", "size": 20, "colour": "#9aa4ad" },
+            { "type": "text", "at": [460, 285], "text": "{track.station.next.distance / 1000:0.0} km", "size": 28, "when": "track.station.next.distance >= 0" },
+            { "type": "box", "at": [450, 320], "size": [175, 36], "round": 4, "colour": "#8a5a00", "when": "loco.traction_lock > 0 and cab.combined_lever > 0" },
+            { "type": "text", "at": [537, 345], "text": "NO TRACTION", "size": 20, "align": "centre", "when": "loco.traction_lock > 0 and cab.combined_lever > 0" },
+            { "type": "text", "at": [64, 462], "text": "Trip", "size": 20, "align": "centre" },
+            { "type": "text", "at": [192, 462], "text": "Brake", "size": 20, "align": "centre" },
+            { "type": "text", "at": [320, 462], "text": "AFB -10", "size": 20, "align": "centre" },
+            { "type": "text", "at": [448, 462], "text": "AFB +10", "size": 20, "align": "centre" },
+            { "type": "text", "at": [576, 462], "text": "AFB off", "size": 20, "align": "centre" }
+          ]
+        },
+        "trip": {
+          "keys": { "key_1": [{ "page": "drive" }], "key_2": [{ "page": "brake" }] },
+          "elements": [
+            { "type": "text", "at": [15, 28], "text": "Trip", "size": 20 },
+            { "type": "text", "at": [40, 90], "text": "Next station", "size": 20, "colour": "#9aa4ad" },
+            { "type": "text", "at": [40, 130], "text": "{track.station.next.name}", "size": 32 },
+            { "type": "text", "at": [40, 165], "text": "in {track.station.next.distance:0} m", "size": 22, "when": "track.station.next.distance >= 0" },
+            { "type": "text", "at": [40, 230], "text": "Destination", "size": 20, "colour": "#9aa4ad" },
+            { "type": "text", "at": [40, 270], "text": "{track.stop.name}", "size": 32 },
+            { "type": "text", "at": [40, 305], "text": "in {track.stop.distance:0} m", "size": 22 },
+            { "type": "text", "at": [40, 370], "text": "Train {train.length:0} m, {train.mass / 1000:0} t, up to {train.max_speed_kmh:0} km/h", "size": 22, "colour": "#9aa4ad" },
+            { "type": "text", "at": [64, 462], "text": "Drive", "size": 20, "align": "centre" },
+            { "type": "text", "at": [192, 462], "text": "Brake", "size": 20, "align": "centre" }
+          ]
+        },
+        "brake": {
+          "keys": { "key_1": [{ "page": "drive" }], "key_2": [{ "page": "trip" }] },
+          "elements": [
+            { "type": "text", "at": [15, 28], "text": "Brake", "size": 20 },
+            { "type": "dial", "at": [175, 220], "radius": 130, "value": "loco.brake.pipe_pressure", "min": 0, "max": 6, "step": 0.5, "numbers": 1, "colour": "#d8dde2" },
+            { "type": "text", "at": [175, 390], "text": "Brake pipe {loco.brake.pipe_pressure:0.0} bar", "size": 22, "align": "centre" },
+            { "type": "dial", "at": [465, 220], "radius": 130, "value": "loco.brake.cylinder_pressure", "min": 0, "max": 6, "step": 0.5, "numbers": 1, "colour": "#d8dde2" },
+            { "type": "text", "at": [465, 390], "text": "Cylinder {loco.brake.cylinder_pressure:0.0} bar", "size": 22, "align": "centre" },
+            { "type": "text", "at": [64, 462], "text": "Drive", "size": 20, "align": "centre" },
+            { "type": "text", "at": [192, 462], "text": "Trip", "size": 20, "align": "centre" }
+          ]
+        }
+      }
+    }
+  ]
+}

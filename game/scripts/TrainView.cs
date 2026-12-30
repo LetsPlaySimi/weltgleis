@@ -1,17 +1,19 @@
 using System;
 using System.Collections.Generic;
 using Godot;
-using Weltgleis.Core.Braking;
+using Weltgleis.Core.Cabin;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
+using Weltgleis.Core.Variables;
 using Weltgleis.Core.Vehicles;
+using Weltgleis.Game.Cabin;
 using Weltgleis.Game.Trains;
 using Weltgleis.Geo.Trains;
 
 namespace Weltgleis.Game;
 
-/// <summary>The models of the vehicles, or boxes on bogies in their colours, plus a very rough cab in the leading vehicle.</summary>
+/// <summary>The models of the vehicles, or boxes on bogies in their colours, and the cab of the leading vehicle.</summary>
 public partial class TrainView : Node3D
 {
     private sealed record Unit(Vehicle Vehicle, Node3D Body, Node3D[] Bogies, List<Node3D> Wheelsets, bool HasModel);
@@ -19,18 +21,21 @@ public partial class TrainView : Node3D
     private readonly TrainSimulation _train;
     private readonly ILine _track;
     private readonly List<Unit> _units = [];
-    private Node3D _combinedLever = null!, _brakeLever = null!, _directLever = null!;
-    private Label3D _cabSpeed = null!;
+    private CabView _cab = null!;
+    private Node3D? _plainCab;
+    private bool _hasOwnCab;
 
     /// <param name="carriages">The vehicles of the train in the same order.</param>
     /// <param name="models">Has to be prepared for them.</param>
-    public TrainView(TrainSimulation train, ILine track, IReadOnlyList<Carriage> carriages, VehicleModels models)
+    /// <param name="registry">For the cab, which adds variables of its own.</param>
+    public TrainView(TrainSimulation train, ILine track, IReadOnlyList<Carriage> carriages, VehicleModels models, VariableRegistry registry)
     {
         _train = train;
         _track = track;
         var steel = Draw.Material(new Color(0.12f, 0.12f, 0.13f), 0.5f);
         var mark = Draw.Material(new Color(0.9f, 0.9f, 0.9f));
 
+        Node3D? leadModel = null;
         for (var i = 0; i < train.Vehicles.Count; i++)
         {
             var (vehicle, carriage) = (train.Vehicles[i], carriages[i]);
@@ -44,6 +49,7 @@ public partial class TrainView : Node3D
             var shell = new Node3D { Name = "Shell", RotationDegrees = new Vector3(0, vehicle.Turned ? 180 : 0, 0) };
             body.AddChild(shell);
             var parts = models.Make(carriage);
+            if (i == 0) leadModel = parts?.Body;
             if (parts is not null) shell.AddChild(parts.Body);
             else AddShell(shell, length, vehicle.Definition.Cabs, carriage.Vehicle.Info.Kind, carriage.Livery.Info.Paint ?? new() { Body = "#9aa0a5", Roof = "#7d8387" });
             if (parts is null && vehicle.Definition.Drive is { NeedsCatenary: true }) AddPantograph(shell, length, steel);
@@ -87,18 +93,19 @@ public partial class TrainView : Node3D
                 }
             }
         }
-        BuildCab();
+        BuildCab(carriages[0], leadModel, registry);
     }
 
     public Node3D LeadBody => _units[0].Body;
     /// <summary>Eye point of the driver, relative to the leading body.</summary>
-    public Vector3 DriverEye => new(-0.5f, 3.2f, -(float)_train.Leader.Definition.Length / 2 + 2.4f);
-    public Node3D Cab { get; private set; } = null!;
+    public Vector3 DriverEye => _cab.Eye is { } eye ? LeadBody.GlobalTransform.AffineInverse() * eye.GlobalPosition : new(-0.5f, 3.2f, -(float)_train.Leader.Definition.Length / 2 + 2.4f);
 
     public void ShowCab(bool inside)
     {
-        Cab.Visible = inside;
-        LeadBody.GetNode<Node3D>("Shell").Visible = !inside;
+        _cab.Active = inside;
+        if (_plainCab is not null) _plainCab.Visible = inside;
+        // Only a model with a cab can be looked at from inside.
+        LeadBody.GetNode<Node3D>("Shell").Visible = !inside || _hasOwnCab;
     }
 
     public void Update(double delta)
@@ -120,17 +127,7 @@ public partial class TrainView : Node3D
             foreach (var wheelset in unit.Wheelsets) wheelset.RotateX(unit.Vehicle.Turned && unit.HasModel ? angle : -angle);
         }
 
-        var controls = _train.Controls;
-        _combinedLever.RotationDegrees = new Vector3(-35 * (float)controls.CombinedLever, 0, 0);
-        _brakeLever.RotationDegrees = new Vector3(controls.BrakeValve switch
-        {
-            BrakeValvePosition.Release => -30,
-            BrakeValvePosition.Service => 10 + 25 * (float)controls.ServiceBrake,
-            BrakeValvePosition.Emergency => 50,
-            _ => 0,
-        }, 0, 0);
-        _directLever.RotationDegrees = new Vector3(35 * (float)controls.DirectBrake, 0, 0);
-        _cabSpeed.Text = $"{Math.Abs(_train.Speed) * 3.6:0} km/h";
+        _cab.Update(delta);
     }
 
     /// <summary>A box with the bands and the writing of the livery, and dark glass where the windows are.</summary>
@@ -184,33 +181,25 @@ public partial class TrainView : Node3D
             });
     }
 
-    private void BuildCab()
+    public bool IsLeverAt(Vector2 mouse) => _cab.IsLeverAt(mouse);
+
+    /// <summary>The cab of the model at the end that is in front, or a plain one for vehicles without.</summary>
+    private void BuildCab(Carriage leader, Node3D? body, VariableRegistry registry)
     {
-        Cab = new Node3D { Visible = false, Position = new Vector3(0, 0, DriverEye.Z) };
-        LeadBody.AddChild(Cab);
-        var dark = Draw.Material(new Color(0.16f, 0.17f, 0.18f));
-        var grey = Draw.Material(new Color(0.42f, 0.44f, 0.45f));
-
-        Draw.Box(Cab, new Vector3(2.8f, 0.1f, 2.6f), new Vector3(0, 1.4f, 0.2f), dark);       // floor
-        Draw.Box(Cab, new Vector3(2.8f, 0.9f, 0.5f), new Vector3(0, 2.05f, -0.95f), grey);    // desk
-        Draw.Box(Cab, new Vector3(2.8f, 0.15f, 1.4f), new Vector3(0, 4.05f, -0.5f), dark);    // roof
-        foreach (var x in new[] { -1.4f, 0.15f, 1.4f })                                       // window pillars
-            Draw.Box(Cab, new Vector3(0.1f, 1.6f, 0.1f), new Vector3(x, 3.25f, -1.2f), dark);
-
-        Draw.Box(Cab, new Vector3(0.45f, 0.28f, 0.05f), new Vector3(-0.5f, 2.66f, -1.05f), dark); // display
-        _cabSpeed = new Label3D { PixelSize = 0.0018f, FontSize = 48, Position = new Vector3(-0.5f, 2.66f, -1.02f) };
-        Cab.AddChild(_cabSpeed);
-
-        Node3D Lever(float x, Color knob)
+        var end = leader.Turned && leader.Definition.Cabs == Cabs.Both ? VehicleFiles.RearCab : VehicleFiles.FrontCab;
+        if (body?.FindChild(end, recursive: true, owned: false) is Node3D parts && Library.Cab(leader) is { } definition)
         {
-            var pivot = new Node3D { Position = new Vector3(x, 2.45f, -0.8f) };
-            Cab.AddChild(pivot);
-            Draw.Box(pivot, new Vector3(0.04f, 0.22f, 0.04f), new Vector3(0, 0.11f, 0), dark);
-            Draw.Box(pivot, new Vector3(0.1f, 0.06f, 0.08f), new Vector3(0, 0.23f, 0), Draw.Material(knob));
-            return pivot;
+            _hasOwnCab = true;
+            _cab = new CabView(new Cab(definition, registry), parts, Library.CabPictures(leader, definition));
         }
-        _directLever = Lever(-1.15f, Colors.Orange);
-        _brakeLever = Lever(-0.95f, Colors.Red);
-        _combinedLever = Lever(-0.05f, Colors.White);
+        else
+        {
+            _plainCab = PlainCab.Build();
+            _plainCab.Visible = false;
+            _plainCab.Transform = new Transform3D(new Basis(Vector3.Up, Mathf.Pi), new Vector3(0, 0, -(float)leader.Definition.Length / 2 + 2.4f));
+            LeadBody.AddChild(_plainCab);
+            _cab = new CabView(new Cab(Library.PlainCab(), registry), _plainCab, new Dictionary<string, Texture2D>());
+        }
+        LeadBody.AddChild(_cab);
     }
 }

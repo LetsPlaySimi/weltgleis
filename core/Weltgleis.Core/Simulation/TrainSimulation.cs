@@ -62,9 +62,14 @@ public sealed class TrainSimulation
     public double TractiveForce => _vehicles.Sum(v => v.TractiveForce);
     /// <summary>What all electric brakes together hold, in N, always positive.</summary>
     public double DynamicBrakeForce => _vehicles.Sum(v => v.DynamicBrakeForce);
+    /// <summary>What they could do at best, in N.</summary>
+    public double MaxTractiveForce => _vehicles.Sum(v => v.Definition.Drive?.MaxTractiveForce ?? 0);
+    public double MaxDynamicBrakeForce => _vehicles.Sum(v => v.Definition.Drive?.MaxDynamicBrakeForce ?? 0);
 
     public double Length { get; }
     public double Mass => _vehicles.Sum(v => v.Definition.Mass);
+    /// <summary>What the slowest vehicle allows in m/s, or 0 if no vehicle says.</summary>
+    public double MaxSpeed => _vehicles.Min(v => v.Definition.TopSpeed) ?? 0;
     /// <summary>Position of the front of the train along the line, in metres.</summary>
     public double Position { get; private set; }
     /// <summary>Metres per second, positive towards increasing distance.</summary>

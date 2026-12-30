@@ -172,13 +172,14 @@ public sealed class TrainPackTests : IDisposable
     // ---- Models
 
     /// <summary>A binary glTF file with one box for the body and two bogies, as far as the check looks at it.</summary>
-    private static byte[] Glb(double length = 19, string rear = "bogie_rear", double scale = 1)
+    private static byte[] Glb(double length = 19, string rear = "bogie_rear", double scale = 1, string lever = "lever.001")
     {
         var half = (length / 2).ToString(CultureInfo.InvariantCulture);
         var json = $$"""
             {"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"materials":[{"name":"paint"}],
-            "nodes":[{"name":"all","children":[1,2,3],"scale":[{{scale.ToString(CultureInfo.InvariantCulture)}},1,1]},{"name":"body","mesh":0,"rotation":[0,0.70710678,0,0.70710678]},
-            {"name":"bogie_front","translation":[0,0,5],"children":[4]},{"name":"{{rear}}","translation":[0,0,-5]},{"name":"axle_1"}],
+            "nodes":[{"name":"all","children":[1,2,3,5,8],"scale":[{{scale.ToString(CultureInfo.InvariantCulture)}},1,1]},{"name":"body","mesh":0,"rotation":[0,0.70710678,0,0.70710678]},
+            {"name":"bogie_front","translation":[0,0,5],"children":[4]},{"name":"{{rear}}","translation":[0,0,-5]},{"name":"axle_1"},
+            {"name":"cab_front","children":[6,7]},{"name":"driver_eye"},{"name":"lever"},{"name":"cab_rear","children":[9,10]},{"name":"driver_eye.001"},{"name":"{{lever}}"}],
             "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]}],
             "accessors":[{"count":36,"componentType":5126,"type":"VEC3","min":[-{{half}},0,-1.45],"max":[{{half}},4,1.45]}]}
             """;
@@ -224,6 +225,22 @@ public sealed class TrainPackTests : IDisposable
         File.Delete(Path.Combine(Source, "loco/liveries/red/textures/Paint 2.png"));
         File.Delete(Path.Combine(Source, "loco/liveries/red/right.png"));
         Assert.Contains("right.png is missing", Assert.Single(Check()));
+    }
+
+    [Fact]
+    public void CabsHaveToFitTheirModel()
+    {
+        IReadOnlyList<string> Check(string variable = "cab.combined_lever", byte[]? model = null)
+        {
+            Model(model ?? Glb());
+            Write("loco/cab.json", $$"""{"format":1,"controls":[{"part":"lever","kind":"lever","variable":"{{variable}}","turn":{"axis":"x","points":[[-1,-40],[1,40]] } } ] }""");
+            return TrainChecker.Check(Path.Combine(Source, "loco"));
+        }
+        Assert.Empty(Check());
+        Assert.Contains("cab.flux", Assert.Single(Check("cab.flux")));
+        Assert.Contains("no lever in cab_rear", Assert.Single(Check(model: Glb(lever: "stick"))));
+        Write("loco/cab/Arrow.gif", Png);
+        Assert.Contains("does not belong there", Assert.Single(Check()));
     }
 
     [Fact]

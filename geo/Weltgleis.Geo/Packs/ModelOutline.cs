@@ -4,14 +4,29 @@ using System.Text.Json;
 
 namespace Weltgleis.Geo.Packs;
 
+/// <param name="Parent">The number of the node that it is in, or -1.</param>
+public sealed record ModelNode(string Name, int Parent);
+
 /// <summary>What can be read from a binary glTF file without drawing it. Only for files without <see cref="PackFiles.Problems"/>.</summary>
-/// <param name="Nodes">The names of all nodes that belong to the scene.</param>
+/// <param name="Nodes">All nodes that belong to the scene, every one after the one that it is in.</param>
 /// <param name="Materials">The names of all materials.</param>
 /// <param name="Low">The smallest coordinates of everything in the scene, in metres.</param>
 /// <param name="High">The largest ones.</param>
-public sealed record ModelOutline(IReadOnlyList<string> Nodes, IReadOnlyList<string> Materials, Vector3 Low, Vector3 High)
+public sealed record ModelOutline(IReadOnlyList<ModelNode> Nodes, IReadOnlyList<string> Materials, Vector3 Low, Vector3 High)
 {
     private const int Deepest = 100;
+
+    /// <summary>The names of everything below a node, or null if there is no such node.</summary>
+    public IReadOnlyList<string>? Below(string name)
+    {
+        var inside = new HashSet<int>();
+        var top = Nodes.ToList().FindIndex(n => n.Name == name);
+        if (top < 0) return null;
+        inside.Add(top);
+        for (var i = top + 1; i < Nodes.Count; i++) if (inside.Contains(Nodes[i].Parent)) inside.Add(i);
+        inside.Remove(top);
+        return inside.Order().Select(i => Nodes[i].Name).ToList();
+    }
 
     public static ModelOutline Read(byte[] content)
     {
@@ -21,13 +36,14 @@ public sealed record ModelOutline(IReadOnlyList<string> Nodes, IReadOnlyList<str
         var (nodes, meshes, accessors, scenes) = (List("nodes"), List("meshes"), List("accessors"), List("scenes"));
         static string Name(JsonElement e) => e.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "";
 
-        var names = new List<string>();
+        var all = new List<ModelNode>();
         var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue));
-        void Visit(int index, Matrix4x4 parent, int depth)
+        void Visit(int index, int above, Matrix4x4 parent, int depth)
         {
             if (depth > Deepest) throw new JsonException("The nodes are nested too deeply.");
             var node = nodes[index];
-            names.Add(Name(node));
+            all.Add(new(Name(node), above));
+            var here = all.Count - 1;
             var place = Local(node) * parent;
             if (node.TryGetProperty("mesh", out var mesh))
                 foreach (var part in meshes[mesh.GetInt32()].GetProperty("primitives").EnumerateArray())
@@ -41,11 +57,11 @@ public sealed record ModelOutline(IReadOnlyList<string> Nodes, IReadOnlyList<str
                     }
                 }
             if (node.TryGetProperty("children", out var children))
-                foreach (var child in children.EnumerateArray()) Visit(child.GetInt32(), place, depth + 1);
+                foreach (var child in children.EnumerateArray()) Visit(child.GetInt32(), here, place, depth + 1);
         }
         if (scenes.Length > 0 && scenes[root.TryGetProperty("scene", out var chosen) ? chosen.GetInt32() : 0].TryGetProperty("nodes", out var tops))
-            foreach (var top in tops.EnumerateArray()) Visit(top.GetInt32(), Matrix4x4.Identity, 0);
-        return new(names, List("materials").Select(Name).ToList(), low, high);
+            foreach (var top in tops.EnumerateArray()) Visit(top.GetInt32(), -1, Matrix4x4.Identity, 0);
+        return new(all, List("materials").Select(Name).ToList(), low, high);
     }
 
     private static Vector3 Three(JsonElement e) => new(e[0].GetSingle(), e[1].GetSingle(), e[2].GetSingle());

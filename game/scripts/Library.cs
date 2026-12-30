@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using Weltgleis.Core.Cabin;
 using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
@@ -135,6 +136,32 @@ public sealed class Library
             new() { Format = VehicleInfo.CurrentFormat, Id = id, Name = definition.Name, Description = "Comes with the game", Kind = kind, Authors = authors, License = license }, definition,
             [new(new() { Format = VehicleInfo.CurrentFormat, Id = "plain", Name = "Plain", Authors = authors, License = license, Paint = new() { Body = colour, Roof = "#6b7075" } }, null)], null);
     }).ToArray());
+
+    // ---- Cabs
+
+    public static CabDefinition PlainCab() => CabDefinition.FromJson(Text("cabs.plain.json"));
+
+    /// <summary>What the parts of the cab of a vehicle do, or null if nobody has said that.</summary>
+    public static CabDefinition? Cab(Carriage carriage)
+    {
+        if (carriage.Vehicle.Folder is not { } folder || Path.Combine(folder, CabDefinition.FileName) is var file && !File.Exists(file)) return null;
+        try
+        {
+            var cab = CabDefinition.FromJson(File.ReadAllText(file));
+            if (cab.Problems() is not [var problem, ..]) return cab;
+            GD.PushWarning($"{file}: {problem}");
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"{file}: {e.Message}");
+        }
+        return null;
+    }
+
+    /// <summary>The pictures that the screens of a cab show, by their names in its description.</summary>
+    public static IReadOnlyDictionary<string, Texture2D> CabPictures(Carriage carriage, CabDefinition cab) => cab.Pictures()
+        .Select(p => (Name: p, Image: VehicleModels.Picture(Path.Combine(carriage.Vehicle.Folder!, p)))).Where(p => p.Image is not null)
+        .ToDictionary(p => p.Name, p => (Texture2D)ImageTexture.CreateFromImage(p.Image!));
 
     // ---- Signals and looks
 

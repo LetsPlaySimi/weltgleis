@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Weltgleis.Core.Cabin;
 
 namespace Weltgleis.Geo.Trains;
 
@@ -14,6 +15,9 @@ public static partial class VehicleFiles
     /// <summary>The nodes for the bogies, and the beginning of the names of the wheelsets in them.</summary>
     public const string FrontBogie = "bogie_front", RearBogie = "bogie_rear", Axle = "axle";
 
+    /// <summary>The nodes with everything that belongs to the cab at one end.</summary>
+    public const string FrontCab = "cab_front", RearCab = "cab_rear";
+
     public const long LargestFile = 40_000_000, LargestArchive = 60_000_000; // bytes
     /// <summary>Of the pictures of the sides: pixels for a metre, and metres above the rails.</summary>
     public const int PictureScale = 40, PictureHeight = 6;
@@ -28,6 +32,6 @@ public static partial class VehicleFiles
     public static string? MaterialOf(string path) => TexturePattern().Match(path) is { Success: true } match ? match.Groups[1].Value : null;
 
     // Paths begin at the folder of the vehicle or of the livery. The liveries of a vehicle have archives of their own.
-    internal static bool IsPart(string path) => path is VehicleInfo.FileName or VehicleInfo.PhysicsName or Model or LiveryInfo.FileName or Left or Right
-        || MaterialOf(path) is not null;
+    internal static bool IsPart(string path) => path is VehicleInfo.FileName or VehicleInfo.PhysicsName or Model or LiveryInfo.FileName or Left or Right or CabDefinition.FileName
+        || CabDefinition.IsPicture(path) || MaterialOf(path) is not null;
 }
