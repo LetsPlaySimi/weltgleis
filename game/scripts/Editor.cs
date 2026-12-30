@@ -502,27 +502,13 @@ public partial class Editor : Node3D
     private static readonly StandardMaterial3D Knob = new() { AlbedoColor = new Color(1, 0.6f, 0), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, NoDepthTest = true };
     private static readonly StandardMaterial3D Line = new() { AlbedoColor = new Color(1, 0.85f, 0.2f), ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, NoDepthTest = true };
 
-    private Node3D? _glowing;
-
-    private static void Shine(Node node, Material? material)
-    {
-        if (node is MeshInstance3D mesh) mesh.MaterialOverlay = material;
-        foreach (var child in node.GetChildren()) Shine(child, material);
-    }
-
     /// <summary>Shows what is selected.</summary>
     private void Mark()
     {
         foreach (var mark in _marks.GetChildren()) mark.QueueFree();
-        if (_glowing is not null && IsInstanceValid(_glowing)) Shine(_glowing, null);
-        _glowing = null;
         if (Selected is { } thing)
         {
-            if (_view?.Find(thing) is { } shown)
-            {
-                _glowing = shown.Node;
-                Shine(_glowing, Glow);
-            }
+            if (_view?.Find(thing) is { } shown && Outline.Of(shown.Pick, shown.Node.Position) is { } lines) _marks.AddChild(lines);
             foreach (var at in Handles(thing)) _marks.AddChild(Ball(at));
             if (thing.Kind == ObjectCatalog.Signal) MarkBox(Handles(thing).First(), new Vector3(7, 8, 1), thing.Turn);
         }
@@ -585,7 +571,7 @@ public partial class Editor : Node3D
             foreach (var at in Handles(thing)) _ghost.AddChild(Ball(at));
             if (thing.Kind == "road") thing = thing with { Kind = "wall", Height = 0.1, Surface = null, On = HeightBase.Ground, Up = 0.1 };
             if (_view!.Preview(thing, _route) is not { } made) return;
-            Shine(made.Node, Glow);
+            if (Outline.Of(made.Pick, made.Node.Position) is { } lines) _ghost.AddChild(lines);
             _ghost.AddChild(made.Node);
         }
     }

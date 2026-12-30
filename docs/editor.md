@@ -23,7 +23,8 @@ for one place, such as a station, works best. Changes are saved by themselves.
 
 ## Tools
 
-**1 Select.** Click something to see its properties. Drag it to move it; lines and areas also by their corners. R turns
+**1 Select.** Click something to see its properties; an orange outline shows what is selected, in its real colours. Drag
+it to move it; lines and areas also by their corners. R turns
 it by 15 degrees, T by one, with Shift the other way. Page up and down lift it, Ctrl+D copies, Del deletes. Click a
 building or platform from the map and choose **Change it** to get your own copy in its place, or **Remove it**. Signals
 from the map can be given another type or be removed.
