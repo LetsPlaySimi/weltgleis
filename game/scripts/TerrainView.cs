@@ -5,8 +5,10 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
+using Weltgleis.Game.Models;
 
 namespace Weltgleis.Game;
 
@@ -31,10 +33,12 @@ public partial class TerrainView : Node3D
     private sealed record Square(int Column, int Row, int NearSteps);
 
     /// <summary>The content of a mesh. Made in the background; only handing it to the graphics card is not.</summary>
-    internal sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, int[] Indices);
+    /// <param name="Uvs">Metres on each face, for surfaces with a texture.</param>
+    /// <param name="Sizes">Length and height of the wall that a corner belongs to, if it gets windows.</param>
+    internal sealed record Shape(Vector3[] Vertices, Vector3[] Normals, Color[] Colours, int[] Indices, Vector2[]? Uvs = null, Vector2[]? Sizes = null);
 
     /// <summary>What the tiles are made from. It is replaced as a whole when somebody edits the landscape.</summary>
-    private sealed record Model(TerrainGrid Grid, TerrainShaper Shaper, Planting Planting, int Version);
+    private sealed record Model(TerrainGrid Grid, TerrainShaper Shaper, Planting Planting, GeoFrame Frame, IReadOnlyList<TreeStyle> Trees, int Version);
 
     private sealed record Computed(Square Square, int Version, Shape Near, Shape Far, List<Vector3> Wet, SceneryMesh.Computed Scenery);
 
@@ -76,7 +80,7 @@ public partial class TerrainView : Node3D
     internal Revision Revise(TerrainGrid grid, TerrainShaper shaper, Planting planting, IReadOnlyCollection<(Point At, double Radius)> places)
     {
         const double beside = 45; // m, how far banks, roads and the shading reach beyond a change
-        var model = new Model(grid, shaper, planting, _work.Model.Version + 1);
+        var model = _work.Model with { Grid = grid, Shaper = shaper, Planting = planting, Version = _work.Model.Version + 1 };
         var tiles = new HashSet<(int, int)>();
         foreach (var (at, radius) in places)
             for (var column = (int)Math.Floor((at.X - radius - beside - grid.MinX) / Tile); column <= (at.X + radius + beside - grid.MinX) / Tile; column++)
@@ -104,13 +108,19 @@ public partial class TerrainView : Node3D
         }
     }
 
-    private static readonly StandardMaterial3D Ground =
+    private static readonly StandardMaterial3D Plain =
         new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 1 };
+
+    private static Material Ground => Graphics.Current.Ground ? Materials.Of("terrain") : Plain;
 
     private static readonly StandardMaterial3D River =
         new() { AlbedoColor = Water, Roughness = 0.08f, Metallic = 0.1f };
 
-    public TerrainView(Plan plan) => _work = (Work)plan;
+    private readonly LodField? _field;
+    private readonly Dictionary<(int, int), LodBatch> _trees = [];
+
+    /// <param name="field">Draws the trees, unless they have the plain look.</param>
+    internal TerrainView(Plan plan, LodField? field) => (_work, _field) = ((Work)plan, field);
 
     /// <summary>Makes the meshes around the start, step by step, and starts on the others.</summary>
     public IEnumerable<double> BuildFirst()
@@ -136,6 +146,8 @@ public partial class TerrainView : Node3D
         var key = (computed.Square.Column, computed.Square.Row);
         if (computed.Version < _newest.GetValueOrDefault(key)) return;
         if (_tiles.Remove(key, out var old)) old.QueueFree();
+        if (_trees.Remove(key, out var felled)) _field?.Hide(felled);
+        if (computed.Scenery.Trees is { } trees) _field?.Show(_trees[key] = trees);
         var node = _tiles[key] = new Node3D();
         AddChild(node);
         var tile = Meshes(_work.Model.Grid, computed);
@@ -146,7 +158,7 @@ public partial class TerrainView : Node3D
     }
 
     /// <summary>Computes the tiles around the start and everything far away. Meant for the background.</summary>
-    public static Plan Prepare(TerrainGrid grid, TerrainShaper shaper, Planting planting, TrackGraph graph, Vector3 start)
+    public static Plan Prepare(TerrainGrid grid, TerrainShaper shaper, Planting planting, TrackGraph graph, LookStyle look, Vector3 start)
     {
         HashSet<(int, int)> TilesWithin(IEnumerable<(double X, double Z)> places, double reach)
         {
@@ -176,7 +188,7 @@ public partial class TerrainView : Node3D
             .ToList();
         var first = plans.TakeWhile(p => Distance((p.Column, p.Row)) <= AtOnce).ToList();
 
-        var model = new Model(grid, shaper, planting, 0);
+        var model = new Model(grid, shaper, planting, GeoFrame.Of(graph.Data), look.Trees, 0);
         var computed = new Computed[first.Count];
         Parallel.For(0, first.Count, i => computed[i] = Compute(model, first[i]));
 
@@ -261,7 +273,7 @@ public partial class TerrainView : Node3D
                 : At(i + 1, j + 1) + (At(i, j + 1) - At(i + 1, j + 1)) * (1 - tx) + (At(i + 1, j) - At(i + 1, j + 1)) * (1 - tz);
         }
         return new Computed(plan, model.Version, Patch(near, plan.NearSteps, inTunnel, Colour(far: false)), Patch(Sample(10), 10, null, Colour(far: true)), wet,
-            SceneryMesh.Compute(planting, x, z, Tile, Height, grid.IsWater));
+            SceneryMesh.Compute(planting, x, z, Tile, Height, grid.IsWater, model.Frame, model.Trees));
     }
 
     private static TileMeshes Meshes(TerrainGrid grid, Computed c)
@@ -349,6 +361,8 @@ public partial class TerrainView : Node3D
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = shape.Vertices;
         arrays[(int)Godot.Mesh.ArrayType.Normal] = shape.Normals;
         arrays[(int)Godot.Mesh.ArrayType.Color] = shape.Colours;
+        if (shape.Uvs is not null) arrays[(int)Godot.Mesh.ArrayType.TexUV] = shape.Uvs;
+        if (shape.Sizes is not null) arrays[(int)Godot.Mesh.ArrayType.TexUV2] = shape.Sizes;
         arrays[(int)Godot.Mesh.ArrayType.Index] = shape.Indices;
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);

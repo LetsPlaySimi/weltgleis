@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
+using Weltgleis.Game.Models;
 
 namespace Weltgleis.Game;
 
@@ -16,15 +17,8 @@ public partial class CrossingRoadView : Node3D
     private const double Ramp = 0.07;          // steepest way up to the rails (estimate)
     private const double Sunk = 0.015, OverGround = 0.1, Thickness = 1.5;
 
-    private static readonly StandardMaterial3D Asphalt = Surface(new Color(0.2f, 0.2f, 0.21f));
-    private static readonly StandardMaterial3D Gravel = Surface(new Color(0.42f, 0.38f, 0.31f));
-
-    private static StandardMaterial3D Surface(Color colour)
-    {
-        var material = Draw.Material(colour, 0.95f);
-        material.CullMode = BaseMaterial3D.CullModeEnum.Disabled;
-        return material;
-    }
+    private static Material Asphalt => Skins.Of(new Color(0.2f, 0.2f, 0.21f), 0.95f, Finish.Asphalt);
+    private static Material Gravel => Skins.Of(new Color(0.42f, 0.38f, 0.31f), 0.95f, Finish.Gravel);
 
     public CrossingRoadView(TrackGraph graph, TerrainShaper shaper)
     {
@@ -154,7 +148,7 @@ internal sealed class CrossingRoad
     }
 }
 
-/// <summary>Barriers, lights and crosses of the level crossings as simple placeholders.</summary>
+/// <summary>Barriers, lights and crosses of the level crossings in simple shapes.</summary>
 public partial class CrossingView : Node3D
 {
     private const double BeforeTrack = 4.5;     // m from the middle of the outermost track

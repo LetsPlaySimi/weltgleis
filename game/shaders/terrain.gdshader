@@ -1,0 +1,62 @@
+// The landscape. The corners of the mesh say which colour the ground has on average, the textures what it looks like from close by.
+shader_type spatial;
+#include "weathering.gdshaderinc"
+
+// Metres east and north of the origin of the scene, and metres of the surface for each metre of the scene. See SurfaceGrid.cs.
+global uniform vec4 globe;
+
+varying vec2 v_uv;
+varying vec3 v_base;
+varying float v_away;
+varying vec3 v_normal;
+varying float v_height;
+
+void vertex() {
+	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	v_uv = globe.xy + world.xz * vec2(globe.z, -globe.w);
+	v_base = linear(COLOR.rgb);
+	// The colours were chosen for flat faces. With blades of grass and their shadows they would be too strong.
+	float grows = smoothstep(-0.012, 0.025, v_base.g - v_base.r);
+	v_base *= mix(vec3(0.84, 0.88, 0.96), vec3(1.0), grows);
+	v_base = mix(v_base, mix(vec3(dot(v_base, vec3(0.3, 0.6, 0.1))), v_base, 0.72) * vec3(1.12, 0.93, 1.0), grows);
+	v_away = lod_distance(world);
+	v_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+	v_height = world.y;
+}
+
+void fragment() {
+	vec4 wide = texture(noise, v_uv / 64.0);
+	vec4 clouds = texture(noise, v_uv / 12.8);
+	// Where green is stronger than red something grows, otherwise there is earth, sand or a ripe field.
+	float green = smoothstep(-0.012, 0.025, v_base.g - v_base.r);
+	vec3 detail = vec3(1.0);
+	vec2 slope = vec2(0.0);
+	float near = 1.0 - smoothstep(90.0, 260.0, v_away);
+	if (near > 0.0) {
+		// On steep banks the pattern would be stretched, so there it is laid on from the side.
+		vec3 n = abs(v_normal);
+		float steep = smoothstep(0.88, 0.76, n.y);
+		vec2 side = vec2(n.x > n.z ? v_uv.y : v_uv.x, v_height);
+		vec4 grain = mix(texture(noise, v_uv / 1.6), texture(noise, side / 1.6), steep);
+		vec4 fine = mix(texture(noise, v_uv / 0.4), texture(noise, side / 0.4), steep);
+		Surface grass = take_varied(GRASS, v_uv / 1.6, texture(noise, v_uv / 5.12).g);
+		vec3 meadow = grass.colour / vec3(0.0858, 0.1077, 0.0253);
+		meadow = mix(vec3(dot(meadow, vec3(0.3, 0.6, 0.1))), meadow, 0.6);
+		vec3 earth = vec3(0.5 + 0.45 * grain.r + 0.35 * fine.a);
+		// Grey ground in towns and yards is gravel, brown ground hardly has stones.
+		Surface stones = take_varied(BALLAST, v_uv / 0.64, texture(noise, v_uv / 2.56).g);
+		float gravel = 0.75 * smoothstep(1.7, 1.1, v_base.r / max(v_base.b, 0.001));
+		earth = mix(earth, vec3(dot(stones.colour, vec3(0.333)) / 0.118), gravel);
+		detail = mix(earth, meadow, green);
+		slope = mix(mix((grain.rg - 0.5) * 0.7 + (fine.rg - 0.5) * 0.5, stones.slope * 0.7, gravel), grass.slope, green);
+		detail = mix(vec3(1.0), detail, near);
+	}
+	vec3 colour = v_base * detail;
+	// Dry stalks and lush places, and further away nothing but large patches.
+	colour *= mix(mix(vec3(0.88, 0.94, 0.84), vec3(1.22, 1.08, 1.02), clouds.r), vec3(0.82 + 0.36 * clouds.r), 1.0 - green) * (0.84 + 0.32 * wide.r);
+	colour = mix(colour, vec3(0.13, 0.1, 0.06), 0.25 * green * smoothstep(0.75, 1.0, clouds.g));
+	ALBEDO = colour;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.15;
+	NORMAL = bend(NORMAL, VERTEX, v_uv, slope * (1.0 - smoothstep(20.0, 60.0, v_away)));
+}

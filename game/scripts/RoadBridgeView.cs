@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
+using Weltgleis.Game.Models;
 
 namespace Weltgleis.Game;
 
@@ -13,7 +14,7 @@ public partial class RoadBridgeView : Node3D
     private const float SeenFrom = 2500, Thickness = 0.8f, Parapet = 1, ParapetWidth = 0.25f, AbutmentLength = 1; // m
     private const float AboveGround = 0.12f; // m, like the roads that lead up to it
 
-    private static readonly Color Concrete = new(0.55f, 0.54f, 0.5f);
+    private static readonly Color Concrete = Skins.With(new(0.55f, 0.54f, 0.5f), Finish.Concrete);
 
     public RoadBridgeView(RoadLayout roads, TerrainShaper shaper)
     {
@@ -59,7 +60,7 @@ public partial class RoadBridgeView : Node3D
         {
             Mesh = mesh.ToMesh(),
             Position = new Vector3((float)centre.X, 0, (float)centre.Z),
-            VisibilityRangeEnd = SeenFrom,
+            VisibilityRangeEnd = Graphics.Seen(SeenFrom),
         });
     }
 }

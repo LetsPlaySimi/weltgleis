@@ -12,6 +12,7 @@
     <EmbeddedResource Include="..\content\vehicles\*.json" LogicalName="vehicles.%(Filename).json" />
     <EmbeddedResource Include="..\content\network\*.json.gz" LogicalName="network.%(Filename)" />
     <EmbeddedResource Include="..\content\stations\*.json" LogicalName="stations.%(Filename).json" />
+    <EmbeddedResource Include="..\content\looks\*.json" LogicalName="looks.%(Filename).json" />
     <EmbeddedResource Include="..\content\signals\*.json" LogicalName="signals.%(Filename).json" />
   </ItemGroup>
 </Project>

@@ -2,6 +2,7 @@ using System.Linq;
 using Godot;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
+using Weltgleis.Game.Models;
 
 namespace Weltgleis.Game;
 
@@ -11,8 +12,8 @@ public partial class TunnelView : Node3D
     private const float HalfWidth = 3.2f, Wall = 4.6f, Crown = 6.7f, Floor = -0.7f;
     private const float Pillar = 7;
 
-    private static readonly Color Lining = new(0.2f, 0.19f, 0.18f);
-    private static readonly Color Stone = new(0.45f, 0.42f, 0.38f);
+    private static readonly Color Lining = Skins.With(new(0.2f, 0.19f, 0.18f), Finish.Concrete);
+    private static readonly Color Stone = Skins.With(new(0.45f, 0.42f, 0.38f), Finish.Stone);
 
     // One half of the bore, from the middle of the floor round to the crown.
     private static readonly Vector2[] Vault =
@@ -24,13 +25,7 @@ public partial class TunnelView : Node3D
         if (layout.Pieces.Count == 0) return;
         var surface = new SurfaceTool();
         surface.Begin(Mesh.PrimitiveType.Triangles);
-        surface.SetMaterial(new StandardMaterial3D
-        {
-            VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true,
-            Roughness = 1,
-            CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        });
+        surface.SetMaterial(Skins.TwoSided);
 
         foreach (var piece in layout.Pieces)
             foreach (var side in new[] { 1, -1 })
@@ -100,6 +95,7 @@ public partial class TunnelView : Node3D
         foreach (var vertex in new[] { a, b, c, a, c, d })
         {
             surface.SetNormal(normal.Normalized());
+            surface.SetUV(Skins.OnFace(normal.Normalized(), a, vertex));
             surface.SetColor(colour);
             surface.AddVertex(vertex);
         }

@@ -15,3 +15,15 @@ project/solution_directory=".."
 [rendering]
 
 textures/vram_compression/import_etc2_astc=true
+limits/global_shader_variables/buffer_size=262144
+
+[shader_globals]
+
+lod_eye={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+globe={
+"type": "vec4",
+"value": Vector4(0, 0, 1, 1)
+}

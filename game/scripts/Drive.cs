@@ -116,6 +116,11 @@ public partial class Drive : Node3D
         }
 
         if (Main.Option("--screenshots") is { } directory) _ = TakeScreenshots(directory);
+        if (ViewTour.FromCommandLine(s => Draw.ToTransform(_route.PoseAt(_route.Origin + s))) is { } tour)
+        {
+            _hud.Visible = false;
+            AddChild(tour);
+        }
     }
 
     /// <summary>Escape stops the time and offers what to do next.</summary>

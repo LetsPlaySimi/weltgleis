@@ -2,14 +2,15 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
 
 namespace Weltgleis.Game;
 
 /// <summary>
-/// Placeholder platforms: a block along the track, a plain roof or a shelter, and in countries that have a style for it
-/// signs with the name of the station.
+/// Platforms with a roof or a shelter, and in countries that have a style for it signs with the name of the station. In the plain look
+/// they are blocks; StationView.Detailed.cs has the other one.
 /// </summary>
 public partial class StationView : Node3D
 {
@@ -29,11 +30,13 @@ public partial class StationView : Node3D
     // Platforms that have a roof somewhere. The map often cuts one into several.
     private readonly HashSet<(string, string)> _covered;
 
-    public StationView(IReadOnlyList<PlatformPiece> platforms, IReadOnlyList<StationStyle> styles)
+    public StationView(IReadOnlyList<PlatformPiece> platforms, IReadOnlyList<StationStyle> styles, GeoFrame frame)
     {
-        _styles = styles;
+        (_styles, _frame) = (styles, frame);
         _covered = platforms.Where(p => p.Covered.Contains(true)).Select(p => (p.Platform.Station, p.Platform.Tracks)).ToHashSet();
-        foreach (var piece in platforms) Add(piece);
+        foreach (var piece in platforms)
+            if (Graphics.Current.Platforms) AddDetailed(piece);
+            else Add(piece);
     }
 
     /// <summary>Height of a platform above the rails.</summary>
@@ -126,10 +129,24 @@ public partial class StationView : Node3D
                 AddSign(site, mesh, Stand(distance, Back(cut, 0.4)).Place, platform, sign);
             }
         }
-        site.AddChild(new MeshInstance3D { Mesh = mesh.ToMesh(), VisibilityRangeEnd = SeenFrom });
+        site.AddChild(new MeshInstance3D { Mesh = mesh.ToMesh(), VisibilityRangeEnd = Graphics.Seen(SeenFrom) });
     }
 
     private static void AddSign(Node3D site, SceneryMesh.Builder mesh, Transform3D place, Platform platform, SignStyle style)
+    {
+        var width = 0f;
+        AddWords(site, place, platform, style, (middle, size, background) =>
+        {
+            mesh.Box(place, new Vector3(0, middle, 0), new Vector3(size.X, size.Y, SignThickness), background);
+            if (width == 0) width = size.X; // the name comes first
+        });
+        foreach (var side in new[] { -1, 1 })
+            mesh.Box(place, new Vector3(side * (width / 2 - 0.15f), SignMiddle / 2, 0), new Vector3(0.07f, SignMiddle, 0.07f), Steel);
+    }
+
+    /// <summary>The name of the station and the numbers of the tracks. The boards behind them are for others to draw.</summary>
+    /// <param name="board">Called with the middle, the size and the colour of each.</param>
+    private static void AddWords(Node3D site, Transform3D place, Platform platform, SignStyle style, Action<float, Vector2, Color> board)
     {
         const int fontSize = 64;
         var font = ThemeDB.FallbackFont;
@@ -139,7 +156,7 @@ public partial class StationView : Node3D
 
         void Board(string words, float middle, Vector2 size)
         {
-            mesh.Box(place, new Vector3(0, middle, 0), new Vector3(size.X, size.Y, SignThickness), background);
+            board(middle, size, background);
             foreach (var side in new[] { 1, -1 })
                 site.AddChild(new Label3D
                 {
@@ -161,7 +178,5 @@ public partial class StationView : Node3D
             var numbers = platform.Tracks.Replace(" ", "").Replace(";", " | ");
             Board(numbers, SignMiddle + SignHeight + 0.04f, new Vector2(font.GetStringSize(numbers, fontSize: fontSize).X * pixel + 0.3f, SignHeight - 0.08f));
         }
-        foreach (var side in new[] { -1, 1 })
-            mesh.Box(place, new Vector3(side * (width / 2 - 0.15f), SignMiddle / 2, 0), new Vector3(0.07f, SignMiddle, 0.07f), Steel);
     }
 }

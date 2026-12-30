@@ -2,19 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
+using Weltgleis.Game.Models;
 
 namespace Weltgleis.Game;
 
 /// <summary>
-/// Placeholder houses, trees and ground colours for a tile of the landscape: a house is a box with a roof on it, a
-/// tree a few triangles. The computing is safe in the background, the nodes are made on the main thread.
+/// Houses, trees and ground colours for a tile of the landscape. A house is a box with a roof on it. Trees come from <see cref="TreeModel"/>,
+/// or are a few triangles in the plain look. The computing is safe in the background, the nodes are made on the main thread.
 /// </summary>
 internal static class SceneryMesh
 {
-    /// <summary>What a tile has besides its ground. Trees are the raw content of a MultiMesh for each kind.</summary>
-    public sealed record Computed(TerrainView.Shape? Houses, TerrainView.Shape? Roads, IReadOnlyList<(PlantKind Kind, int Count, float[] Buffer)> Plants);
+    /// <summary>What a tile has besides its ground.</summary>
+    /// <param name="Plants">For the plain look: the raw content of a MultiMesh for each kind.</param>
+    /// <param name="Trees">For the detailed one.</param>
+    public sealed record Computed(TerrainView.Shape? Houses, TerrainView.Shape? Roads, IReadOnlyList<(PlantKind Kind, int Count, float[] Buffer)> Plants, LodBatch? Trees);
 
     private const float HousesSeenFrom = 2500, TreesSeenFrom = 2500, BushesSeenFrom = 400;
     private const int Numbers = 16;             // for each tree: a transform of 3 x 4 and a colour
@@ -27,7 +31,7 @@ internal static class SceneryMesh
         new(0.62f, 0.38f, 0.29f), new(0.78f, 0.71f, 0.56f), new(0.7f, 0.7f, 0.68f),
     ];
     private static readonly Color[] Roofs = [new(0.5f, 0.21f, 0.15f), new(0.42f, 0.19f, 0.14f), new(0.25f, 0.24f, 0.25f), new(0.34f, 0.25f, 0.2f)];
-    private static readonly Color Industrial = new(0.62f, 0.64f, 0.66f), Tar = new(0.33f, 0.33f, 0.34f), Stone = new(0.6f, 0.56f, 0.49f);
+    private static readonly Color Industrial = Skins.With(new(0.62f, 0.64f, 0.66f), Finish.Sheet), Tar = Skins.With(new(0.33f, 0.33f, 0.34f), Finish.Tar), Stone = Skins.With(new(0.6f, 0.56f, 0.49f), Finish.Stone);
 
     // ---- Ground
 
@@ -73,9 +77,9 @@ internal static class SceneryMesh
 
     public static Color ColourOf(RoadSurface surface) => surface switch
     {
-        RoadSurface.Asphalt => new(0.24f, 0.24f, 0.25f),
-        RoadSurface.Gravel => new(0.46f, 0.42f, 0.34f),
-        _ => new(0.5f, 0.48f, 0.43f),
+        RoadSurface.Asphalt => Skins.With(new(0.24f, 0.24f, 0.25f), Finish.Asphalt),
+        RoadSurface.Gravel => Skins.With(new(0.46f, 0.42f, 0.34f), Finish.Gravel),
+        _ => Skins.With(new(0.5f, 0.48f, 0.43f), Finish.Concrete),
     };
 
     // ---- What stands on it
@@ -83,8 +87,9 @@ internal static class SceneryMesh
     /// <param name="minX">The north-western corner of the tile. The meshes are made around its middle.</param>
     /// <param name="height">Height of the drawn ground at a place in the tile or right beside it.</param>
     /// <param name="isWater">Where nothing grows.</param>
+    /// <param name="trees">The species that grow here.</param>
     public static Computed Compute(Planting planting, double minX, double minZ, double size, Func<double, double, double> height,
-        Func<double, double, bool> isWater)
+        Func<double, double, bool> isWater, GeoFrame frame, IReadOnlyList<TreeStyle> trees)
     {
         var (cx, cz) = (minX + size / 2, minZ + size / 2);
         double Ground(double x, double z) => height(Math.Clamp(x, minX, minX + size), Math.Clamp(z, minZ, minZ + size));
@@ -95,8 +100,25 @@ internal static class SceneryMesh
         var roads = new Builder();
         foreach (var piece in planting.Roads(minX, minZ, size)) AddRoad(roads, piece, cx, cz, height);
 
+        // The same ones are missing on every computer that shows fewer.
+        bool Grows(Plant p) => p.Rank * 100 <= Graphics.Current.TreeDensity && !isWater(p.X, p.Z);
         var plants = new List<(PlantKind, int, float[])>();
-        foreach (var kind in planting.Plants(minX, minZ, size).Where(p => !isWater(p.X, p.Z)).GroupBy(p => p.Kind))
+        if (Graphics.Current.Trees)
+        {
+            // With the neighbours beyond the edges, so that no two of the same shape meet there.
+            const double beside = Stand.Apart;
+            var all = planting.Plants(minX - beside, minZ - beside, size + 2 * beside).ToList();
+            var chosen = Stand.Choose(all, frame, trees, TreeModel.Variants);
+            var batch = new LodBatch(cx, cz);
+            for (var i = 0; i < all.Count; i++)
+            {
+                var plant = all[i];
+                if (chosen[i].Species < 0 || plant.X < minX || plant.Z < minZ || plant.X >= minX + size || plant.Z >= minZ + size || !Grows(plant)) continue;
+                AddTree(batch, plant, trees[chosen[i].Species].Species, chosen[i].Variant, (float)(height(plant.X, plant.Z) - 0.1));
+            }
+            return new(houses.IsEmpty ? null : houses.ToShape(), roads.IsEmpty ? null : roads.ToShape(), plants, batch);
+        }
+        foreach (var kind in planting.Plants(minX, minZ, size).Where(Grows).GroupBy(p => p.Kind))
         {
             var all = kind.ToList();
             var buffer = new float[all.Count * Numbers];
@@ -119,7 +141,16 @@ internal static class SceneryMesh
             }
             plants.Add((kind.Key, all.Count, buffer));
         }
-        return new(houses.IsEmpty ? null : houses.ToShape(), roads.IsEmpty ? null : roads.ToShape(), plants);
+        return new(houses.IsEmpty ? null : houses.ToShape(), roads.IsEmpty ? null : roads.ToShape(), plants, null);
+    }
+
+    private static void AddTree(LodBatch to, Plant plant, string species, int variant, float height)
+    {
+        // Others of the same shape are turned another way, and a little slimmer or broader.
+        var size = (float)plant.Height / TreeModel.HeightOf(species, variant);
+        var wide = size * (0.92f + 0.16f * (float)plant.Shade);
+        to.Add(TreeModel.KindOf(species, variant), new Transform3D(new Basis(Vector3.Up, (float)plant.Turn).Scaled(new Vector3(wide, size, wide)),
+            new Vector3((float)(plant.X - to.X), height, (float)(plant.Z - to.Z))), TreeModel.ToLook(species, variant, (float)(plant.Turn / Math.Tau), (float)plant.Shade));
     }
 
     private static void AddRoad(Builder to, RoadPiece piece, double cx, double cz, Func<double, double, double> ground)
@@ -144,6 +175,9 @@ internal static class SceneryMesh
         to.Quad(middleA, On(piece.RightA), On(piece.RightB), middleB, ColourOf(piece.Surface));
     }
 
+    /// <summary>Of the colours of walls, the strong red ones are brick.</summary>
+    public static Color Walled(Color colour) => Skins.With(colour, colour.R > 1.5f * colour.G && colour.G > colour.B ? Finish.Brick : Finish.Plaster);
+
     private static void AddHouse(Builder to, Building b, double cx, double cz, Func<double, double, double> ground)
     {
         var (sin, cos) = Math.SinCos(b.Turn);
@@ -152,7 +186,8 @@ internal static class SceneryMesh
         var heights = new[] { (-1, -1), (1, -1), (1, 1), (-1, 1), (0, 0) }
             .Select(c => Place(c.Item1 * halfWidth, c.Item2 * halfDepth)).Select(p => ground(p.X, p.Z)).ToList();
         // On a slope the lower side shows more wall.
-        var (foot, top) = (heights.Min() - Foundation, (heights.Min() + heights.Max()) / 2 + b.Height);
+        var level = (heights.Min() + heights.Max()) / 2;
+        var (foot, top) = (heights.Min() - Foundation, level + b.Height);
         Vector3 At(double along, double across, double y)
         {
             var (x, z) = Place(along, across);
@@ -162,19 +197,21 @@ internal static class SceneryMesh
         var (column, row) = ((int)Math.Floor(b.X * 3), (int)Math.Floor(b.Z * 3));
         var look = Planting.Random(column, row, 20);
         var shade = 0.88f + 0.2f * (float)Planting.Random(column, row, 21);
-        var wall = (b.Use switch
+        // Shades the colour only: the skin has to stay.
+        Color Shaded(Color colour) => (colour * shade) with { A = colour.A };
+        var wall = Shaded(b.Use switch
         {
             BuildingUse.Hall => Industrial,
             BuildingUse.Church => Stone,
-            _ => Walls[(int)(look * Walls.Length)],
-        }) * shade;
-        var roof = (b.Roof > 0 ? Roofs[(int)(look * 7 % 1 * Roofs.Length)] : Tar) * shade;
+            _ => Walled(Walls[(int)(look * Walls.Length)]),
+        });
+        var roof = Shaded(b.Roof > 0 ? Skins.With(Roofs[(int)(look * 7 % 1 * Roofs.Length)], Finish.Tiles) : Tar);
 
         void Box(double u0, double u1, double v0, double v1, double low, double high, Color sides, Color? lid)
         {
             var (a, d, e, f) = ((u0, v0), (u1, v0), (u1, v1), (u0, v1));
             foreach (var (p, q) in new[] { (a, d), (d, e), (e, f), (f, a) })
-                to.Quad(At(q.Item1, q.Item2, low), At(p.Item1, p.Item2, low), At(p.Item1, p.Item2, high), At(q.Item1, q.Item2, high), sides);
+                to.Wall(At(q.Item1, q.Item2, low), At(p.Item1, p.Item2, low), (float)(high - low), (float)(level - low), sides);
             if (lid is { } colour) to.Quad(At(u0, v1, high), At(u1, v1, high), At(u1, v0, high), At(u0, v0, high), colour);
         }
         void Gable(double u0, double u1, double low, double high)
@@ -203,11 +240,11 @@ internal static class SceneryMesh
     public static void Show(Node3D parent, Computed computed, Vector3 centre)
     {
         if (computed.Houses is { } houses)
-            parent.AddChild(new MeshInstance3D { Mesh = TerrainView.Mesh(houses, Models.Painted), Position = centre, VisibilityRangeEnd = HousesSeenFrom });
+            parent.AddChild(new MeshInstance3D { Mesh = TerrainView.Mesh(houses, Skins.Painted), Position = centre, VisibilityRangeEnd = Graphics.Seen(HousesSeenFrom) });
         if (computed.Roads is { } roads)
             parent.AddChild(new MeshInstance3D
             {
-                Mesh = TerrainView.Mesh(roads, Models.Painted),
+                Mesh = TerrainView.Mesh(roads, Skins.Painted),
                 Position = centre,
                 VisibilityRangeEnd = TerrainView.FarAway, // the coarse ground further out would show through
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
@@ -219,12 +256,12 @@ internal static class SceneryMesh
                 {
                     TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
                     UseColors = true,
-                    Mesh = Models.Of[kind],
+                    Mesh = Plain.Of[kind],
                     InstanceCount = count,
                     Buffer = buffer,
                 },
                 Position = centre,
-                VisibilityRangeEnd = kind == PlantKind.Bush ? BushesSeenFrom : TreesSeenFrom,
+                VisibilityRangeEnd = Graphics.Seen(kind == PlantKind.Bush ? BushesSeenFrom : TreesSeenFrom),
                 CastShadow = kind == PlantKind.Bush ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On,
             });
     }
@@ -233,11 +270,9 @@ internal static class SceneryMesh
     /// Plants, one metre high and one metre wide. In a class of their own, so that they are made when the first tile is
     /// shown and not in the background.
     /// </summary>
-    private static class Models
+    private static class Plain
     {
         private static readonly Color Bark = new(0.3f, 0.23f, 0.17f), Leaves = new(0.24f, 0.38f, 0.13f), Needles = new(0.12f, 0.25f, 0.13f);
-
-        public static readonly StandardMaterial3D Painted = new() { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.95f };
 
         public static readonly Dictionary<PlantKind, ArrayMesh> Of = new()
         {
@@ -259,7 +294,7 @@ internal static class SceneryMesh
         {
             var model = new Builder();
             build(model);
-            return TerrainView.Mesh(model.ToShape(), Painted);
+            return TerrainView.Mesh(model.ToShape(), Skins.Flat);
         }
 
         private static void Cone(Builder to, int sides, float radius, float low, float high, Color colour)
@@ -290,7 +325,7 @@ internal static class SceneryMesh
     }
 
     /// <summary>A plant one metre high and one metre wide.</summary>
-    public static ArrayMesh Plant(PlantKind kind) => Models.Of[kind];
+    public static ArrayMesh Plant(PlantKind kind) => Plain.Of[kind];
 
     /// <summary>Collects flat faces. Corners go counterclockwise as seen from outside.</summary>
     public sealed class Builder
@@ -298,8 +333,24 @@ internal static class SceneryMesh
         private readonly List<Vector3> _vertices = [], _normals = [];
         private readonly List<Color> _colours = [];
         private readonly List<int> _indices = [];
+        private readonly List<Vector2> _uvs = [], _sizes = [];
 
         public bool IsEmpty => _vertices.Count == 0;
+
+        /// <summary>The wall of a house, which gets windows.</summary>
+        /// <param name="a">The lower corner on the left, as seen from outside.</param>
+        /// <param name="ground">Metres from the lower edge to the ground.</param>
+        public void Wall(Vector3 a, Vector3 b, float height, float ground, Color colour)
+        {
+            var first = _vertices.Count;
+            Quad(a, b, b + Vector3.Up * height, a + Vector3.Up * height, colour);
+            var length = a.DistanceTo(b);
+            for (var i = 0; i < 4; i++)
+            {
+                _uvs[first + i] = new(i is 1 or 2 ? length : 0, i < 2 ? -ground : height - ground);
+                _sizes[first + i] = new(length, height - ground);
+            }
+        }
 
         public void Triangle(Vector3 a, Vector3 b, Vector3 c, Color colour) => Face([a, b, c], colour);
         public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color colour) => Face([a, b, c, d], colour);
@@ -324,14 +375,17 @@ internal static class SceneryMesh
             {
                 _vertices.Add(corner);
                 _normals.Add(normal);
-                _colours.Add(colour with { A = 1 });
+                _colours.Add(colour);
+                _uvs.Add(Skins.OnFace(normal, corners[0], corner));
+                _sizes.Add(Vector2.Zero);
             }
             // Godot draws the side from which the corners go clockwise.
             for (var i = 2; i < corners.Length; i++) _indices.AddRange([first, first + i, first + i - 1]);
         }
 
-        public ArrayMesh ToMesh() => TerrainView.Mesh(ToShape(), Models.Painted);
+        /// <param name="material">If it is not the one of buildings.</param>
+        public ArrayMesh ToMesh(Material? material = null) => TerrainView.Mesh(ToShape(), material ?? Skins.Painted);
 
-        public TerrainView.Shape ToShape() => new([.. _vertices], [.. _normals], [.. _colours], [.. _indices]);
+        public TerrainView.Shape ToShape() => new([.. _vertices], [.. _normals], [.. _colours], [.. _indices], [.. _uvs], [.. _sizes]);
     }
 }

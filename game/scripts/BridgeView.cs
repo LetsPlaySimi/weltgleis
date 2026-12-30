@@ -3,6 +3,7 @@ using System.Linq;
 using Godot;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
+using Weltgleis.Game.Models;
 
 namespace Weltgleis.Game;
 
@@ -65,7 +66,7 @@ public partial class BridgeView : Node3D
             }
         }
 
-        var concrete = Draw.Material(new Color(0.55f, 0.54f, 0.5f), 0.9f);
+        var concrete = Skins.Of(new Color(0.55f, 0.54f, 0.5f), 0.9f, Finish.Concrete, boxes: true);
         Add(deck, concrete);
         Add(piers, concrete);
     }

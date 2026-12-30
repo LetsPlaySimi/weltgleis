@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Terrain;
@@ -110,6 +111,14 @@ public sealed class Library
         .Where(n => n.StartsWith("stations."))
         .Order(StringComparer.Ordinal)
         .Select(n => StationStyle.FromJson(Text(n)))
+        .ToArray();
+
+    private static IReadOnlyList<LookStyle>? _looks;
+
+    public static IReadOnlyList<LookStyle> LoadLooks() => _looks ??= typeof(Library).Assembly.GetManifestResourceNames()
+        .Where(n => n.StartsWith("looks."))
+        .Order(StringComparer.Ordinal)
+        .Select(n => LookStyle.FromJson(Text(n)))
         .ToArray();
 
     private static Stream Stream(string name) =>

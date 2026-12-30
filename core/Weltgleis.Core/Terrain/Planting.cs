@@ -1,3 +1,4 @@
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 
 namespace Weltgleis.Core.Terrain;
@@ -5,11 +6,12 @@ namespace Weltgleis.Core.Terrain;
 public enum PlantKind { Broadleaf, Conifer, Bush }
 
 /// <summary>A tree or bush. Height in metres, turn in radians, shade from 0 to 1 to tell neighbours apart.</summary>
-public readonly record struct Plant(double X, double Z, PlantKind Kind, double Height, double Turn, double Shade);
+/// <param name="Rank">From 0 to 1. If there shall be fewer plants, those with the highest go first.</param>
+public readonly record struct Plant(double X, double Z, PlantKind Kind, double Height, double Turn, double Shade, double Rank = 0);
 
 /// <summary>
 /// Decides where the trees of a wood or park stand, and which buildings can stay beside the track. The same place
-/// always gives the same answer, so tiles can be made in any order. Safe to use from several threads.
+/// on the globe always gives the same answer, on every route, and tiles can be made in any order. Safe to use from several threads.
 /// </summary>
 public sealed class Planting
 {
@@ -23,6 +25,7 @@ public sealed class Planting
     private const double EarthworksReach = TerrainShaper.FlatHalfWidth + 1; // m from a track that roads do not change
 
     private readonly Scenery _scenery;
+    private readonly GeoFrame _frame;
     private readonly Dictionary<(int, int), List<Point>> _track = [];
     private readonly Dictionary<(int, int), List<Building>> _buildings = [];
     private readonly Dictionary<(int, int), List<Point>> _trees = [];
@@ -34,7 +37,7 @@ public sealed class Planting
     /// <param name="roads">The roads of the scenery, if they are laid out already.</param>
     public Planting(Scenery scenery, TrackGraph graph, RoadLayout? roads = null)
     {
-        _scenery = scenery;
+        (_scenery, _frame) = (scenery, GeoFrame.Of(graph.Data));
         for (var i = 0; i < graph.Count; i++)
             if (graph.Neighbours(i).Any(n => !graph.Way(i, n).Tunnel)) Add(_track, graph[i], graph[i]);
 
@@ -139,21 +142,27 @@ public sealed class Planting
         foreach (var tree in Within(_trees, minX, minZ, size))
         {
             if (!Inside(tree.X, tree.Z, minX, minZ, size) || !IsFree(tree, single: true)) continue;
-            var (column, row) = ((int)Math.Floor(tree.X * 10), (int)Math.Floor(tree.Z * 10));
-            yield return Grow(tree, PlantKind.Broadleaf, 8, 15, column, row);
+            var place = _frame.At(tree);
+            yield return Grow(tree, PlantKind.Broadleaf, 8, 15, place.Value);
         }
 
-        for (var column = (int)Math.Floor(minX / Spacing); column * Spacing < minX + size; column++)
-            for (var row = (int)Math.Floor(minZ / Spacing); row * Spacing < minZ + size; row++)
+        // The grid lies on the globe and not on the route, which has its origin anywhere.
+        var corners = new Point[] { new(minX, minZ), new(minX + size, minZ), new(minX, minZ + size), new(minX + size, minZ + size) }.Select(_frame.Surface).ToList();
+        var (firstColumn, lastColumn) = ((int)Math.Floor(corners.Min(c => c.East) / Spacing) - 1, (int)Math.Floor(corners.Max(c => c.East) / Spacing) + 1);
+        var (firstRow, lastRow) = ((int)Math.Floor(corners.Min(c => c.North) / Spacing) - 1, (int)Math.Floor(corners.Max(c => c.North) / Spacing) + 1);
+        for (var column = firstColumn; column <= lastColumn; column++)
+            for (var row = firstRow; row <= lastRow; row++)
             {
-                var cover = CoverAt((column + 0.5) * Spacing, (row + 0.5) * Spacing);
+                Point At(double alongColumn, double alongRow) => _frame.FromSurface((column + alongColumn) * Spacing, (row + alongRow) * Spacing);
+                var middle = At(0.5, 0.5);
+                var cover = CoverAt(middle.X, middle.Z);
                 if (Choose(cover, Random(column, row, 0), Random(column, row, 1)) is not var (kind, low, high)) continue;
                 // Orchards are planted in rows, everything else stands at random.
                 var spread = cover == LandCover.Orchard ? 0 : 0.9;
-                var place = new Point((column + 0.5 + (Random(column, row, 2) - 0.5) * spread) * Spacing,
-                    (row + 0.5 + (Random(column, row, 3) - 0.5) * spread) * Spacing);
+                var place = At(0.5 + (Random(column, row, 2) - 0.5) * spread, 0.5 + (Random(column, row, 3) - 0.5) * spread);
+                var (c, r) = (column, row);
                 if (Inside(place.X, place.Z, minX, minZ, size) && IsFree(place, single: false))
-                    yield return Grow(place, kind, low, high, column, row);
+                    yield return Grow(place, kind, low, high, purpose => Random(c, r, purpose));
             }
     }
 
@@ -185,8 +194,8 @@ public sealed class Planting
         };
     }
 
-    private static Plant Grow(Point at, PlantKind kind, double low, double high, int column, int row) => new(at.X, at.Z, kind,
-        low + (high - low) * Random(column, row, 4), Random(column, row, 5) * Math.Tau, Random(column, row, 6));
+    private static Plant Grow(Point at, PlantKind kind, double low, double high, Func<int, double> random) => new(at.X, at.Z, kind,
+        low + (high - low) * random(4), random(5) * Math.Tau, random(6), random(7));
 
     private bool IsFree(Point place, bool single)
     {

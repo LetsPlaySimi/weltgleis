@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Godot;
+using Weltgleis.Core.Looks;
+
+namespace Weltgleis.Game;
+
+/// <summary>What the player can choose about the graphics: a level for everything, or each thing on its own.</summary>
+public partial class SettingsPage(Library library, Action back) : Page(library, "Settings")
+{
+    private static readonly string[] Levels = ["Simple: plain colours, no textures", "Low", "Medium", "High", "Ultra"];
+    private const string Own = "Own choice";
+
+    // Each brings a control up to date after the settings have changed.
+    private readonly List<Action<GraphicsSettings>> _update = [];
+    private Label _effect = null!;
+
+    protected override void Fill()
+    {
+        Column.AddChild(Text("Graphics. A change shows with the next route that you open; the game does not have to be started again."));
+        var list = AddList();
+
+        var level = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (var name in Levels) level.AddItem(name);
+        level.AddItem(Own);
+        level.SetItemDisabled(Levels.Length, true);
+        level.ItemSelected += i => Change(_ => GraphicsSettings.Of((GraphicsPreset)i) with { VSync = Graphics.Current.VSync });
+        _update.Add(s => level.Selected = s.Preset is { } preset ? (int)preset : Levels.Length);
+        list.AddChild(Line("Level", level));
+
+        list.AddChild(new HSeparator());
+        list.AddChild(new Label { Text = "What looks real" });
+        Switch(list, "Sky and light", s => s.Light, (s, on) => s with { Light = on });
+        Switch(list, "Ground: grass and earth", s => s.Ground, (s, on) => s with { Ground = on });
+        Switch(list, "Trees and bushes", s => s.Trees, (s, on) => s with { Trees = on });
+        Switch(list, "Track: rails, sleepers and ballast", s => s.Track, (s, on) => s with { Track = on });
+        Switch(list, "Overhead line", s => s.Catenary, (s, on) => s with { Catenary = on });
+        Switch(list, "Signals", s => s.Signals, (s, on) => s with { Signals = on });
+        Switch(list, "Platforms, roofs and shelters", s => s.Platforms, (s, on) => s with { Platforms = on });
+        Switch(list, "Houses, roads, walls and bridges", s => s.Buildings, (s, on) => s with { Buildings = on });
+
+        list.AddChild(new HSeparator());
+        list.AddChild(new Label { Text = "How much effort" });
+        Choice(list, "Models", [ModelDetail.Low, ModelDetail.Medium, ModelDetail.High, ModelDetail.Ultra], d => d.ToString(), s => s.ModelDetail, (s, v) => s with { ModelDetail = v });
+        Choice(list, "Textures", [TextureSize.Quarter, TextureSize.Half, TextureSize.Full],
+            t => t switch { TextureSize.Quarter => "Low", TextureSize.Half => "Medium", _ => "High" }, s => s.TextureSize, (s, v) => s with { TextureSize = v });
+        Choice(list, "View distance", [500, 1000, 1500, 2500, 4000, 6000], m => m < 1000 ? $"{m} m" : FormattableString.Invariant($"{m / 1000.0:0.#} km"), s => s.ViewDistance, (s, v) => s with { ViewDistance = v });
+        Choice(list, "Number of trees and bushes", [0, 25, 50, 75, 100], p => p == 0 ? "None" : $"{p} %", s => s.TreeDensity, (s, v) => s with { TreeDensity = v });
+        Choice(list, "Shadows", Enum.GetValues<ShadowQuality>(), q => q.ToString(), s => s.Shadows, (s, v) => s with { Shadows = v });
+        Switch(list, "Soft shade in corners", s => s.AmbientOcclusion, (s, on) => s with { AmbientOcclusion = on });
+        Choice(list, "Smooth edges", [0, 2, 4, 8], n => n == 0 ? "Off" : $"{n}x", s => s.AntiAliasing, (s, v) => s with { AntiAliasing = v });
+        Switch(list, "Wait for the screen (VSync)", s => s.VSync, (s, on) => s with { VSync = on });
+
+        Column.AddChild(_effect = Text());
+        Column.AddChild(Button("Back", back));
+    }
+
+    public override void Open()
+    {
+        Update();
+        var network = Library.Sections.Network();
+        Map.Show(network);
+        Map.LookAt(network.Sections.SelectMany(s => s.Points));
+    }
+
+    private void Change(Func<GraphicsSettings, GraphicsSettings> change)
+    {
+        Graphics.Change(change(Graphics.Current), GetViewport());
+        Update();
+    }
+
+    private void Update()
+    {
+        var settings = Graphics.Current;
+        foreach (var update in _update) update(settings);
+        _effect.Text = !settings.AnyDetail && !settings.Light ? "Everything has its plain look. Models and textures then make no difference."
+            : settings.Preset is { } preset and not GraphicsPreset.Simple ? preset switch
+            {
+                GraphicsPreset.Low => "For computers without a graphics card of their own.",
+                GraphicsPreset.Medium => "For older graphics cards.",
+                GraphicsPreset.High => "For graphics cards of the middle class.",
+                _ => "For fast graphics cards.",
+            } : "";
+    }
+
+    // ---- Controls
+
+    private void Switch(VBoxContainer list, string text, Func<GraphicsSettings, bool> get, Func<GraphicsSettings, bool, GraphicsSettings> set)
+    {
+        var box = new CheckBox { Text = text, FocusMode = FocusModeEnum.None };
+        box.Toggled += on =>
+        {
+            if (on != get(Graphics.Current)) Change(s => set(s, on));
+        };
+        _update.Add(s => box.SetPressedNoSignal(get(s)));
+        list.AddChild(box);
+    }
+
+    private void Choice<T>(VBoxContainer list, string text, T[] values, Func<T, string> name, Func<GraphicsSettings, T> get, Func<GraphicsSettings, T, GraphicsSettings> set)
+    {
+        var options = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (var value in values) options.AddItem(name(value));
+        options.ItemSelected += i => Change(s => set(s, values[i]));
+        // A number from a changed file that is not in the list is shown as nothing.
+        _update.Add(s => options.Selected = Array.IndexOf(values, get(s)));
+        list.AddChild(Line(text, options));
+    }
+
+    private static HBoxContainer Line(string text, OptionButton options)
+    {
+        var line = new HBoxContainer();
+        line.AddChild(new Label { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        options.CustomMinimumSize = new Vector2(120, 0);
+        line.AddChild(options);
+        return line;
+    }
+}

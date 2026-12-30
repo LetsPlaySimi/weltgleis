@@ -13,7 +13,8 @@ namespace Weltgleis.Game;
 /// <summary>
 /// The game: shows the main menu, opens routes behind a loading screen and lets the player drive. Options after
 /// "--" skip the menu: --route ID (with --edit in the editor). Others: --coaches N, --diesel, --electric,
-/// --lan, --port N, --screenshots DIR, --check (quits as soon as the route is open).
+/// --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra or a file, for this start only),
+/// --showcase (see <see cref="Models.Showcase"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
 /// </summary>
 public partial class Main : Node
 {
@@ -32,13 +33,25 @@ public partial class Main : Node
         if (args.Contains("--diesel")) RoutesPage.Train = RoutesPage.Train with { Diesel = true };
         if (args.Contains("--electric")) RoutesPage.Train = RoutesPage.Train with { Diesel = false };
 
+        Graphics.Apply(GetViewport());
         GD.Print("Weltgleis started."); // the export check in CI looks for this line
-        if (Option("--route") is { } route)
+        if (args.Contains("--bake-trees")) _ = BakeTrees();
+        else if (args.Contains("--showcase")) Show(new Models.Showcase());
+        else if (Option("--route") is { } route)
         {
             if (_library.Contains(route)) _ = Open(route, route, args.Contains("--edit"));
             else ShowMenu($"There is no route {route}.");
         }
         else ShowMenu("");
+    }
+
+    // Static fields would keep them until after the engine has gone.
+    public override void _ExitTree() => Graphics.Forget();
+
+    private async Task BakeTrees()
+    {
+        await Models.TreeModel.Bake(this);
+        GetTree().Quit();
     }
 
     /// <summary>The value after an option on the command line.</summary>
@@ -78,6 +91,9 @@ public partial class Main : Node
         CloseRoute();
         var screen = new LoadingScreen(name);
         Show(screen);
+        // The old route is gone only at the end of the frame, and must not share the video memory with the new one.
+        await NextFrame();
+        Graphics.Collect();
         var view = new NetworkView();
         try
         {
