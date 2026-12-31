@@ -66,7 +66,7 @@ public sealed class SidePictures
     public static async Task Take(Node parent, Carriage carriage)
     {
         var models = new VehicleModels();
-        await Task.Run(() => models.Prepare([carriage]));
+        await Background.Run(() => models.Prepare([carriage], Background.Ending));
         if (!GodotObject.IsInstanceValid(parent) || models.Make(carriage) is not { } parts)
         {
             models.Clear();

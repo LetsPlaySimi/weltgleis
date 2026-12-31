@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Godot;
 using Weltgleis.Core.Looks;
 using Weltgleis.Core.Vehicles;
@@ -45,7 +46,8 @@ public sealed class VehicleModels
     }
 
     /// <summary>Reads the models of a train and forgets all others. Takes seconds, so it belongs into the background.</summary>
-    public void Prepare(IReadOnlyList<Carriage> train)
+    /// <param name="cancel">Stops between two textures. What was finished before stays.</param>
+    public void Prepare(IReadOnlyList<Carriage> train, CancellationToken cancel = default)
     {
         lock (_lock)
         {
@@ -57,21 +59,28 @@ public sealed class VehicleModels
             }
             foreach (var vehicle in wanted.Where(c => !_liveries.ContainsKey(KeyOf(c))).GroupBy(c => c.Vehicle.Folder).ToList())
             {
-                var model = Read(vehicle.First());
-                VehicleForm? form = null;
-                foreach (var carriage in vehicle)
+                var model = Read(vehicle.First(), cancel);
+                try
                 {
-                    if (model is null)
+                    VehicleForm? form = null;
+                    foreach (var carriage in vehicle)
                     {
-                        _liveries[KeyOf(carriage)] = null;
-                        continue;
+                        cancel.ThrowIfCancellationRequested();
+                        if (model is null)
+                        {
+                            _liveries[KeyOf(carriage)] = null;
+                            continue;
+                        }
+                        var (body, bogies) = Split(Paint(model, carriage), carriage.Definition);
+                        // All liveries have the same shape.
+                        form ??= WearView.FormOf(body);
+                        _liveries[KeyOf(carriage)] = new(body, bogies, form.Value);
                     }
-                    var (body, bogies) = Split(Paint(model, carriage), carriage.Definition);
-                    // All liveries have the same shape.
-                    form ??= WearView.FormOf(body);
-                    _liveries[KeyOf(carriage)] = new(body, bogies, form.Value);
                 }
-                model?.Free();
+                finally
+                {
+                    model?.Free();
+                }
             }
         }
     }
@@ -92,7 +101,7 @@ public sealed class VehicleModels
 
     // ---- Reading
 
-    private static Node3D? Read(Carriage carriage)
+    private static Node3D? Read(Carriage carriage, CancellationToken cancel)
     {
         var file = carriage.Vehicle.Model!;
         if (Content(file) is not { } content) return null;
@@ -115,6 +124,11 @@ public sealed class VehicleModels
         }
         foreach (var material in Meshes(model).SelectMany(Materials).Select(m => m.Material).Distinct())
         {
+            if (cancel.IsCancellationRequested)
+            {
+                model.Free();
+                throw new OperationCanceledException(cancel);
+            }
             // In the colours, sharp from the side as well: most of a train is seen at a flat angle.
             material.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
             foreach (var (slot, kind) in new[]
