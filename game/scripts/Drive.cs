@@ -179,6 +179,8 @@ public partial class Drive : Node3D
             // A stalled frame must not make the train jump.
             var step = Math.Min(delta, 0.1);
             if (ViewTour.Ride.Speed is { } speed) _train.SetSpeed(speed);
+            if (ViewTour.Ride.Lever is { } lever) (_train.Controls.Key, _train.Controls.ParkingBrake, _train.Controls.Reverser, _train.Controls.CombinedLever) = (DriverKey.On, false, 1, lever);
+            if (ViewTour.Ride.Brake is { } brake) _train.Controls.BrakeLever = brake;
             _train.Advance(step);
             _crossings.Update(_train.Position, _train.Length, _train.Speed, step);
         }

@@ -13,7 +13,7 @@ namespace Weltgleis.Game;
 /// same view before and after a change: --views "NAME:PLACE,RIGHT,UP,YAW,PITCH[,FOV[,SPEED]];..." with the metres along the line,
 /// to the right of the track and above the rails, the angles in degrees to the left and up, and the speed in m/s for a ride along the line.
 /// "NAME:cab[,YAW,PITCH,FOV]" and "NAME:chase[,YAW,PITCH,DISTANCE]" look from the train instead, which starts at --at METRES along the line
-/// and keeps --speed M/S if one is given. With --shots DIR it also saves a picture of each, --settle S waits longer before each.
+/// and keeps --speed M/S if one is given. --lever and --brake hold those two levers, so that motors and brakes work. With --shots DIR it also saves a picture of each, --settle S waits longer before each.
 /// --still stops the wind and the train and throws the same wear every time, so that two pictures can be compared pixel by pixel.
 /// Measure with --disable-vsync, because a hidden window is slowed down otherwise.
 /// </summary>
@@ -38,8 +38,8 @@ public partial class ViewTour : Node3D
 
     private static double? Number(string option) => double.TryParse(Main.Option(option), CultureInfo.InvariantCulture, out var number) ? number : null;
 
-    /// <summary>Metres along the line where the train starts, and its speed in m/s, if the command line says so.</summary>
-    public static (double? At, double? Speed) Ride => (Number("--at"), Number("--speed"));
+    /// <summary>Metres along the line where the train starts, its speed in m/s and the two levers, if the command line says so.</summary>
+    public static (double? At, double? Speed, double? Lever, double? Brake) Ride { get; } = (Number("--at"), Number("--speed"), Number("--lever"), Number("--brake"));
 
     /// <summary>The tour that was asked for on the command line, or null.</summary>
     /// <param name="poseAt">The place on the track at a distance along the line.</param>

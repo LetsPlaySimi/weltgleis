@@ -136,7 +136,7 @@ every change to the trees:
 
 The page "Settings" in the main menu, `GraphicsSettings` in the core. They are stored in `graphics.json` in the user folder and
 taken over when a route is opened; the game does not have to be started again. `--graphics simple` (or low, medium, high, ultra,
-or a file) replaces them for one start.
+cinematic, or a file) replaces them for one start.
 
 - *Level*: Simple is the look without textures from before these models. Low to Ultra use them with more and more effort.
 - *What looks real*: sky and light, ground, trees, track, overhead line, signals, platforms, houses, and dirt on trains ([train-format.md](train-format.md#dirt-and-wear)). Each on its own, so
@@ -160,6 +160,47 @@ differ by about 15 % from run to run.
 
 The largest station so far, in Cologne, runs with 62 to 77 on high and opens 3 seconds later than with the look before (16
 instead of 13 seconds). Ultra is for faster cards.
+
+### Newer effects
+
+They come on top of everything above. Each is a setting of its own and is off in the levels up to Ultra, which look and cost the
+same as before there were any. *Cinematic* is Ultra with all of them.
+
+| Setting | What it does | How |
+|---------|--------------|-----|
+| Relief | joints of bricks, tiles, stones and plaster, grass and stones seen from further away | normals in the shaders, `RELIEF` |
+| Gloss | clean and polished places shine, dusty ones do not | the roughness of the textures where there was one number for everything, `GLOSS` |
+| Fine shade in corners | darker below platforms, trains and trees; with reflected light, surfaces also light up what is beside them | SSAO in full size, SSIL |
+| Sky | the same sky with four times the pixels, clear, evening, overcast | photographs, the sun stands where the picture has it |
+| Soft shadows | sharp at the foot of a mast, softer the further the shadow falls | a wider sun and the better filters of the engine |
+| Reflections | water mirrors what stands around it; or everything smooth does | a second camera below the water (`WaterMirror`); screen space reflections for the rest |
+| Light through leaves and grass | crowns and meadows glow against the sun | a light function in the shaders, `TRANSLUCENT` |
+| Smoke, dust and sparks | exhaust, brake dust, sparks at wheels and wire, what the wake whirls up | `TrainEffects` in the core says how much, `TrainParticles` draws it |
+| Rays of light and haze | the sun draws rays between trees and under roofs | volumetric fog of the engine |
+| Motion blur | what passes by is blurred, the cab and the displays are not | a compositor effect (`MotionBlur`) that uses the motion vectors |
+| Colours | looks for the finished picture | a cube of colours made by `ColourGrade` in the core |
+
+`Materials` puts a `#define` in front of a shader for each effect that needs one. Without any of them the shader is the file as it is, so
+the older levels cannot change by accident. Whoever changes a shader keeps new things inside `#ifdef`.
+
+Why it is done like this:
+
+- **Subsurface scattering** of the engine blurs the light on a surface that lies in the picture, which is made for skin. Leaves are thin, so
+  here the light that falls on the back comes through, coloured by the leaf, and most of it goes on in the direction of the sun.
+- **Reflections**: the engine has no planar reflection. Screen space reflections only know what is in the picture already, and on a river
+  the bank and the bridge above it often are not. The second camera draws no shadows, and nothing at all while no water is in sight.
+- **Motion blur** needs a way for each pixel. The engine tells it, also for things that move by themselves. What moves with the camera has
+  none, which is why the cab stays sharp without a mask.
+- No model says yet where its exhaust is, so smoke leaves in the middle of the roof. The pantograph is found by its height.
+
+Reflections, rays of light, reflected light and motion blur need the renderer Forward+. Elsewhere the game leaves them out.
+
+To compare two versions pixel by pixel, `--still` stops the wind and the train and throws the same wear every time:
+
+    godot-mono --path game --disable-vsync --resolution 1920x1080 -- --route ID --graphics ultra --views "a:6500,3,3,20,0;b:cab;c:chase,40,12,30" --shots DIR --still
+
+Two runs of the same version then give the same picture, except for the clock in the cab. `--at`, `--speed`, `--lever` and `--brake` make a
+train drive for pictures of smoke, sparks and motion.
 
 ## Not good yet
 
