@@ -140,25 +140,30 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" Weltgleis.app
           user="$(xcrun simctl get_app_container "$device" org.weltgleis.weltgleis data)/Documents"
-          mkdir -p "$user/routes"
+          mkdir -p "$user/routes" pictures
           cp tests/Weltgleis.Core.Tests/Routes/de-moenchengladbach-rheydt.* "$user/routes/"
-          (sleep 900; xcrun simctl terminate "$device" org.weltgleis.weltgleis) &
-          run() { xcrun simctl launch --console-pty "$device" org.weltgleis.weltgleis --rendering-method gl_compatibility --accessibility disabled -- "$@" 2>&1; }
-          run --route de-moenchengladbach-rheydt --check --graphics simple | tee start.log
+          # Starts the game, waits for its end and shows what it said. On iOS, Godot only writes to the log of the system.
+          cat > run.sh <<END
+          (sleep \$1; xcrun simctl io $device screenshot pictures/screen-\$2.png; xcrun simctl terminate $device org.weltgleis.weltgleis) &
+          timer=\$!
+          since=\$(date "+%Y-%m-%d %H:%M:%S")
+          xcrun simctl launch --console-pty $device org.weltgleis.weltgleis --rendering-method gl_compatibility --accessibility disabled -- "\${@:3}"
+          kill \$timer
+          xcrun simctl spawn $device log show --start "\$since" --info --debug --style compact --predicate 'subsystem == "org.weltgleis.weltgleis"' > \$2.log
+          grep -vE "^\s+at:" \$2.log | cut -c1-300 | head -200
+          cp ~/Library/Logs/DiagnosticReports/Weltgleis* pictures/ 2>/dev/null || true
+          END
+          bash run.sh 600 start --route de-moenchengladbach-rheydt --check --graphics simple
           grep -q "Weltgleis started" start.log
           grep -q "Route opened" start.log
       - name: Drive by touch in the simulator
         # It draws without a graphics card and is slow, so this only informs.
+        if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 25
         run: |
-          device=$(xcrun simctl list devices booted | grep -oE "[0-9A-F-]{36}" | head -1)
-          user="$(xcrun simctl get_app_container "$device" org.weltgleis.weltgleis data)/Documents"
-          (sleep 1400; xcrun simctl terminate "$device" org.weltgleis.weltgleis) &
-          xcrun simctl launch --console-pty "$device" org.weltgleis.weltgleis --rendering-method gl_compatibility --accessibility disabled \
-            -- --touch-test user:// --graphics simple 2>&1 | tee touch.log | grep -vE "^\s*(at:|\[)" || true
-          mkdir -p pictures && cp "$user"/*.png touch.log pictures/ || true
-          xcrun simctl io "$device" screenshot pictures/screen.png || true
+          bash run.sh 1300 touch --touch-test user:// --graphics simple
+          cp "$(xcrun simctl get_app_container booted org.weltgleis.weltgleis data)"/Documents/*.png pictures/ || true
           grep "checks passed" touch.log
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
