@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Game.Style;
@@ -161,6 +162,23 @@ public abstract partial class Page : Control
         };
         button.MouseExited += Calm;
         return button;
+    }
+
+    /// <summary>Blocks side by side of which one is chosen.</summary>
+    protected static HBoxContainer Segments(IReadOnlyList<string> names, int chosen, Action<int> choose)
+    {
+        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        row.AddThemeConstantOverride("separation", -Design.Colour.Border);
+        var group = new ButtonGroup();
+        for (var i = 0; i < names.Count; i++)
+        {
+            var at = i;
+            var button = new Button { Text = names[i], ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None, ThemeTypeVariation = DesignTheme.Small };
+            button.SetPressedNoSignal(i == chosen);
+            button.Pressed += () => choose(at);
+            row.AddChild(button);
+        }
+        return row;
     }
 
     /// <summary>A list that scrolls and takes the space that is left.</summary>

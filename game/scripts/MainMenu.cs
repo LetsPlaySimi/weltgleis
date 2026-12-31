@@ -25,7 +25,8 @@ public partial class Menu : CanvasLayer
     private readonly SceneryPage _scenery;
     private readonly SceneryEditorPage _editor;
     private readonly SettingsPage _settings;
-    private readonly VehiclesPage _fleet, _vehicles;
+    private readonly FleetPage _fleet;
+    private readonly VehiclesPage _vehicles;
     private readonly TrainPage _train;
     private readonly Control[] _pages;
     // The route that a train is being put together for.
@@ -55,9 +56,9 @@ public partial class Menu : CanvasLayer
         _scenery = new SceneryPage(library, () => Show(_downloads));
         _editor = new SceneryEditorPage(library, Home, edit);
         _settings = new SettingsPage(library, Home, restyle);
-        _fleet = new VehiclesPage(library, Home, fleet: true, other: () => Show(_vehicles!), drive: DriveThis);
+        _fleet = new FleetPage(library, Home, () => Show(_vehicles!), DriveThis);
         // Back to the train, if that is where the player came from.
-        _vehicles = new VehiclesPage(library, () => Show(_next is null ? _main : _train!), fleet: false, other: () => Show(_fleet), drive: DriveThis);
+        _vehicles = new VehiclesPage(library, () => Show(_next is null ? _main : _train!), () => Show(_fleet));
         _train = new TrainPage(library, () => Show(_routes), train => drive(_next!.Value.Id, _next.Value.Name, train), () => Show(_vehicles));
         _pages = [_main, _routes, _downloads, _creator, _scenery, _editor, _settings, _fleet, _vehicles, _train];
         _start = settings ? _settings : _main;

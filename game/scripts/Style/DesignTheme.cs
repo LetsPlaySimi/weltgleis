@@ -11,6 +11,7 @@ internal static class DesignTheme
     public const string Title = "Title", PageTitle = "PageTitle", Heading = "Heading", Strong = "Strong", Note = "Note";
     public const string Tile = "Tile", PrimaryTile = "PrimaryTile", Row = "Row", OnAccent = "OnAccent";
     public const string Bare = "Bare", Sign = "Sign", Hud = "Hud", Framed = "Framed", Card = "Card", Cap = "Cap", Head = "Head";
+    public const string Item = "Item", ItemOn = "ItemOn", Band = "Band", Chip = "Chip", Warning = "Warning";
 
     public const int Text = 22, ButtonText = 24, NoteText = 19;
 
@@ -110,6 +111,16 @@ internal static class DesignTheme
         head.BorderWidthBottom = w;
         theme.SetTypeVariation(Head, "PanelContainer");
         theme.SetStylebox("panel", Head, head);
+        theme.SetTypeVariation(Item, "PanelContainer");
+        theme.SetStylebox("panel", Item, Box(c.Paper, c.Ink, w, 14, 10));
+        theme.SetTypeVariation(ItemOn, "PanelContainer");
+        theme.SetStylebox("panel", ItemOn, Box(c.Paper, c.Accent, w + 5, 14, 10));
+        theme.SetTypeVariation(Band, "PanelContainer");
+        theme.SetStylebox("panel", Band, Box(c.Ink, c.Ink, 0, 22, 12));
+        theme.SetTypeVariation(Chip, "PanelContainer");
+        theme.SetStylebox("panel", Chip, Box(c.Paper, c.Ink, 2, 12, 4));
+        theme.SetTypeVariation(Warning, "PanelContainer");
+        theme.SetStylebox("panel", Warning, Box(Design.Amber, Design.Amber, 0, 16, 8));
 
         // ---- Fields
         theme.SetStylebox("normal", "LineEdit", Box(c.Paper, c.Ink, w, 20, 18));
