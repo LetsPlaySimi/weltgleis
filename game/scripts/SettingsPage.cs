@@ -8,107 +8,102 @@ using Weltgleis.Game.Style;
 
 namespace Weltgleis.Game;
 
-/// <summary>What the player can choose about the graphics: a level for everything, or each thing on its own.</summary>
-public partial class SettingsPage(Library library, Action back, Action restyle) : Page(library, "Settings", back)
+/// <summary>
+/// How the game looks: light or dark, and what the player can choose about the graphics — a level for everything, or
+/// each thing on its own.
+/// </summary>
+public partial class SettingsPage(Library library, Action back, Action restyle) : Page(library, "Settings", back, PageLayout.Wide)
 {
-    private static readonly string[] Levels = ["Simple: plain colours, no textures", "Low", "Medium", "High", "Ultra", "Cinematic: Ultra with all newer effects"];
-    private const string Own = "Own choice";
+    // In the order of GraphicsPreset.
+    private static readonly string[] Levels = ["Simple", "Low", "Medium", "High", "Ultra", "Cinematic"];
 
     // Each brings a control up to date after the settings have changed.
     private readonly List<Action<GraphicsSettings>> _update = [];
+    private readonly LevelLine _level = new(Levels);
     private Label _effect = null!;
 
     protected override void Fill()
     {
-        var looks = new HBoxContainer();
-        looks.AddThemeConstantOverride("separation", 0);
-        looks.AddChild(new Label { Text = "Appearance", ThemeTypeVariation = DesignTheme.Strong, SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        var group = new ButtonGroup();
-        foreach (var appearance in Enum.GetValues<Appearance>())
+        Corner.AddChild(new Label { Text = "Appearance", ThemeTypeVariation = DesignTheme.Strong, VerticalAlignment = VerticalAlignment.Center });
+        var looks = Enum.GetValues<Appearance>();
+        Corner.AddChild(Segments(looks.Select(a => a.ToString()).ToArray(), Array.IndexOf(looks, Design.Settings.Appearance), i =>
         {
-            var choice = new Button { Text = appearance.ToString(), ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None, ThemeTypeVariation = DesignTheme.Small };
-            choice.SetPressedNoSignal(appearance == Design.Settings.Appearance);
-            choice.Pressed += () =>
-            {
-                if (appearance == Design.Settings.Appearance) return;
-                Design.Change(Design.Settings with { Appearance = appearance });
-                restyle();
-            };
-            looks.AddChild(choice);
-        }
-        Column.AddChild(looks);
+            if (looks[i] == Design.Settings.Appearance) return;
+            Design.Change(Design.Settings with { Appearance = looks[i] });
+            restyle();
+        }));
+
         Column.AddChild(Text("Graphics. A change shows with the next route that you open; the game does not have to be started again."));
         var list = AddList();
+        var all = new VBoxContainer();
+        all.AddThemeConstantOverride("separation", 28);
+        var room = new MarginContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        room.AddThemeConstantOverride("margin_right", 16);
+        room.AddChild(all);
+        list.AddChild(room);
 
-        var level = new OptionButton { FocusMode = FocusModeEnum.None };
-        foreach (var name in Levels) level.AddItem(name);
-        level.AddItem(Own);
-        level.SetItemDisabled(Levels.Length, true);
-        level.ItemSelected += i => Change(_ => GraphicsSettings.Of((GraphicsPreset)i) with { VSync = Graphics.Current.VSync });
-        _update.Add(s => level.Selected = s.Preset is { } preset ? (int)preset : Levels.Length);
-        list.AddChild(Line("Level", level));
+        _level.Chosen += i => Change(_ => GraphicsSettings.Of((GraphicsPreset)i) with { VSync = Graphics.Current.VSync });
+        _update.Add(s => _level.Level = s.Preset is { } preset ? (int)preset : -1);
+        all.AddChild(_level);
+        all.AddChild(_effect = new Label { ThemeTypeVariation = DesignTheme.Note, HorizontalAlignment = HorizontalAlignment.Center });
 
-        list.AddChild(new HSeparator());
-        list.AddChild(new Label { Text = "What looks real" });
-        Switch(list, "Sky and light", s => s.Light, (s, on) => s with { Light = on });
-        Switch(list, "Ground: grass and earth", s => s.Ground, (s, on) => s with { Ground = on });
-        Switch(list, "Trees and bushes", s => s.Trees, (s, on) => s with { Trees = on });
-        Switch(list, "Track: rails, sleepers and ballast", s => s.Track, (s, on) => s with { Track = on });
-        Switch(list, "Overhead line", s => s.Catenary, (s, on) => s with { Catenary = on });
-        Switch(list, "Signals", s => s.Signals, (s, on) => s with { Signals = on });
-        Switch(list, "Platforms, roofs and shelters", s => s.Platforms, (s, on) => s with { Platforms = on });
-        Switch(list, "Houses, roads, walls and bridges", s => s.Buildings, (s, on) => s with { Buildings = on });
-        Switch(list, "Dirt and wear on trains", s => s.Wear, (s, on) => s with { Wear = on });
+        var two = Side(all);
+        var real = Group(two, "What looks real", 700);
+        Switch(real, "Sky and light", s => s.Light, (s, on) => s with { Light = on });
+        Switch(real, "Ground: grass and earth", s => s.Ground, (s, on) => s with { Ground = on });
+        Switch(real, "Trees and bushes", s => s.Trees, (s, on) => s with { Trees = on });
+        Switch(real, "Track: rails, sleepers and ballast", s => s.Track, (s, on) => s with { Track = on });
+        Switch(real, "Overhead line", s => s.Catenary, (s, on) => s with { Catenary = on });
+        Switch(real, "Signals", s => s.Signals, (s, on) => s with { Signals = on });
+        Switch(real, "Platforms, roofs and shelters", s => s.Platforms, (s, on) => s with { Platforms = on });
+        Switch(real, "Houses, roads, walls and bridges", s => s.Buildings, (s, on) => s with { Buildings = on });
+        Switch(real, "Dirt and wear on trains", s => s.Wear, (s, on) => s with { Wear = on });
 
-        list.AddChild(new HSeparator());
-        list.AddChild(new Label { Text = "How much effort" });
-        Choice(list, "Models", [ModelDetail.Low, ModelDetail.Medium, ModelDetail.High, ModelDetail.Ultra], d => d.ToString(), s => s.ModelDetail, (s, v) => s with { ModelDetail = v });
-        Choice(list, "Textures", [TextureSize.Quarter, TextureSize.Half, TextureSize.Full],
+        var effort = Group(two, "How much effort");
+        Choice(effort, "Models", [ModelDetail.Low, ModelDetail.Medium, ModelDetail.High, ModelDetail.Ultra], d => d.ToString(), s => s.ModelDetail, (s, v) => s with { ModelDetail = v });
+        Choice(effort, "Textures", [TextureSize.Quarter, TextureSize.Half, TextureSize.Full],
             t => t switch { TextureSize.Quarter => "Low", TextureSize.Half => "Medium", _ => "High" }, s => s.TextureSize, (s, v) => s with { TextureSize = v });
-        Choice(list, "View distance", [500, 1000, 1500, 2500, 4000, 6000], m => m < 1000 ? $"{m} m" : FormattableString.Invariant($"{m / 1000.0:0.#} km"), s => s.ViewDistance, (s, v) => s with { ViewDistance = v });
-        Choice(list, "Number of trees and bushes", [0, 25, 50, 75, 100], p => p == 0 ? "None" : $"{p} %", s => s.TreeDensity, (s, v) => s with { TreeDensity = v });
-        Choice(list, "Shadows", Enum.GetValues<ShadowQuality>(), q => q.ToString(), s => s.Shadows, (s, v) => s with { Shadows = v });
-        Switch(list, "Soft shade in corners", s => s.AmbientOcclusion, (s, on) => s with { AmbientOcclusion = on });
-        Choice(list, "Smooth edges", [0, 2, 4, 8], n => n == 0 ? "Off" : $"{n}x", s => s.AntiAliasing, (s, v) => s with { AntiAliasing = v });
-        Switch(list, "Wait for the screen (VSync)", s => s.VSync, (s, on) => s with { VSync = on });
+        Choice(effort, "View distance", [500, 1000, 1500, 2500, 4000, 6000], m => m < 1000 ? $"{m} m" : FormattableString.Invariant($"{m / 1000.0:0.#} km"), s => s.ViewDistance, (s, v) => s with { ViewDistance = v });
+        Choice(effort, "Number of trees and bushes", [0, 25, 50, 75, 100], p => p == 0 ? "None" : $"{p} %", s => s.TreeDensity, (s, v) => s with { TreeDensity = v });
+        Choice(effort, "Shadows", Enum.GetValues<ShadowQuality>(), q => q.ToString(), s => s.Shadows, (s, v) => s with { Shadows = v });
+        Switch(effort, "Soft shade in corners", s => s.AmbientOcclusion, (s, on) => s with { AmbientOcclusion = on });
+        Choice(effort, "Smooth edges", [0, 2, 4, 8], n => n == 0 ? "Off" : $"{n}x", s => s.AntiAliasing, (s, v) => s with { AntiAliasing = v });
+        Switch(effort, "Wait for the screen (VSync)", s => s.VSync, (s, on) => s with { VSync = on });
 
-        list.AddChild(new HSeparator());
-        list.AddChild(new Label { Text = "Newer effects" });
-        list.AddChild(Small("They come on top of everything above and are off in the levels up to Ultra. The costs are ms for each picture on an RTX 2060 at 1920 x 1080. For 60 pictures per second there are 16.7 ms, and High needs 7 to 14 of them."));
-        Switch(list, "Relief (normal maps)", s => s.Relief, (s, on) => s with { Relief = on });
-        list.AddChild(Small("Joints of bricks, tiles, stones and grass stand out, also further away. Costs next to nothing."));
-        Switch(list, "Gloss (roughness maps)", s => s.Gloss, (s, on) => s with { Gloss = on });
-        list.AddChild(Small("Clean and polished places shine, dusty ones do not. Costs next to nothing."));
-        Choice(list, "Fine shade in corners (ambient occlusion)", Enum.GetValues<FineShade>(), v => v switch { FineShade.Fine => "Fine", FineShade.Bounce => "With reflected light", _ => "Off" }, s => s.FineShade, (s, v) => s with { FineShade = v });
-        list.AddChild(Small("Darker below platforms, trains and trees. With reflected light, bright surfaces also light up what is beside them. Fine 0.7 ms, with reflected light 1 to 3 ms."));
-        Choice(list, "Sky", Enum.GetValues<SkyPicture>(), v => v switch { SkyPicture.Sharp => "The same, sharper", SkyPicture.Clear => "Clear", SkyPicture.Evening => "Evening", SkyPicture.Overcast => "Overcast", _ => "Fair weather" }, s => s.Sky, (s, v) => s with { Sky = v });
-        list.AddChild(Small("Photographed skies with a sun to match. Needs \"Sky and light\". Costs next to nothing."));
-        Choice(list, "Soft shadows", Enum.GetValues<EffectQuality>(), v => v.ToString(), s => s.SoftShadows, (s, v) => s with { SoftShadows = v });
-        list.AddChild(Small("Sharp at the foot of a mast, softer the further the shadow falls. Needs \"Shadows\". Low 1 to 2 ms, high 2 to 6 ms."));
-        Choice(list, "Reflections", Enum.GetValues<Reflections>(), v => v switch { Reflections.Water => "On water", Reflections.Everything => "On everything smooth", _ => "Sky only" }, s => s.Reflections, (s, v) => s with { Reflections = v });
-        list.AddChild(Small("Rivers and lakes mirror what stands around them: 5 ms near water, otherwise 0.5 ms. On everything smooth 1 ms more."));
-        Switch(list, "Light through leaves and grass", s => s.Translucency, (s, on) => s with { Translucency = on });
-        list.AddChild(Small("Trees and meadows glow when the sun is behind them. Up to 1 ms."));
-        Choice(list, "Smoke, dust and sparks", Enum.GetValues<EffectQuality>(), v => v switch { EffectQuality.Low => "Few", EffectQuality.High => "Many", _ => "Off" }, s => s.Particles, (s, v) => s with { Particles = v });
-        list.AddChild(Small("Exhaust of diesel engines, brake dust, sparks at wheels and wire, leaves in the wake of the train. Less than 0.5 ms."));
-        Choice(list, "Rays of light and haze", Enum.GetValues<EffectQuality>(), v => v.ToString(), s => s.VolumetricLight, (s, v) => s with { VolumetricLight = v });
-        list.AddChild(Small("The sun draws rays between trees and under roofs. Low 0.5 ms, high 1 to 1.5 ms."));
-        Choice(list, "Motion blur", [0, 25, 50, 75, 100], p => p == 0 ? "Off" : $"{p} %", s => s.MotionBlur, (s, v) => s with { MotionBlur = v });
-        list.AddChild(Small("What passes by quickly is blurred. The cab and the displays stay sharp. 2 ms."));
-        Choice(list, "Colours", Enum.GetValues<ColourLook>(), v => v.ToString(), s => s.Colours, (s, v) => s with { Colours = v });
-        list.AddChild(Small("Neutral is the picture as it always was. Costs nothing that can be measured."));
-        if (!Graphics.HasForwardPlus) list.AddChild(Small("This device cannot show reflections, rays of light, motion blur and reflected light. The game leaves them out."));
+        var head = new VBoxContainer();
+        head.AddThemeConstantOverride("separation", 4);
+        all.AddChild(head);
+        head.AddChild(new Label { Text = "Newer effects", ThemeTypeVariation = DesignTheme.Heading });
+        head.AddChild(Note("They come on top of everything above and are off in the levels up to Ultra. The costs are ms for each picture on an RTX 2060 at 1920 x 1080. For 60 pictures per second there are 16.7 ms, and High needs 7 to 14 of them."));
+        if (!Graphics.HasForwardPlus) head.AddChild(Note("This device cannot show reflections, rays of light, motion blur and reflected light. The game leaves them out."));
 
-        Column.AddChild(_effect = Text());
+        var columns = Side(all);
+        var (first, second) = (Group(columns, "", 0), Group(columns, ""));
+        Switch(first, "Relief (normal maps)", s => s.Relief, (s, on) => s with { Relief = on },
+            "Joints of bricks, tiles, stones and grass stand out, also further away. Costs next to nothing.");
+        Switch(first, "Gloss (roughness maps)", s => s.Gloss, (s, on) => s with { Gloss = on },
+            "Clean and polished places shine, dusty ones do not. Costs next to nothing.");
+        Choice(first, "Fine shade in corners", Enum.GetValues<FineShade>(), v => v switch { FineShade.Fine => "Fine", FineShade.Bounce => "Reflected light", _ => "Off" }, s => s.FineShade, (s, v) => s with { FineShade = v },
+            "Ambient occlusion: darker below platforms, trains and trees. With reflected light, bright surfaces also light up what is beside them. Fine 0.7 ms, with reflected light 1 to 3 ms.");
+        Choice(first, "Sky", Enum.GetValues<SkyPicture>(), v => v switch { SkyPicture.Sharp => "The same, sharper", SkyPicture.Clear => "Clear", SkyPicture.Evening => "Evening", SkyPicture.Overcast => "Overcast", _ => "Fair weather" }, s => s.Sky, (s, v) => s with { Sky = v },
+            "Photographed skies with a sun to match. Needs \"Sky and light\". Costs next to nothing.");
+        Choice(first, "Soft shadows", Enum.GetValues<EffectQuality>(), v => v.ToString(), s => s.SoftShadows, (s, v) => s with { SoftShadows = v },
+            "Sharp at the foot of a mast, softer the further the shadow falls. Needs \"Shadows\". Low 1 to 2 ms, high 2 to 6 ms.");
+        Choice(first, "Reflections", Enum.GetValues<Reflections>(), v => v switch { Reflections.Water => "Water", Reflections.Everything => "All smooth", _ => "Sky only" }, s => s.Reflections, (s, v) => s with { Reflections = v },
+            "Rivers and lakes mirror what stands around them: 5 ms near water, otherwise 0.5 ms. On everything smooth 1 ms more.");
+        Switch(second, "Light through leaves and grass", s => s.Translucency, (s, on) => s with { Translucency = on },
+            "Trees and meadows glow when the sun is behind them. Up to 1 ms.");
+        Choice(second, "Smoke, dust and sparks", Enum.GetValues<EffectQuality>(), v => v switch { EffectQuality.Low => "Few", EffectQuality.High => "Many", _ => "Off" }, s => s.Particles, (s, v) => s with { Particles = v },
+            "Exhaust of diesel engines, brake dust, sparks at wheels and wire, leaves in the wake of the train. Less than 0.5 ms.");
+        Choice(second, "Rays of light and haze", Enum.GetValues<EffectQuality>(), v => v.ToString(), s => s.VolumetricLight, (s, v) => s with { VolumetricLight = v },
+            "The sun draws rays between trees and under roofs. Low 0.5 ms, high 1 to 1.5 ms.");
+        Choice(second, "Motion blur", [0, 25, 50, 75, 100], p => p == 0 ? "Off" : $"{p} %", s => s.MotionBlur, (s, v) => s with { MotionBlur = v },
+            "What passes by quickly is blurred. The cab and the displays stay sharp. 2 ms.");
+        Choice(second, "Colours", Enum.GetValues<ColourLook>(), v => v.ToString(), s => s.Colours, (s, v) => s with { Colours = v },
+            "Neutral is the picture as it always was. Costs nothing that can be measured.");
     }
 
-    public override void Open()
-    {
-        Update();
-        var network = Library.Sections.Network();
-        Map.Show(network);
-        Map.LookAt(network.Sections.SelectMany(s => s.Points));
-    }
+    public override void Open() => Update();
 
     private void Change(Func<GraphicsSettings, GraphicsSettings> change)
     {
@@ -121,53 +116,112 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         var settings = Graphics.Current;
         foreach (var update in _update) update(settings);
         _effect.Text = !settings.AnyDetail && !settings.Light ? "Everything has its plain look. Models and textures then make no difference."
-            : settings.Preset is { } preset and not GraphicsPreset.Simple ? preset switch
+            : settings.Preset switch
             {
+                null => "Own choice: not one of the levels.",
+                GraphicsPreset.Simple => "Plain colours, no textures.",
                 GraphicsPreset.Low => "For computers without a graphics card of their own.",
                 GraphicsPreset.Medium => "For older graphics cards.",
                 GraphicsPreset.High => "For graphics cards of the middle class.",
                 GraphicsPreset.Ultra => "For fast graphics cards.",
-                _ => "For the fastest graphics cards, and for pictures.",
-            } : "";
+                _ => "Ultra with all newer effects, for the fastest graphics cards and for pictures.",
+            };
     }
 
     // ---- Controls
 
-    private void Switch(VBoxContainer list, string text, Func<GraphicsSettings, bool> get, Func<GraphicsSettings, bool, GraphicsSettings> set)
+    private static HBoxContainer Side(Container into)
     {
-        var box = new CheckBox { Text = text, FocusMode = FocusModeEnum.None };
+        var two = new HBoxContainer();
+        two.AddThemeConstantOverride("separation", (int)Gap);
+        into.AddChild(two);
+        return two;
+    }
+
+    /// <summary>A framed box with rows, with what they have in common above it.</summary>
+    /// <param name="width">Or 0 for as much as there is, shared with the others.</param>
+    private static VBoxContainer Group(HBoxContainer into, string title, float width = 0)
+    {
+        var column = new VBoxContainer { CustomMinimumSize = new Vector2(width, 0) };
+        if (width == 0) column.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        into.AddChild(column);
+        if (title.Length > 0) column.AddChild(new Label { Text = title, ThemeTypeVariation = DesignTheme.Heading });
+        var box = new PanelContainer { ThemeTypeVariation = DesignTheme.Framed };
+        column.AddChild(box);
+        var margin = new MarginContainer();
+        foreach (var (side, air) in new[] { ("left", 26), ("right", 26), ("top", 6), ("bottom", 6) }) margin.AddThemeConstantOverride($"margin_{side}", air);
+        box.AddChild(margin);
+        var rows = new VBoxContainer();
+        rows.AddThemeConstantOverride("separation", 0);
+        margin.AddChild(rows);
+        return rows;
+    }
+
+    private static void Row(VBoxContainer rows, Control control, string about)
+    {
+        if (rows.GetChildCount() > 0)
+        {
+            var rule = new HSeparator();
+            rule.AddThemeConstantOverride("separation", 2);
+            rows.AddChild(rule);
+        }
+        var row = new VBoxContainer();
+        row.AddThemeConstantOverride("separation", 0);
+        control.CustomMinimumSize = new Vector2(0, 68);
+        row.AddChild(control);
+        if (about.Length > 0)
+        {
+            row.AddChild(Note(about));
+            row.AddChild(new Control { CustomMinimumSize = new Vector2(0, 12) });
+        }
+        rows.AddChild(row);
+    }
+
+    private void Switch(VBoxContainer rows, string text, Func<GraphicsSettings, bool> get, Func<GraphicsSettings, bool, GraphicsSettings> set, string about = "")
+    {
+        var box = new CheckButton { Text = text, FocusMode = FocusModeEnum.None };
+        box.AddThemeFontOverride("font", Design.Medium);
         box.Toggled += on =>
         {
             if (on != get(Graphics.Current)) Change(s => set(s, on));
         };
         _update.Add(s => box.SetPressedNoSignal(get(s)));
-        list.AddChild(box);
+        Row(rows, box, about);
     }
 
-    private void Choice<T>(VBoxContainer list, string text, T[] values, Func<T, string> name, Func<GraphicsSettings, T> get, Func<GraphicsSettings, T, GraphicsSettings> set)
+    private void Choice<T>(VBoxContainer rows, string text, T[] values, Func<T, string> name, Func<GraphicsSettings, T> get, Func<GraphicsSettings, T, GraphicsSettings> set, string about = "")
     {
-        var options = new OptionButton { FocusMode = FocusModeEnum.None };
-        foreach (var value in values) options.AddItem(name(value));
-        options.ItemSelected += i => Change(s => set(s, values[i]));
-        // A number from a changed file that is not in the list is shown as nothing.
-        _update.Add(s => options.Selected = Array.IndexOf(values, get(s)));
-        list.AddChild(Line(text, options));
+        var line = new HBoxContainer();
+        line.AddChild(new Label { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center });
+        // Many or long names would not fit side by side.
+        if (values.Sum(v => name(v).Length + 3) > 48)
+        {
+            var options = new OptionButton { FocusMode = FocusModeEnum.None, ThemeTypeVariation = DesignTheme.Small, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            foreach (var value in values) options.AddItem(name(value));
+            options.ItemSelected += i => Change(s => set(s, values[i]));
+            _update.Add(s => options.Selected = Array.IndexOf(values, get(s)));
+            line.AddChild(options);
+        }
+        else
+        {
+            var blocks = Segments(values.Select(name).ToArray(), -1, i => Change(s => set(s, values[i])));
+            // A number from a changed file that is not in the list leaves all of them unmarked.
+            _update.Add(s =>
+            {
+                var at = Array.IndexOf(values, get(s));
+                for (var i = 0; i < values.Length; i++) blocks.GetChild<Button>(i).SetPressedNoSignal(i == at);
+            });
+            line.AddChild(blocks);
+        }
+        Row(rows, line, about);
     }
 
     /// <summary>What an effect does and costs, below its control.</summary>
-    private static Label Small(string text)
+    private static Label Note(string text) => new()
     {
-        var label = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f) };
-        label.AddThemeFontSizeOverride("font_size", 12);
-        return label;
-    }
-
-    private static HBoxContainer Line(string text, OptionButton options)
-    {
-        var line = new HBoxContainer();
-        line.AddChild(new Label { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        options.CustomMinimumSize = new Vector2(120, 0);
-        line.AddChild(options);
-        return line;
-    }
+        Text = text,
+        ThemeTypeVariation = DesignTheme.Note,
+        AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        CustomMinimumSize = new Vector2(100, 0),
+    };
 }

@@ -150,9 +150,12 @@ internal static class DesignTheme
 
         // ---- Switches and boxes to tick
         var empty = Box(Colors.Transparent, Colors.Transparent, 0, 6, 10);
+        var bare = Box(Colors.Transparent, Colors.Transparent, 0, 0, 10);
         foreach (var type in new[] { "CheckBox", "CheckButton" })
         {
-            Button(theme, type, Design.SemiBold, Text, (empty, c.Ink), (empty, c.Ink), (empty, c.Ink), (empty, faded), (empty, c.Ink));
+            // A switch stands in a row of its own, in line with the other rows.
+            var around = type == "CheckButton" ? bare : empty;
+            Button(theme, type, Design.SemiBold, Text, (around, c.Ink), (around, c.Ink), (around, c.Ink), (around, faded), (around, c.Ink));
             theme.SetConstant("h_separation", type, 16);
             foreach (var name in new[] { "checkbox_checked_color", "checkbox_unchecked_color", "button_checked_color", "button_unchecked_color" })
                 theme.SetColor(name, type, Colors.White);
