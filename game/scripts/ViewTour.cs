@@ -71,7 +71,7 @@ public partial class ViewTour : Node3D
             }
             var seconds = (Time.GetTicksUsec() - start) / 1e6;
             GD.Print(string.Create(CultureInfo.InvariantCulture,
-                $"{view.Name}: {frames / seconds:0} fps, GPU {gpu / frames:0.0} ms, longest frame {worst:0} ms, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:0.00} M triangles, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0} draw calls, {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB video memory"));
+                $"{view.Name}: {frames / seconds:0} fps, GPU {gpu / frames:0.0} ms, longest frame {worst:0} ms, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:0.00} M triangles, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0} draw calls, {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB video memory, {Performance.GetMonitor(Performance.Monitor.RenderTextureMemUsed) / 1048576:0} MB of it textures"));
             if (directory is null) continue;
             Directory.CreateDirectory(directory);
             GetViewport().GetTexture().GetImage().SavePng($"{directory}/{view.Name}.png");
