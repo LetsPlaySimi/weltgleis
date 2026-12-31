@@ -7,7 +7,7 @@ namespace Weltgleis.Core.Simulation;
 /// <param name="Destination">Empty for the last station of the route.</param>
 public sealed record TrainService(string Line = "", string Destination = "")
 {
-    public const int LongestLine = 12, LongestDestination = 40;
+    public const int LongestLine = 12, LongestDestination = 60;
 
     /// <summary>Without spaces around it, line breaks and the like, and no longer than allowed.</summary>
     public TrainService Tidy() => new(Clean(Line, LongestLine), Clean(Destination, LongestDestination));

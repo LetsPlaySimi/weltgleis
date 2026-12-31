@@ -128,6 +128,7 @@ who stands outside, on both sides of the vehicle. Give it a dark material of its
   Then use as many as the real one has, at most 512.
 - `texts` have `at` (on the line that the letters stand on), `text`, `size`, `align`, `colour` and `when` like those on the
   [screens in the cab](cab-format.md#screens), and can use the same variables and formulas. A text that is longer than `width` is made smaller until it fits.
+  With `dots` a very long one is shown in parts, one after the other.
 - `colour` (`#ffffff`) holds for all texts that have none of their own, `background` is `#000000` if left out.
 - `sign_front` and `sign_rear` stay dark where another vehicle is coupled to that end.
 
