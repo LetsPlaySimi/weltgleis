@@ -48,13 +48,11 @@ public class VariableTests
         var (train, registry) = Setup();
         Assert.Equal((double)DriverKey.On, registry["cab.key"].Value); // cabs without a lock are ready
         registry["cab.key"].TryWrite((double)DriverKey.Inserted);
-        Assert.False(registry["cab.reverser"].CanWrite);
         registry["cab.reverser"].TryWrite(1);
         Assert.Equal(0, train.Controls.Reverser);
         Assert.Equal(TractionLock.NoKey, train.TractionLock);
 
         registry["cab.key"].TryWrite((double)DriverKey.On);
-        Assert.True(registry["cab.reverser"].CanWrite);
         registry["cab.reverser"].TryWrite(1);
         Assert.Equal(1, train.Controls.Reverser);
     }
@@ -64,8 +62,10 @@ public class VariableTests
     {
         var (train, registry) = Setup();
         registry["cab.reverser"].TryWrite(1);
+        Assert.False(registry["cab.key"].CanWrite);
         Assert.False(registry["cab.key"].TryWrite(0));
         registry["cab.reverser"].TryWrite(0);
+        Assert.True(registry["cab.key"].CanWrite);
         train.SetSpeed(5);
         Assert.False(registry["cab.key"].TryWrite(0));
         train.SetSpeed(0);
