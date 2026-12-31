@@ -14,9 +14,6 @@ internal static class VehicleDrawing
     /// <summary>Metres above the rails that a picture needs.</summary>
     public const float Height = VehicleFiles.PictureHeight;
 
-    /// <summary>Behind every picture: dark wheels and white coaches both stand out from it.</summary>
-    public static readonly Color Sky = new("8fa5b5");
-
     private const float Floor = 1, Nose = 1.9f, Eaves = 3.5f, Top = 4.05f, Inset = 0.35f; // m
     private static readonly Color Glass = new("1c252d"), Steel = new("3c4043"), Tyre = new("17181a"), Light = new("fff3c4");
 
@@ -143,7 +140,7 @@ internal static class VehicleDrawing
 /// <summary>A picture of one vehicle on a piece of track.</summary>
 public partial class VehiclePicture(SideView view, float scale, bool turned = false) : Control
 {
-    private const float Below = 5; // pixels under the rails
+    private const float Below = 9; // pixels under the rails
 
     public override void _Ready()
     {
@@ -155,9 +152,7 @@ public partial class VehiclePicture(SideView view, float scale, bool turned = fa
     public override void _Draw()
     {
         var rail = Size.Y - Below;
-        DrawRect(new Rect2(Vector2.Zero, Size), VehicleDrawing.Sky);
-        DrawRect(new Rect2(0, rail, Size.X, Below), new Color("6b655d"));
-        DrawRect(new Rect2(0, rail, Size.X, 2), new Color("d5d9dc"));
+        DrawRect(new Rect2(0, rail, Size.X, 6), Style.Design.Colour.Ink);
         VehicleDrawing.Draw(this, new Vector2((Size.X - (float)view.Shape.Length * scale) / 2, rail), scale, view, turned);
     }
 }

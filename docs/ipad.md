@@ -52,11 +52,12 @@ The iPad also asks for the developer mode: Settings, Privacy & Security.
 
 The editor needs a mouse and a keyboard and is not offered.
 
-On an iPad all this is on by itself. To try it on a computer, `--touch` after `--` makes the mouse a finger; `--touch 1.66` also
-draws everything that much larger. `--touch-test DIRECTORY` drives by itself with made-up fingers, from the menu to a stop and back.
-It writes pictures, prints what worked, and ends with the number of failures. It needs one route, and downloads a vehicle.
+On an iPad all this is on by itself. To try it on a computer, `--touch` after `--` makes the mouse a finger. The menus and
+the desk grow with the window, so no size has to be given. `--touch-test DIRECTORY` drives by itself with made-up fingers, from
+the menu to a stop and back. It writes pictures, prints what worked, and ends with the number of failures. It needs one route,
+and downloads a vehicle.
 
-    godot --path game --resolution 1960x1362 --rendering-method mobile -- --touch 1.66 --graphics low --touch-test /tmp/pictures
+    godot --path game --resolution 1960x1362 --rendering-method mobile -- --touch --graphics low --touch-test /tmp/pictures
 
 ## How it works, and where it is rough
 

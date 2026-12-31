@@ -14,3 +14,4 @@
 *.terrain binary
 *.scenery binary
 *.gz binary
+*.otf binary

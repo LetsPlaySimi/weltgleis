@@ -5,6 +5,7 @@ using Godot;
 using Weltgleis.Core.Physics;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Variables;
+using Weltgleis.Game.Style;
 
 namespace Weltgleis.Game.Touch;
 
@@ -17,8 +18,8 @@ public partial class DrivingDesk : Control
     /// <summary>Things outside the train that buttons can do.</summary>
     public sealed record Actions(Action Menu, Action Map, Action Camera, Action Values, Action Help, Action HoldNextSignal, Func<bool> IsInCab);
 
-    private const float KeyWidth = 104, KeyHeight = 50, Gap = 8, Edge = 14;
-    private const float LeverWidth = 92, LeverHeight = 330;
+    private const float KeyWidth = 124, KeyHeight = 76, Gap = 6, Edge = 20, View = 72;
+    private const float LeverWidth = 96, LeverHeight = 430;
 
     private readonly VariableRegistry _registry;
     private readonly Actions _actions;
@@ -32,12 +33,12 @@ public partial class DrivingDesk : Control
         // The fingers find their way without the mouse, see Fingers.
         MouseFilter = MouseFilterEnum.Ignore;
 
-        _views.Add(new Key("Values", actions.Values));
-        _views.Add(new Key("Help", actions.Help));
-        _views.Add(new Key("Map", actions.Map));
-        _views.Add(new Key("Camera", actions.Camera));
-        _views.Add(new Key("Desk", Toggle) { IsLit = () => IsShown });
-        _views.Add(new Key("Menu", actions.Menu));
+        _views.Add(new Key("Values", actions.Values) { Sign = Glyph.List });
+        _views.Add(new Key("Help", actions.Help) { Sign = Glyph.Question });
+        _views.Add(new Key("Map", actions.Map) { Sign = Glyph.Map });
+        _views.Add(new Key("Camera", actions.Camera) { Sign = Glyph.Camera });
+        _views.Add(new Key("Desk", Toggle) { Sign = Glyph.Keys, IsLit = () => IsShown });
+        _views.Add(new Key("Menu", actions.Menu) { Sign = Glyph.Pause });
 
         _keys.Add(new Key("", () => Set("cab.key", (Get("cab.key") + 1) % 3))
         {
@@ -56,7 +57,7 @@ public partial class DrivingDesk : Control
         _keys.Add(new Key("Emergency brake", () => Set("cab.brake_lever", DriverControls.LeverEmergency))
         {
             IsWide = true,
-            Colour = new Color(0.55f, 0.1f, 0.08f, 0.85f),
+            Colour = Design.Red,
             IsLit = () => Get("cab.brake_lever") == DriverControls.LeverEmergency,
         });
 
@@ -99,9 +100,9 @@ public partial class DrivingDesk : Control
         var (left, top) = (margins.Left + Edge, margins.Top + Edge);
         var (right, bottom) = (Size.X - margins.Right - Edge, Size.Y - margins.Bottom - Edge);
 
-        const float narrow = 78;
+        const float apart = 8;
         for (var i = 0; i < _views.Count; i++)
-            Place(_views[i], right - (_views.Count - i) * (narrow + Gap) + Gap, top, narrow, KeyHeight);
+            Place(_views[i], right - (_views.Count - i) * (View + apart) + apart, top, View, View);
 
         var shown = IsShown;
         foreach (var part in _keys.Concat(_levers)) part.Visible = shown;
@@ -127,31 +128,18 @@ public partial class DrivingDesk : Control
 
     private abstract partial class Part : Control
     {
-        protected static readonly Color Usual = new(0.1f, 0.12f, 0.15f, 0.78f), Lit = new(0.15f, 0.42f, 0.62f, 0.9f), Edging = new(1, 1, 1, 0.28f);
-        private const int TextSize = 16;
+        protected static readonly Color Usual = new(0, 0, 0, 0.55f), Lit = new(1, 1, 1, 0.92f);
+        private const int TextSize = 20;
 
-        private readonly StyleBoxFlat _plate = new();
-
-        protected Part()
-        {
-            MouseFilter = MouseFilterEnum.Ignore;
-            _plate.SetCornerRadiusAll(8);
-            _plate.SetBorderWidthAll(1);
-        }
+        protected Part() => MouseFilter = MouseFilterEnum.Ignore;
 
         public abstract string Label { get; }
         public abstract IHeld? Take(Vector2 place);
 
-        protected void Plate(Rect2 rect, Color colour, Color edge)
-        {
-            (_plate.BgColor, _plate.BorderColor) = (colour, edge);
-            DrawStyleBox(_plate, rect);
-        }
-
         protected void Write(string text, float middle, Color colour, int size = TextSize)
         {
-            var font = ThemeDB.FallbackFont;
-            while (size > 10 && font.GetStringSize(text, fontSize: size).X > Size.X - 8) size--;
+            var font = Design.SemiBold;
+            while (size > 12 && font.GetStringSize(text, fontSize: size).X > Size.X - 8) size--;
             DrawString(font, new Vector2(4, middle + (font.GetAscent(size) - font.GetDescent(size)) / 2), text, HorizontalAlignment.Center, Size.X - 8, size, colour);
         }
     }
@@ -167,6 +155,8 @@ public partial class DrivingDesk : Control
         public Func<bool> CanUse { get; init; } = () => true;
         public Color Colour { get; init; } = Usual;
         public bool IsWide { get; init; }
+        /// <summary>A sign of the icon font that stands for the text.</summary>
+        public string Sign { get; init; } = "";
 
         public override IHeld Take(Vector2 place)
         {
@@ -180,9 +170,18 @@ public partial class DrivingDesk : Control
 
         public override void _Draw()
         {
-            var colour = IsLit() ? Colour == Usual ? Lit : Colour.Lightened(0.35f) : Colour;
-            Plate(new Rect2(Vector2.Zero, Size), _down ? colour.Lightened(0.25f) : colour, Edging);
-            Write(Text(), Size.Y / 2, CanUse() || IsLit() ? Colors.White : new Color(1, 1, 1, 0.35f));
+            var lit = IsLit();
+            var colour = !lit ? Colour : Colour == Usual ? Lit : Colour.Lightened(0.35f);
+            DrawRect(new Rect2(Vector2.Zero, Size), _down ? colour.Lightened(0.25f) : colour);
+            var ink = lit && Colour == Usual ? Colors.Black : CanUse() || lit ? Colors.White : new Color(1, 1, 1, 0.4f);
+            if (Sign.Length == 0)
+            {
+                Write(Text(), Size.Y / 2, ink);
+                return;
+            }
+            const int size = 28;
+            var font = Design.Icons;
+            DrawString(font, new Vector2(0, Size.Y / 2 + (font.GetAscent(size) - font.GetDescent(size)) / 2), Sign, HorizontalAlignment.Center, Size.X, size, ink);
         }
     }
 
@@ -190,7 +189,7 @@ public partial class DrivingDesk : Control
     /// <param name="notches">Where it stays when it is let go close by.</param>
     private sealed partial class Lever(string name, Variable variable, double low, double high, double[] notches, Func<double, string> say) : Part
     {
-        private const float Head = 26, Foot = 28, Knob = 40, Catch = 0.04f; // points, and a share of the way
+        private const float Head = 40, Foot = 48, Knob = 52, Catch = 0.04f; // points, and a share of the way
 
         public override string Label => name;
         /// <summary>From below, it comes back to this value by itself.</summary>
@@ -203,12 +202,15 @@ public partial class DrivingDesk : Control
 
         public override void _Draw()
         {
-            Plate(new Rect2(Vector2.Zero, Size), Usual, Edging);
-            Write(name, Head / 2 + 2, Colors.White, 14);
-            Write(say(variable.Value), Size.Y - Foot / 2, Colors.White, 15);
-            DrawRect(new Rect2(Size.X / 2 - 3, Head + Knob / 2, 6, Way), new Color(0, 0, 0, 0.6f));
-            foreach (var notch in notches) DrawRect(new Rect2(Size.X / 2 - 26, HeightOf(notch) - 1, 52, 2), new Color(1, 1, 1, 0.5f));
-            Plate(new Rect2(10, HeightOf(variable.Value) - Knob / 2, Size.X - 20, Knob), Lit.Lightened(0.15f), Colors.White);
+            DrawRect(new Rect2(Vector2.Zero, Size), Usual);
+            Write(name, Head / 2 + 2, Colors.White, 18);
+            Write(say(variable.Value), Size.Y - Foot / 2, Colors.White, 22);
+            DrawRect(new Rect2(Size.X / 2 - 3, Head + Knob / 2, 6, Way), new Color(1, 1, 1, 0.35f));
+            foreach (var notch in notches) DrawRect(new Rect2(Size.X / 2 - 26, HeightOf(notch) - 1.5f, 52, 3), new Color(1, 1, 1, 0.55f));
+            // From the middle of the travel to the knob, where it stands away from it.
+            var (zero, at) = (HeightOf(0), HeightOf(variable.Value));
+            DrawRect(new Rect2(Size.X / 2 - 3, Math.Min(zero, at), 6, Math.Abs(zero - at)), Colors.White);
+            DrawRect(new Rect2(10, at - Knob / 2, Size.X - 20, Knob), Colors.White);
         }
 
         private sealed class Grip(Lever lever, float start, double from) : IHeld

@@ -30,7 +30,7 @@ See [docs/architecture.md](docs/architecture.md) and [CONTRIBUTING.md](CONTRIBUT
 
 ## Building the world
 
-Press "Edit" beside a route to place buildings, platforms, signs and signals, shape the ground, plant trees or bring in own
+Open "Scenery Editor" in the main menu to place buildings, platforms, signs and signals, shape the ground, plant trees or bring in own
 models: see [docs/editor.md](docs/editor.md). What you share is collected in
 [weltgleis-world](https://github.com/LetsPlaySimi/weltgleis-world), and the game downloads it by itself for everybody who
 drives there.
@@ -44,9 +44,9 @@ drives there.
 
 ## Test drive
 
-The game comes without any routes. In the main menu open "Downloads", click sections of the railway network and download
+The game comes without any routes. In the main menu open "Route Downloads", click sections of the railway network and download
 them. The "Route Creator" then makes a route from any station to any other over what you have downloaded; after that it is
-in the main menu. How that works and where it is rough is described in [docs/world.md](docs/world.md).
+under "Play". How that works and where it is rough is described in [docs/world.md](docs/world.md).
 
 A route is real track from OpenStreetMap on real terrain, with catenary, bridges, walls, tunnels, water, level crossings
 and signals. Woods, fields, parks, towns, roads and station platforms are where the map has them. "Settings" in the main menu
@@ -64,9 +64,9 @@ dotnet build game/Weltgleis.csproj
 godot-mono --path game
 ```
 
-"Vehicles" in the main menu downloads locomotives and coaches, livery by livery, from
-[weltgleis-trains](https://github.com/LetsPlaySimi/weltgleis-trains). A click on a route then leads to a track where you put your
-train together: click vehicles or drag them there, turn them around, change their livery. The front is on the left. V changes
+"Train Downloads" in the main menu downloads locomotives and coaches, livery by livery, from
+[weltgleis-trains](https://github.com/LetsPlaySimi/weltgleis-trains); "My Fleet" shows what you have. After choosing a route you put your
+train together on a track: click vehicles or drag them there, turn them around, change their livery. The front is on the left. V changes
 the train while driving. Without any downloads there are a few plain test vehicles. How to bring in your own 3D models is described
 in [docs/train-format.md](docs/train-format.md), and how to make levers, buttons and screens in a cab work in
 [docs/cab-format.md](docs/cab-format.md).

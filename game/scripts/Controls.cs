@@ -2,6 +2,7 @@ using System;
 using Godot;
 using Weltgleis.Core.Braking;
 using Weltgleis.Core.Variables;
+using Weltgleis.Game.Driving;
 
 namespace Weltgleis.Game;
 

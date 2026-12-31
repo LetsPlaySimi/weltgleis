@@ -12,6 +12,7 @@ using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
+using Weltgleis.Game.Driving;
 using Weltgleis.Game.Touch;
 using Weltgleis.Game.Trains;
 
@@ -41,7 +42,7 @@ public partial class Drive : Node3D
     private Interlocking _signals = null!;
     private LevelCrossings _crossings = null!;
     private MapView _map = null!;
-    private Control _pause = null!;
+    private PauseScreen _pause = null!;
     private TrainSimulation _train = null!;
     private TrainView _trainView = null!;
     private CameraRig _cameras = null!;
@@ -94,7 +95,12 @@ public partial class Drive : Node3D
         }
         if (Graphics.Current.Particles != EffectQuality.Off) AddChild(_particles = new TrainParticles(_train, _route, _trainView.Places, Graphics.Current.Particles));
         AddChild(_cameras = new CameraRig(_trainView));
-        AddChild(_hud = new Hud(_registry, _train, _route, _signals));
+        AddChild(_hud = new Hud(_registry, _train, _route, _signals, new Hud.Actions(
+            Map: () => _map.Toggle(),
+            Camera: () => _cameras.Toggle(),
+            Pause: () => _pause.Visible = true,
+            IsInCab: () => _cameras.InCab,
+            IsPaused: () => _pause.Visible)));
         void HoldNextSignal()
         {
             if (_signals.NextMain(_train.Position) is not { } signal) return;
@@ -115,7 +121,11 @@ public partial class Drive : Node3D
             AddChild(new Fingers(desk.Take, _trainView.Take, _cameras.Take));
         }
         _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals));
-        _hud.AddChild(_pause = PauseMenu());
+        _hud.AddChild(_pause = new PauseScreen(_graph.Data.Name, new PauseScreen.Actions(
+            Restart: _actions.Restart,
+            ChangeTrain: _actions.ChangeTrain,
+            Edit: () => _actions.Edit(_trainView.LeadBody.Transform.TranslatedLocal(new Vector3(14, 12, 30))),
+            Leave: _actions.Leave)));
         AddChild(_controls = new Controls(_registry, _cameras, _hud, new Controls.Actions(
             ChangeTrain: _actions.ChangeTrain,
             Restart: _actions.Restart,
@@ -138,7 +148,7 @@ public partial class Drive : Node3D
                     a.StartsWith("192.168.") || a.StartsWith("10.") || a.StartsWith("172."));
                 address = $"http://{ip ?? "<this computer>"}:{_api.Port}/?code={_api.PairingCode}";
             }
-            _hud.Address = address;
+            (_hud.Address, _pause.Address) = (address, address);
             GD.Print($"Remote cab: {address}");
         }
         catch (SocketException e)
@@ -152,35 +162,6 @@ public partial class Drive : Node3D
             _hud.Visible = false;
             AddChild(tour);
         }
-    }
-
-    /// <summary>Escape stops the time and offers what to do next.</summary>
-    private Control PauseMenu()
-    {
-        var shade = new ColorRect { Color = new Color(0, 0, 0, 0.6f), Visible = false };
-        shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var centre = new CenterContainer();
-        shade.AddChild(centre);
-        centre.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var column = new VBoxContainer { CustomMinimumSize = new Vector2(260, 0) };
-        centre.AddChild(column);
-        foreach (var (text, action) in new (string, Action)[]
-                 {
-                     ("Continue", () => shade.Visible = false),
-                     ("Start again", _actions.Restart),
-                     ("Change the train", _actions.ChangeTrain),
-                     ("Edit the surroundings", () => _actions.Edit(_trainView.LeadBody.Transform.TranslatedLocal(new Vector3(14, 12, 30)))),
-                     ("Main menu", _actions.Leave),
-                     ("Quit", () => GetTree().Quit()),
-                 })
-        {
-            // The editor needs a mouse and a keyboard, and on a tablet the system ends the game.
-            if (TouchMode.IsOn && text == "Edit the surroundings" || TouchMode.IsTablet && text == "Quit") continue;
-            var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
-            button.Pressed += action;
-            column.AddChild(button);
-        }
-        return shade;
     }
 
     private void AddStopBoard(RouteLine route)
