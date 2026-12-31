@@ -2,6 +2,8 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <!-- .NET does this only for "Release", but Godot exports with "ExportRelease". -->
+    <Optimize>true</Optimize>
     <!-- iOS allows no code that is made at run time. -->
     <IsAotCompatible>true</IsAotCompatible>
     <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL3050</WarningsAsErrors>
