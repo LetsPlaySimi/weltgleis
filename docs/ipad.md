@@ -62,8 +62,9 @@ It writes pictures, prints what worked, and ends with the number of failures. It
 
 - There is no compiler on an iPad. Everything is compiled before (NativeAOT), so nothing may depend on reflection. The core, `geo/`
   and `api/` treat such code as an error. A new kind of JSON file needs a line in `CoreJson` or `GeoJson`.
-- The workflow starts the app in the simulator and opens a route. The simulator only knows the renderer "Compatibility", so it says
-  nothing about looks, speed or memory on an iPad.
+- The workflow starts the app in the simulator of iPadOS, to see that the compiled C# runs there and gets to the main menu. It gets
+  no further, because the simulator on these runners has no working OpenGL, the only way in which Godot draws there. On a Mac it
+  should: `xcrun simctl launch --console-pty booted org.weltgleis.weltgleis --rendering-method gl_compatibility`.
 - Memory: on a Linux computer with the graphics level "Low", which an iPad starts with, the drive above took about 1.3 GB and
   550 MB for graphics. iPadOS ends apps that take too much; how much is allowed depends on the iPad. Long trains and a higher level
   need more.

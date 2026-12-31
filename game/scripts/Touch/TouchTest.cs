@@ -204,6 +204,7 @@ public partial class TouchTest(string directory) : Node
 
     private async Task Save(string name)
     {
+        if (DisplayServer.GetName() == "headless") return; // nothing is drawn
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         GetViewport().GetTexture().GetImage().SavePng($"{directory}/{name}.png");
     }
