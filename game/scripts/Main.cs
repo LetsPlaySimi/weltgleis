@@ -61,6 +61,8 @@ public partial class Main : Node
     // Static fields would keep them until after the engine has gone.
     public override void _ExitTree()
     {
+        // First of all: what still reads models holds on to them.
+        Background.Finish();
         _library.Models.Clear();
         Graphics.Forget();
         Design.Forget();
@@ -130,19 +132,25 @@ public partial class Main : Node
         // The old route is gone only at the end of the frame, and must not share the video memory with the new one.
         await NextFrame();
         Graphics.Collect();
+        void Report(double progress)
+        {
+            Background.Ending.ThrowIfCancellationRequested();
+            screen.Report(progress);
+        }
+
         var view = new NetworkView();
         try
         {
             var network = await Task.Run(() => _library.LoadNetwork(id));
             screen.Stops = network.Stops;
             await FetchPacks(network, screen);
-            var plan = await Task.Run(() =>
+            var plan = await Background.Run(() =>
             {
-                var world = _library.Read(id, network, p => screen.Report(0.05 + 0.35 * p));
-                screen.Report(0.4);
+                var world = _library.Read(id, network, p => Report(0.05 + 0.35 * p));
+                Report(0.4);
                 var line = RouteLine.Between(world.Graph);
                 var start = line.PoseAt(editAt ?? line.Origin);
-                return NetworkView.Prepare(world, new Point(start.X, start.Z), p => screen.Report(0.4 + 0.3 * p));
+                return NetworkView.Prepare(world, new Point(start.X, start.Z), p => Report(0.4 + 0.3 * p));
             });
             AddChild(view);
             var clock = Stopwatch.StartNew();
@@ -163,6 +171,10 @@ public partial class Main : Node
                 GD.Print($"Route opened: {name}.");
                 GetTree().Quit();
             }
+        }
+        catch (OperationCanceledException) when (Background.Ending.IsCancellationRequested)
+        {
+            // The game ends, and nothing is to be shown any more.
         }
         catch (Exception e)
         {
@@ -235,7 +247,7 @@ public partial class Main : Node
             var screen = new LoadingScreen(_name, _library.Pictures.Of(train[0])) { Stops = graph.Data.Stops };
             Show(screen);
             screen.Say("Getting the train ready", canSkip: false);
-            await Task.Run(() => _library.Models.Prepare(train));
+            await Background.Run(() => _library.Models.Prepare(train, Background.Ending));
         }
         Show(new Drive(_view, train, _library.Models, _library.Service, new Drive.Actions(
             // Deferred, because the drive that asks for this goes away.
