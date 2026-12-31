@@ -39,7 +39,8 @@ mat3 turned(vec3 angles) {
 }
 
 void start() {
-	uint seed = NUMBER * 7919u + RANDOM_SEED;
+	// Another throw each time that it starts.
+	uint seed = NUMBER * 7919u + RANDOM_SEED + uint(TIME * 977.0);
 	vec4 place = places[int(hash(seed) * float(count)) % max(count, 1)];
 	if (count == 0 || hash(seed + 5u) >= place.w) {
 		ACTIVE = false;

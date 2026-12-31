@@ -26,7 +26,7 @@ void fragment() {
 	float age = smoothstep(0.0, 0.06, v_own.y) * pow(1.0 - v_own.y, 1.6);
 	float depth = texture(depths, SCREEN_UV).r;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-	float soft = clamp((VERTEX.z - behind.z / behind.w) / 0.6, 0.0, 1.0) * smoothstep(0.3, 2.5, -VERTEX.z);
+	float soft = clamp((VERTEX.z - behind.z / behind.w) / 0.25, 0.0, 1.0) * smoothstep(0.3, 2.5, -VERTEX.z);
 	ALBEDO = tint.rgb * (0.8 + 0.4 * cloud);
 	// Round towards the light.
 	NORMAL = normalize(vec3(p.x, -p.y, sqrt(max(1.0 - r * r, 0.05)) + 0.4));

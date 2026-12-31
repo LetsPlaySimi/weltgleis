@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode blend_add, depth_draw_never, cull_disabled, unshaded, shadows_disabled;
 
 uniform vec4 tint : source_color = vec4(1.0, 0.6, 0.25, 1.0);
-uniform float energy = 6.0;
+uniform float energy = 12.0;
 
 varying vec4 v_own;
 
