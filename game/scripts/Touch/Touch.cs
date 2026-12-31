@@ -35,6 +35,7 @@ public static class TouchMode
         void Resize() => window.ContentScaleFactor = Math.Max(0.5f, Math.Min(Scale, window.Size.Y / SmallestHeight));
         Resize();
         window.SizeChanged += Resize;
+        window.GetTree().NodeAdded += LetScroll;
 
         // The theme that everything has that does not say otherwise.
         var theme = ThemeDB.GetDefaultTheme();
@@ -53,6 +54,14 @@ public static class TouchMode
         theme.SetConstant("v_separation", "PopupMenu", 22);
         theme.SetConstant("separation", "HBoxContainer", 8);
         theme.SetConstant("separation", "VBoxContainer", 8);
+    }
+
+    /// <summary>A list also scrolls when the finger begins on a button or a card in it. Usually these keep the finger for themselves.</summary>
+    private static void LetScroll(Node node)
+    {
+        if (node is not (BaseButton or PanelContainer) || node is not Control { MouseFilter: Control.MouseFilterEnum.Stop } control) return;
+        for (var parent = node.GetParent(); parent is Control; parent = parent.GetParent())
+            if (parent is ScrollContainer) { control.MouseFilter = Control.MouseFilterEnum.Pass; return; }
     }
 
     /// <summary>How far to stay away from the edges, where the corners are round and the system has its own things: left, top, right, bottom in points.</summary>

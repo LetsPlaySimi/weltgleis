@@ -95,6 +95,15 @@ jobs:
           path: build/Weltgleis-iPad-xcode.zip
       - name: Build for the simulator
         run: |
+          # In the template for the simulator, Godot is for Intel only and AccessKit for ARM only, see
+          # https://github.com/godotengine/godot/issues/122379. Accessibility stays off there, so empty functions do.
+          kit=$(find build/ios -name "libaccesskit*.a" -path "*simulator*")
+          engine=$(find build/ios -name "libgodot*.a" -path "*simulator*" | head -1)
+          echo "$kit | $engine"
+          nm -u "$engine" 2>/dev/null | grep -oE "_accesskit_[a-z0-9_]+" | sort -u | sed -E "s/^_(.*)/void \1(void) {}/" > stubs.c
+          wc -l stubs.c
+          xcrun -sdk iphonesimulator clang -arch x86_64 -mios-simulator-version-min=16.0 -c stubs.c -o stubs.o
+          rm "$kit" && ar rcs "$kit" stubs.o
           xcodebuild build -project build/ios/Weltgleis.xcodeproj -scheme Weltgleis -configuration Release \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator \
             ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO | tee simulator.log | grep -E "error|BUILD" || true
@@ -134,8 +143,27 @@ jobs:
           mkdir -p "$user/routes"
           cp tests/Weltgleis.Core.Tests/Routes/de-moenchengladbach-rheydt.* "$user/routes/"
           (sleep 900; xcrun simctl terminate "$device" org.weltgleis.weltgleis) &
-          xcrun simctl launch --console-pty "$device" org.weltgleis.weltgleis \
-            --rendering-method gl_compatibility -- --route de-moenchengladbach-rheydt --check --graphics simple 2>&1 | tee start.log
-          find "$user" | head -40
+          run() { xcrun simctl launch --console-pty "$device" org.weltgleis.weltgleis --rendering-method gl_compatibility --accessibility disabled -- "$@" 2>&1; }
+          run --route de-moenchengladbach-rheydt --check --graphics simple | tee start.log
           grep -q "Weltgleis started" start.log
           grep -q "Route opened" start.log
+      - name: Drive by touch in the simulator
+        # It draws without a graphics card and is slow, so this only informs.
+        continue-on-error: true
+        timeout-minutes: 25
+        run: |
+          device=$(xcrun simctl list devices booted | grep -oE "[0-9A-F-]{36}" | head -1)
+          user="$(xcrun simctl get_app_container "$device" org.weltgleis.weltgleis data)/Documents"
+          (sleep 1400; xcrun simctl terminate "$device" org.weltgleis.weltgleis) &
+          xcrun simctl launch --console-pty "$device" org.weltgleis.weltgleis --rendering-method gl_compatibility --accessibility disabled \
+            -- --touch-test user:// --graphics simple 2>&1 | tee touch.log | grep -vE "^\s*(at:|\[)" || true
+          mkdir -p pictures && cp "$user"/*.png touch.log pictures/ || true
+          xcrun simctl io "$device" screenshot pictures/screen.png || true
+          grep "checks passed" touch.log
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: ipad-simulator-pictures
+          path: |
+            pictures
+            *.log

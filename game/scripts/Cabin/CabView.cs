@@ -175,7 +175,9 @@ public partial class CabView : Node3D
     public IHeld? Take(Vector2 finger) => Active && Near(finger) is { } hit && _grips.All(g => g.Hit.Target != hit.Target) ? new Grip(this, hit, finger) : null;
 
     /// <summary>Where a control is on the screen, for checking without playing.</summary>
-    public Vector2? PlaceOf(string variable) => _targets.FirstOrDefault(t => t.Control?.Definition.Variable == variable) is { } target
+    /// <param name="press">Looks for a button that sets the variable when it is pressed, not for a lever or switch that shows it.</param>
+    public Vector2? PlaceOf(string variable, bool press = false) => _targets.FirstOrDefault(t => press ? t.Control?.Definition.Press.Any(a => a.Set == variable) == true
+        : t.Control?.Definition.Variable == variable) is { } target
         ? GetViewport().GetCamera3D().UnprojectPosition(target.Mesh.GlobalTransform * target.Mesh.Mesh.GetAabb().GetCenter()) : null;
 
     /// <summary>A control or a button on a screen that is pressed, or a lever that is moved.</summary>

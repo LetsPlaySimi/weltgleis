@@ -182,7 +182,7 @@ public partial class DrivingDesk : Control
         {
             var colour = IsLit() ? Colour == Usual ? Lit : Colour.Lightened(0.35f) : Colour;
             Plate(new Rect2(Vector2.Zero, Size), _down ? colour.Lightened(0.25f) : colour, Edging);
-            Write(Text(), Size.Y / 2, CanUse() ? Colors.White : new Color(1, 1, 1, 0.35f));
+            Write(Text(), Size.Y / 2, CanUse() || IsLit() ? Colors.White : new Color(1, 1, 1, 0.35f));
         }
     }
 

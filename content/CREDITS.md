@@ -23,3 +23,4 @@ no manufacturer names and no logos.
 | ../game/assets/trees/spruce_twigs\*.png, pine_twigs\*.png | Weltgleis contributors | own work, needles drawn by tools/textures/twigs.sh | CC0 1.0 | |
 | ../game/assets/trees/far.png, far_normal.png | Weltgleis contributors | own work, pictures of the models in the game, made with --bake-trees from the files above | CC0 1.0 | |
 | ../game/assets/sky/sky.hdr | Greg Zaal, Jarod Guest (Poly Haven) | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 1.0 | none |
+| ../game/icon.svg | Weltgleis contributors | own work | CC0 1.0 | |

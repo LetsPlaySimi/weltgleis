@@ -214,7 +214,7 @@ public partial class Drive : Node3D
 
     /// <summary>For <see cref="TouchTest"/>.</summary>
     internal VariableRegistry Registry => _registry;
-    internal Vector2? PlaceOf(string variable) => _trainView.PlaceOf(variable);
+    internal Vector2? PlaceOf(string variable, bool press = false) => _trainView.PlaceOf(variable, press);
     internal bool IsInCab => _cameras.InCab;
 
     /// <summary>Drives a little and saves pictures of both cameras, for checking without playing.</summary>

@@ -39,7 +39,7 @@ public partial class TouchTest(string directory) : Node
         await Save("01-menu");
 
         await Tap("Vehicles");
-        await Until("the list of vehicles is there", () => !Job.IsBusy && FindButton("Back") is not null, 40);
+        await Until("the list of vehicles is there", () => !Job.IsBusy && FindButton("Back") is not null, 180);
         if (FindButton("Download") is { } download)
         {
             // The list has a picture of each. The first locomotive with a cab stands at the top.
@@ -48,9 +48,13 @@ public partial class TouchTest(string directory) : Node
         }
         await Save("02-vehicles");
         var list = Nodes<ScrollContainer>().First(s => s.IsVisibleInTree());
-        await Swipe(0, Centre(list), Centre(list) - new Vector2(0, 250), 0.4);
-        await Seconds(0.5);
-        Check("a finger scrolls the list", list.ScrollVertical > 0 || list.GetVScrollBar().MaxValue <= list.Size.Y);
+        var card = Nodes<PanelContainer>().First(p => p.IsVisibleInTree() && list.IsAncestorOf(p));
+        Check("a finger scrolls the list from a card", await Scrolls(list, card));
+        list.ScrollVertical = 0;
+        await Seconds(0.2);
+        var inList = Nodes<Button>().First(b => b.IsVisibleInTree() && list.IsAncestorOf(b));
+        var said = inList.Text;
+        Check("a finger scrolls the list from a button, and does not press it", await Scrolls(list, inList) && IsInstanceValid(inList) && inList.Text == said);
         await Tap("Back");
 
         var route = Nodes<Button>().First(b => b.IsVisibleInTree() && b.Text.Contains(" km"));
@@ -60,6 +64,10 @@ public partial class TouchTest(string directory) : Node
         await Tap("Empty the track");
         var strip = Nodes<TrainStrip>().First();
         Check("the track is empty", strip.Train.Count == 0);
+        var catalogue = Nodes<VehicleCard>().First(c => c.IsVisibleInTree());
+        var shelf = Nodes<ScrollContainer>().First(s => s.IsAncestorOf(catalogue));
+        Check("a finger scrolls the catalogue, and adds nothing", await Scrolls(shelf, catalogue) && strip.Train.Count == 0);
+        shelf.ScrollVertical = 0;
         await Tap("Locomotives");
         await Tap(Centre(Nodes<VehicleCard>().First(c => c.IsVisibleInTree() && c.HasModel)));
         await Tap("All");
@@ -72,7 +80,7 @@ public partial class TouchTest(string directory) : Node
             Check("two taps add two coaches", strip.Train.Count == 3);
             var last = strip.Train[2];
             // The last one stands at the right end of the track, which is scrolled to the left at first.
-            await Tap(new Vector2(Math.Min(strip.GetGlobalRect().End.X, strip.GetParent<Control>().GetGlobalRect().End.X) - 50, Centre(strip).Y));
+            await Tap(new Vector2(Math.Min(strip.GetGlobalRect().End.X, strip.GetParent<Control>().GetGlobalRect().End.X) - 200, Centre(strip).Y + 20));
             await Tap("Move forward");
             Check("the chosen vehicle moves forward", ReferenceEquals(strip.Train[1], last));
         }
@@ -104,6 +112,8 @@ public partial class TouchTest(string directory) : Node
 
         if (drive.PlaceOf("cab.key") is not null)
         {
+            // Some cabs have a lock into which the key is put first.
+            if (drive.PlaceOf("cab.key", press: true) is not null) await TapControl(drive, "cab.key", press: true);
             for (var i = 0; i < 3 && Value("cab.key") < 2; i++) await TapControl(drive, "cab.key");
             Check("the key in the cab is turned on", Value("cab.key") == 2);
             await Save("06-key");
@@ -137,6 +147,7 @@ public partial class TouchTest(string directory) : Node
         await Tap(DeskPlace("Camera"));
         await Seconds(1);
         await Save("09-driving");
+        SayMemory("while driving");
 
         await Swipe(0, DeskPlace("Power"), DeskPlace("Power") + new Vector2(0, 260), 0.3);
         Check("the lever goes to the electric brake", Value("cab.combined_lever") < -0.5);
@@ -169,6 +180,16 @@ public partial class TouchTest(string directory) : Node
         if (!good) _failures++;
         GD.Print($"Touch test: {(good ? "ok    " : "FAILED")} {what}");
     }
+
+    /// <summary>Whether a list moves when a finger goes up that began on something in it. A list that is short enough need not.</summary>
+    private async Task<bool> Scrolls(ScrollContainer list, Control from)
+    {
+        await Swipe(0, Centre(from), Centre(from) - new Vector2(0, 150), 0.4);
+        await Seconds(0.5);
+        return list.ScrollVertical > 0 || list.GetVScrollBar().MaxValue <= list.Size.Y;
+    }
+
+    private static void SayMemory(string when) => GD.Print($"Memory {when}: {OS.GetStaticMemoryUsage() >> 20} MiB in Godot, {GC.GetTotalMemory(false) >> 20} MiB in C#, {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.VideoMemUsed) >> 20} MiB for graphics, of these {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed) >> 20} MiB of textures.");
 
     private async Task Until(string what, Func<bool> done, double seconds = 20)
     {
@@ -259,23 +280,23 @@ public partial class TouchTest(string directory) : Node
     }
 
     /// <summary>Looks around with a finger until a control in the cab is well in view.</summary>
-    private async Task<Vector2> LookAt(Drive drive, string variable)
+    private async Task<Vector2> LookAt(Drive drive, string variable, bool press = false)
     {
         for (var i = 0; i < 12; i++)
         {
-            var (place, centre) = (drive.PlaceOf(variable)!.Value, At(0.5f, 0.55f));
+            var (place, centre) = (drive.PlaceOf(variable, press)!.Value, At(0.5f, 0.55f));
             if ((place - centre).Abs() is { X: < 260, Y: < 170 }) return place;
             // Up at the window there is nothing that a finger could take hold of by mistake.
             var way = (centre - place).LimitLength(180);
             await Swipe(2, At(0.5f, 0.3f), At(0.5f, 0.3f) + way, 0.25);
             await Frame();
         }
-        return drive.PlaceOf(variable)!.Value;
+        return drive.PlaceOf(variable, press)!.Value;
     }
 
-    private async Task TapControl(Drive drive, string variable)
+    private async Task TapControl(Drive drive, string variable, bool press = false)
     {
-        await Tap(await LookAt(drive, variable));
+        await Tap(await LookAt(drive, variable, press));
         await Seconds(0.2);
     }
 
