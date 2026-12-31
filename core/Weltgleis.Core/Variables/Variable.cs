@@ -23,6 +23,9 @@ public sealed class Variable
 
     public Variable(string name, Func<string> text) : this(name, VariableKind.Text, "", () => 0) => _text = text;
 
+    /// <summary>Somebody wanted to write it while it was locked.</summary>
+    public event Action? Refused;
+
     public string Name { get; }
     public VariableKind Kind { get; }
     public string Unit { get; }
@@ -38,7 +41,12 @@ public sealed class Variable
     /// <summary>Writes a value, limited to the valid range. Returns false if it cannot be written or is locked.</summary>
     public bool TryWrite(double value)
     {
-        if (_write is null || !double.IsFinite(value) || !CanWrite) return false;
+        if (_write is null || !double.IsFinite(value)) return false;
+        if (!CanWrite)
+        {
+            Refused?.Invoke();
+            return false;
+        }
         value = Math.Clamp(value, Minimum, Maximum);
         if (Kind != VariableKind.Number) value = Math.Round(value);
         _write(value);
