@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Game.Touch;
 using Weltgleis.Geo.Trains;
 
 namespace Weltgleis.Game.Trains;
@@ -105,7 +106,7 @@ public partial class TrainStrip(SidePictures pictures) : Control
 
     public override Variant _GetDragData(Vector2 at)
     {
-        var place = PlaceAt(at.X);
+        var place = TouchMode.IsOn ? -1 : PlaceAt(at.X);
         return place < 0 ? default : Take(this, pictures, _train[place], place);
     }
 
@@ -222,7 +223,7 @@ public partial class TrainStrip(SidePictures pictures) : Control
         }
         if (_gap >= 0) DrawRect(new Rect2(Left(_gap) - 2, rail - VehicleDrawing.Height * _scale, 4, VehicleDrawing.Height * _scale + 4), Choice);
         if (_train.Count == 0)
-            DrawString(ThemeDB.FallbackFont, new Vector2(Margin, rail - 30), "Click a vehicle above, or drag it onto the track.", modulate: new Color("22282d"));
+            DrawString(ThemeDB.FallbackFont, new Vector2(Margin, rail - 30), TouchMode.IsOn ? "Tap a vehicle above to put it on the track." : "Click a vehicle above, or drag it onto the track.", modulate: new Color("22282d"));
     }
 }
 

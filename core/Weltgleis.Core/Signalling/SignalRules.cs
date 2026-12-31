@@ -44,16 +44,17 @@ public sealed record SignalRules
 
     private static readonly JsonSerializerOptions Options = new()
     {
+        TypeInfoResolver = CoreJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        Converters = { CoreJson.Named<Indication>(allowNumbers: true) },
     };
 
     public static SignalRules FromJson(string json)
     {
-        var rules = JsonSerializer.Deserialize<SignalRules>(json, Options) ?? throw new JsonException("Empty signal rules.");
+        var rules = JsonSerializer.Deserialize(json, Options.Of<SignalRules>()) ?? throw new JsonException("Empty signal rules.");
         return rules.Format == CurrentFormat ? rules : throw new JsonException($"Unsupported signal rules format {rules.Format}.");
     }
 

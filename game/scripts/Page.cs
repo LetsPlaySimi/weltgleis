@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Weltgleis.Game.Touch;
 using Weltgleis.Geo;
 
 namespace Weltgleis.Game;
@@ -41,7 +42,9 @@ public abstract partial class Page : Control
         AddChild(panel);
         panel.SetAnchorsAndOffsetsPreset(_wide ? LayoutPreset.FullRect : LayoutPreset.LeftWide);
         var margin = new MarginContainer();
-        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 12);
+        var safe = TouchMode.Margins(GetWindow());
+        foreach (var (side, more) in new[] { ("left", safe.Left), ("right", _wide ? safe.Right : 0), ("top", safe.Top), ("bottom", safe.Bottom) })
+            margin.AddThemeConstantOverride($"margin_{side}", 12 + (int)more);
         panel.AddChild(margin);
         Column.AddThemeConstantOverride("separation", 10);
         margin.AddChild(Column);
@@ -93,6 +96,8 @@ public abstract partial class Page : Control
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
             HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            // A finger that trembles does not scroll, but presses the button under it.
+            ScrollDeadzone = TouchMode.IsOn ? 12 : 0,
         };
         var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         scroll.AddChild(list);

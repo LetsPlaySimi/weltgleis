@@ -62,8 +62,10 @@ public class VariableTests
     {
         var (train, registry) = Setup();
         registry["cab.reverser"].TryWrite(1);
+        Assert.False(registry["cab.key"].CanWrite);
         Assert.False(registry["cab.key"].TryWrite(0));
         registry["cab.reverser"].TryWrite(0);
+        Assert.True(registry["cab.key"].CanWrite);
         train.SetSpeed(5);
         Assert.False(registry["cab.key"].TryWrite(0));
         train.SetSpeed(0);

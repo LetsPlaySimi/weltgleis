@@ -12,6 +12,7 @@ using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
+using Weltgleis.Game.Touch;
 using Weltgleis.Game.Trains;
 
 namespace Weltgleis.Game;
@@ -94,18 +95,32 @@ public partial class Drive : Node3D
         if (Graphics.Current.Particles != EffectQuality.Off) AddChild(_particles = new TrainParticles(_train, _route, _trainView.Places, Graphics.Current.Particles));
         AddChild(_cameras = new CameraRig(_trainView));
         AddChild(_hud = new Hud(_registry, _train, _route, _signals));
+        void HoldNextSignal()
+        {
+            if (_signals.NextMain(_train.Position) is not { } signal) return;
+            var hold = _registry[$"world.signal.{signal.Data.Id}.hold"];
+            hold.TryWrite(1 - hold.Value);
+        }
+        if (TouchMode.IsOn)
+        {
+            var desk = new DrivingDesk(_registry, new DrivingDesk.Actions(
+                Menu: () => _pause.Visible = true,
+                Map: () => _map.Toggle(),
+                Camera: () => _cameras.Toggle(),
+                Values: () => _hud.ToggleValues(),
+                Help: () => _hud.ToggleHelp(),
+                HoldNextSignal: HoldNextSignal,
+                IsInCab: () => _cameras.InCab));
+            _hud.AddChild(desk);
+            AddChild(new Fingers(desk.Take, _trainView.Take, _cameras.Take));
+        }
         _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals));
         _hud.AddChild(_pause = PauseMenu());
         AddChild(_controls = new Controls(_registry, _cameras, _hud, new Controls.Actions(
             ChangeTrain: _actions.ChangeTrain,
             Restart: _actions.Restart,
             ToggleMap: () => _map.Toggle(),
-            HoldNextSignal: () =>
-            {
-                if (_signals.NextMain(_train.Position) is not { } signal) return;
-                var hold = _registry[$"world.signal.{signal.Data.Id}.hold"];
-                hold.TryWrite(1 - hold.Value);
-            },
+            HoldNextSignal: HoldNextSignal,
             Escape: () =>
             {
                 if (_map.Visible) _map.Toggle();
@@ -159,6 +174,8 @@ public partial class Drive : Node3D
                      ("Quit", () => GetTree().Quit()),
                  })
         {
+            // The editor needs a mouse and a keyboard, and on a tablet the system ends the game.
+            if (TouchMode.IsOn && text == "Edit the surroundings" || TouchMode.IsTablet && text == "Quit") continue;
             var button = new Button { Text = text, FocusMode = Control.FocusModeEnum.None };
             button.Pressed += action;
             column.AddChild(button);
@@ -204,6 +221,11 @@ public partial class Drive : Node3D
     }
 
     private void UpdateSignals() => _signals.Update(_train.Position, _route.Destination + _train.Length / 2);
+
+    /// <summary>For <see cref="TouchTest"/>.</summary>
+    internal VariableRegistry Registry => _registry;
+    internal Vector2? PlaceOf(string variable, bool press = false) => _trainView.PlaceOf(variable, press);
+    internal bool IsInCab => _cameras.InCab;
 
     /// <summary>Drives a little and saves pictures of both cameras, for checking without playing.</summary>
     private async Task TakeScreenshots(string directory)

@@ -4,6 +4,7 @@ using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Variables;
+using Weltgleis.Game.Touch;
 
 namespace Weltgleis.Game;
 
@@ -16,7 +17,10 @@ public partial class MapView : Control
     private readonly Interlocking _signals;
     private float _zoom; // pixels per metre
     private Vector2 _centre;
-    private string _message = "Click a track to set the destination. Wheel zooms, right button moves, M closes.";
+    private string _message = TouchMode.IsOn ? "Tap a track to set the destination. One finger moves the map, two zoom."
+        : "Click a track to set the destination. Wheel zooms, right button moves, M closes.";
+    private readonly Fingers _fingers = new();
+    private readonly Gesture _gesture;
 
     public MapView(RouteLine line, TrainSimulation train, VariableRegistry registry, Interlocking signals)
     {
@@ -24,9 +28,27 @@ public partial class MapView : Control
         Visible = false;
         MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
+        _gesture = new Gesture(way => _centre -= way / _zoom, ZoomAt, Choose);
     }
 
-    public override void _Ready() => SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+    public override void _Ready()
+    {
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        if (!TouchMode.IsOn) return;
+        AddChild(_fingers);
+        var margins = TouchMode.Margins(GetWindow());
+        var close = new Button { Text = "Close", FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(110, 0) };
+        close.Pressed += Toggle;
+        AddChild(close);
+        close.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight, LayoutPresetMode.Minsize, 14 + (int)Mathf.Max(margins.Top, margins.Right));
+    }
+
+    /// <summary>What is at this place on the screen stays there.</summary>
+    private void ZoomAt(float factor, Vector2 at)
+    {
+        _centre += (at - Size / 2) / _zoom * (1 - 1 / factor);
+        _zoom *= factor;
+    }
 
     public void Toggle()
     {
@@ -82,19 +104,20 @@ public partial class MapView : Control
 
     public override void _GuiInput(InputEvent input)
     {
+        if (input is InputEventScreenTouch { Pressed: true } touch && TouchMode.IsOn) _fingers.Hold(touch.Index, _gesture.Take(touch.Position));
         if (input is InputEventMouseMotion motion && (motion.ButtonMask & MouseButtonMask.Right) != 0)
             _centre -= motion.Relative / _zoom;
         if (input is not InputEventMouseButton { Pressed: true } button) return;
         if (button.ButtonIndex == MouseButton.WheelUp) _zoom *= 1.25f;
         else if (button.ButtonIndex == MouseButton.WheelDown) _zoom /= 1.25f;
-        else if (button.ButtonIndex == MouseButton.Left) Choose(button.Position);
+        else if (button.ButtonIndex == MouseButton.Left && !TouchMode.IsOn) Choose(button.Position);
     }
 
     private void Choose(Vector2 position)
     {
         var graph = _line.Graph;
         var point = Enumerable.Range(0, graph.Count).MinBy(i => ToScreen(graph[i]).DistanceTo(position));
-        if (ToScreen(graph[point]).DistanceTo(position) > 20) return;
+        if (ToScreen(graph[point]).DistanceTo(position) > (TouchMode.IsOn ? 30 : 20)) return;
         // Through the registry, so the API can do the same.
         _registry["route.destination.point"].TryWrite(point);
         var reached = (graph[_line.DestinationPoint] - graph[point]).Length < TrackGraph.Spacing;

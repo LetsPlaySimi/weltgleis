@@ -131,7 +131,7 @@ internal static class TrackMesh
         arrays[(int)Mesh.ArrayType.Vertex] = vertices;
         arrays[(int)Mesh.ArrayType.Normal] = normals;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         mesh.SurfaceSetMaterial(0, material);
         return new MeshInstance3D { Mesh = mesh, Position = centre, VisibilityRangeEnd = SeesTrack };
     }

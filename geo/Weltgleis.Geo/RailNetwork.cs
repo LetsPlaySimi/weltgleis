@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Weltgleis.Core;
 using System.Text.Json.Serialization;
 
 namespace Weltgleis.Geo;
@@ -85,19 +86,19 @@ public sealed record RailNetwork
     /// </summary>
     public long[][] Reversals { get; init; } = [];
 
-    private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    private static readonly JsonSerializerOptions Options = new() { TypeInfoResolver = GeoJson.Default, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public static RailNetwork Read(Stream zipped)
     {
         using var stream = new GZipStream(zipped, CompressionMode.Decompress, leaveOpen: true);
-        var network = JsonSerializer.Deserialize<RailNetwork>(stream, Options) ?? throw new InvalidDataException("Empty railway map.");
+        var network = JsonSerializer.Deserialize(stream, Options.Of<RailNetwork>()) ?? throw new InvalidDataException("Empty railway map.");
         return network.Format == CurrentFormat ? network : throw new InvalidDataException($"Unsupported railway map format {network.Format}.");
     }
 
     public void Write(Stream target)
     {
         using var stream = new GZipStream(target, CompressionLevel.SmallestSize, leaveOpen: true);
-        JsonSerializer.Serialize(stream, this, Options);
+        JsonSerializer.Serialize(stream, this, Options.Of<RailNetwork>());
     }
 
     /// <summary>Several maps as one. Where they overlap, the first one counts.</summary>

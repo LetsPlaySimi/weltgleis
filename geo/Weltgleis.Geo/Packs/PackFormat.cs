@@ -2,8 +2,12 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Weltgleis.Core.Cabin;
+using Weltgleis.Core;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
+using Weltgleis.Core.Vehicles;
+using Weltgleis.Geo.Trains;
 
 namespace Weltgleis.Geo.Packs;
 
@@ -32,7 +36,7 @@ public sealed record PackInfo
     public static PackInfo FromJson(string json, bool strict = false) => PackJson.Read<PackInfo>(json, strict) is var info && info.Format == CurrentFormat
         ? info : throw new JsonException($"Unsupported pack format {info.Format}. A newer version of the game may know it.");
 
-    public string ToJson() => JsonSerializer.Serialize(this, PackJson.Indented) + "\n";
+    public string ToJson() => JsonSerializer.Serialize(this, PackJson.Indented.Of<PackInfo>()) + "\n";
 }
 
 /// <summary>A stroke of the brush. At is latitude and longitude, the rest is as in <see cref="GroundEdit"/>.</summary>
@@ -119,14 +123,14 @@ public sealed record PackChanges
         void List<T>(string name, IReadOnlyCollection<T> items)
         {
             if (items.Count == 0) return;
-            text.Append($",\n  \"{name}\": [\n    ").AppendJoin(",\n    ", items.Select(i => JsonSerializer.Serialize(i, PackJson.Compact))).Append("\n  ]");
+            text.Append($",\n  \"{name}\": [\n    ").AppendJoin(",\n    ", items.Select(i => JsonSerializer.Serialize(i, PackJson.Compact.Of<T>()))).Append("\n  ]");
         }
         List("ground", Ground);
         List("clear", Clear);
         List("objects", Objects);
         if (Signals.Count > 0)
             text.Append(",\n  \"signals\": {\n    ").AppendJoin(",\n    ", Signals.Select(s =>
-                $"{JsonSerializer.Serialize(s.Key, PackJson.Compact)}: {JsonSerializer.Serialize(s.Value, PackJson.Compact)}")).Append("\n  }");
+                $"{JsonSerializer.Serialize(s.Key, PackJson.Compact.Of<string>())}: {JsonSerializer.Serialize(s.Value, PackJson.Compact.Of<SignalOverride>())}")).Append("\n  }");
         return text.Append("\n}\n").ToString();
     }
 
@@ -155,11 +159,12 @@ internal static class PackJson
         if (!strict && JsonNode.Parse(json, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true })
                 is JsonObject root && root["format"]?.GetValue<int>() is { } format && format != PackInfo.CurrentFormat)
             throw new JsonException($"Unsupported pack format {format}. A newer version of the game may know it.");
-        return JsonSerializer.Deserialize<T>(json, strict ? Strict : Compact) ?? throw new JsonException("The file is empty.");
+        return JsonSerializer.Deserialize(json, (strict ? Strict : Compact).Of<T>()) ?? throw new JsonException("The file is empty.");
     }
 
     private static JsonSerializerOptions Options(bool indented, bool strict) => new()
     {
+        TypeInfoResolver = GeoJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         WriteIndented = indented,
@@ -168,6 +173,10 @@ internal static class PackJson
         UnmappedMemberHandling = strict ? JsonUnmappedMemberHandling.Disallow : JsonUnmappedMemberHandling.Skip,
         // Umlauts and the like stay readable; the files are never part of a web page.
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+        Converters =
+        {
+            CoreJson.Named<GroundTool>(), CoreJson.Named<LandCover>(), CoreJson.Named<ClearKind>(), CoreJson.Named<HeightBase>(), CoreJson.Named<RoadSurface>(),
+            CoreJson.Named<VehicleKind>(), CoreJson.Named<Cabs>(), CoreJson.Named<TextAlign>(),
+        },
     };
 }

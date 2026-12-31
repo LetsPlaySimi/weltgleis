@@ -31,6 +31,7 @@ public sealed record StationStyle
 
     private static readonly JsonSerializerOptions Options = new()
     {
+        TypeInfoResolver = CoreJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
@@ -39,7 +40,7 @@ public sealed record StationStyle
 
     public static StationStyle FromJson(string json)
     {
-        var style = JsonSerializer.Deserialize<StationStyle>(json, Options) ?? throw new JsonException("Empty station style.");
+        var style = JsonSerializer.Deserialize(json, Options.Of<StationStyle>()) ?? throw new JsonException("Empty station style.");
         return style.Format == CurrentFormat ? style : throw new JsonException($"Unsupported station style format {style.Format}.");
     }
 
