@@ -64,7 +64,7 @@ internal static class Outline
         arrays[(int)Mesh.ArrayType.TexUV] = sides;
         arrays[(int)Mesh.ArrayType.Index] = indices;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         mesh.SurfaceSetMaterial(0, Material);
         return new() { Mesh = mesh, Position = place, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
     }

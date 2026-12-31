@@ -73,6 +73,7 @@ internal static class Materials
         }
         var stack = new Texture2DArray();
         if (stack.CreateFromImages(images) is var error and not Error.Ok) GD.PushError($"The textures \"{kind}\" do not fit together: {error}.");
+        GC.KeepAlive(images); // see MeshArrays
         return stack;
     }
 

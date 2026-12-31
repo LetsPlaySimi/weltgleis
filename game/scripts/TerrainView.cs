@@ -365,7 +365,7 @@ public partial class TerrainView : Node3D
         if (shape.Sizes is not null) arrays[(int)Godot.Mesh.ArrayType.TexUV2] = shape.Sizes;
         arrays[(int)Godot.Mesh.ArrayType.Index] = shape.Indices;
         var mesh = new ArrayMesh();
-        mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays);
+        mesh.AddTriangles(arrays);
         mesh.SurfaceSetMaterial(0, material);
         return mesh;
     }

@@ -104,7 +104,7 @@ public sealed class VehicleModels
         foreach (var part in Meshes(model))
         {
             if (part.Mesh is not ArrayMesh mesh) continue;
-            part.Mesh = WithDistance(mesh);
+            part.Mesh = MeshArrays.WithDistance(mesh);
             // The sun shines through windows, but what is transparent would cast a shadow like any wall.
             var materials = Materials(part).Select(m => m.Material).ToList();
             // Fine textures repeat, but shadows need a place of their own for everything: the second UV map. Godot does not read this
@@ -146,14 +146,6 @@ public sealed class VehicleModels
         for (var i = 0; i < Models.Materials.Halvings && Math.Min(image.GetWidth(), image.GetHeight()) > 256; i++) image.Resize(image.GetWidth() / 2, image.GetHeight() / 2, Image.Interpolation.Lanczos);
         image.GenerateMipmaps(renormalize: kind == Image.CompressSource.Normal);
         return Compression.Compress(image, kind) ?? image;
-    }
-
-    /// <summary>The mesh with simpler versions for the distance.</summary>
-    private static ArrayMesh WithDistance(ArrayMesh mesh)
-    {
-        var importer = ImporterMesh.FromMesh(mesh);
-        importer.GenerateLods(60, 25, []);
-        return importer.GetMesh() ?? mesh;
     }
 
     private static byte[]? Content(string file)

@@ -92,8 +92,7 @@ internal sealed class ModelBuilder
             arrays[(int)Mesh.ArrayType.Custom0] = Wear;
             arrays[(int)Mesh.ArrayType.Index] = Indices;
             var mesh = into ?? new ArrayMesh();
-            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays,
-                flags: (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift));
+            mesh.AddTriangles(arrays, (Mesh.ArrayFormat)((long)Mesh.ArrayCustomFormat.Rgba8Unorm << (int)Mesh.ArrayFormat.FormatCustom0Shift));
             mesh.SurfaceSetMaterial(mesh.GetSurfaceCount() - 1, material);
             return mesh;
         }
