@@ -45,6 +45,9 @@ public partial class TrainStrip(SidePictures pictures) : Control
         Fit();
     }
 
+    /// <summary>The middle of the vehicle at a place on the screen, for <see cref="Touch.TouchTest"/>.</summary>
+    internal Vector2 CentreOf(int place) => GlobalPosition + new Vector2((Left(place) + Left(place + 1)) / 2, Size.Y - Below - VehicleDrawing.Height * _scale / 2);
+
     // ---- Changes
 
     public void Show(IEnumerable<Carriage> train)

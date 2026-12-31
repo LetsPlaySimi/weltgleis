@@ -9,7 +9,7 @@ internal static class DesignTheme
     // Kinds of controls that a control can ask for with ThemeTypeVariation.
     public const string Primary = "Primary", Danger = "Danger", Quiet = "Quiet", Line = "Line", Small = "Small", Tool = "Tool";
     public const string Title = "Title", Heading = "Heading", Strong = "Strong", Note = "Note";
-    public const string Bare = "Bare", Sign = "Sign", Hud = "Hud";
+    public const string Bare = "Bare", Sign = "Sign", Hud = "Hud", Framed = "Framed", Card = "Card", Cap = "Cap";
 
     public const int Text = 22, ButtonText = 24, NoteText = 19;
 
@@ -82,6 +82,12 @@ internal static class DesignTheme
         theme.SetStylebox("panel", Sign, SignBox(c));
         theme.SetTypeVariation(Hud, "PanelContainer");
         theme.SetStylebox("panel", Hud, Box(Design.Plate, Colors.Transparent, 0, 20, 10));
+        theme.SetTypeVariation(Framed, "PanelContainer");
+        theme.SetStylebox("panel", Framed, Box(c.Paper, c.Ink, w, w, w));
+        theme.SetTypeVariation(Card, "PanelContainer");
+        theme.SetStylebox("panel", Card, Box(c.Paper, c.Ink, w, 32, 26));
+        theme.SetTypeVariation(Cap, "PanelContainer");
+        theme.SetStylebox("panel", Cap, Box(c.Paper, c.Ink, w, 10, 4));
 
         // ---- Fields
         theme.SetStylebox("normal", "LineEdit", Box(c.Paper, c.Ink, w, 20, 18));

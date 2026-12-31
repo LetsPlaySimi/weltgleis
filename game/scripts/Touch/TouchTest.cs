@@ -79,8 +79,9 @@ public partial class TouchTest(string directory) : Node
             await Tap(Centre(coach));
             Check("two taps add two coaches", strip.Train.Count == 3);
             var last = strip.Train[2];
-            // The last one stands at the right end of the track, which is scrolled to the left at first.
-            await Tap(new Vector2(Math.Min(strip.GetGlobalRect().End.X, strip.GetParent<Control>().GetGlobalRect().End.X) - 200, Centre(strip).Y + 20));
+            // The track is scrolled to the left at first, so the last vehicle may reach beyond the part in view.
+            var on = strip.CentreOf(2);
+            await Tap(on with { X = Math.Min(on.X, strip.GetParent<Control>().GetGlobalRect().End.X - 60) });
             await Tap("Move forward");
             Check("the chosen vehicle moves forward", ReferenceEquals(strip.Train[1], last));
         }
@@ -220,6 +221,8 @@ public partial class TouchTest(string directory) : Node
     private Button? FindButton(string text) => Nodes<Button>().FirstOrDefault(b => b.IsVisibleInTree() && !b.Disabled && b.Text == text);
     private static Vector2 Centre(Control control) => control.GetGlobalRect().GetCenter();
     private Vector2 At(float x, float y) => GetViewport().GetVisibleRect().Size * new Vector2(x, y);
+    // The distances of the cab are for a screen 820 units high; the one that the game is on now may be larger.
+    private float Unit => GetViewport().GetVisibleRect().Size.Y / 820;
     private Vector2 DeskPlace(string part) => Nodes<DrivingDesk>().First().PlaceOf(part);
 
     // ---- Fingers
@@ -288,9 +291,10 @@ public partial class TouchTest(string directory) : Node
         for (var i = 0; i < 12; i++)
         {
             var (place, centre) = (drive.PlaceOf(variable, press)!.Value, At(0.5f, 0.55f));
-            if ((place - centre).Abs() is { X: < 260, Y: < 170 }) return place;
+            var off = (place - centre).Abs() / Unit;
+            if (off is { X: < 260, Y: < 170 }) return place;
             // Up at the window there is nothing that a finger could take hold of by mistake.
-            var way = (centre - place).LimitLength(180);
+            var way = (centre - place).LimitLength(180 * Unit);
             await Swipe(2, At(0.5f, 0.3f), At(0.5f, 0.3f) + way, 0.25);
             await Frame();
         }
@@ -318,8 +322,8 @@ public partial class TouchTest(string directory) : Node
             var from = Value();
             for (var i = 0; i < 40 && Math.Abs(Value() - target) > 0.04; i++)
             {
-                await Move(0, at, at + way * 8, 0.05);
-                at += way * 8;
+                await Move(0, at, at + way * 8 * Unit, 0.05);
+                at += way * 8 * Unit;
                 if (i > 6 && Math.Abs(Value() - target) >= Math.Abs(from - target)) break;
             }
             if (Math.Abs(Value() - target) <= 0.04) break;

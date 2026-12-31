@@ -63,6 +63,7 @@ public partial class Main : Node
     {
         _library.Models.Clear();
         Graphics.Forget();
+        Design.Forget();
     }
 
     /// <summary>Takes the missing pictures of own vehicles, as the train builder does.</summary>

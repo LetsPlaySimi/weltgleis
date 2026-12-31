@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Godot;
@@ -25,16 +26,19 @@ internal static class Design
     /// <summary>Plates and buttons over the game.</summary>
     public static readonly Color Plate = new(0, 0, 0, 0.6f), Tool = new(0, 0, 0, 0.5f);
 
-    public static FontFile Regular { get; } = Load("Barlow-Regular");
-    public static FontFile Medium { get; } = Load("Barlow-Medium");
-    public static FontFile SemiBold { get; } = Load("Barlow-SemiBold");
-    public static FontFile Bold { get; } = Load("Barlow-Bold");
-    public static FontFile CondensedSemiBold { get; } = Load("BarlowSemiCondensed-SemiBold");
-    public static FontFile CondensedBold { get; } = Load("BarlowSemiCondensed-Bold");
-    public static FontFile Icons { get; } = Load("FontAwesome7Free-Solid");
+    private static readonly Dictionary<string, FontFile> Fonts = [];
+    private static FontVariation? _figures;
+
+    public static FontFile Regular => Load("Barlow-Regular");
+    public static FontFile Medium => Load("Barlow-Medium");
+    public static FontFile SemiBold => Load("Barlow-SemiBold");
+    public static FontFile Bold => Load("Barlow-Bold");
+    public static FontFile CondensedSemiBold => Load("BarlowSemiCondensed-SemiBold");
+    public static FontFile CondensedBold => Load("BarlowSemiCondensed-Bold");
+    public static FontFile Icons => Load("FontAwesome7Free-Solid");
 
     /// <summary>Numbers that change keep their width in it.</summary>
-    public static Font Figures { get; } = new FontVariation { BaseFont = CondensedBold, OpentypeFeatures = new() { { TextServerManager.GetPrimaryInterface().NameToTag("tnum"), 1 } } };
+    public static Font Figures => _figures ??= new FontVariation { BaseFont = CondensedBold, OpentypeFeatures = new() { { TextServerManager.GetPrimaryInterface().NameToTag("tnum"), 1 } } };
 
     private static InterfaceSettings? _settings;
 
@@ -46,10 +50,20 @@ internal static class Design
 
     private static FontFile Load(string name)
     {
-        var font = GD.Load<FontFile>($"res://assets/fonts/{name}.otf");
+        if (Fonts.TryGetValue(name, out var font)) return font;
+        Fonts[name] = font = GD.Load<FontFile>($"res://assets/fonts/{name}.otf");
         // Barlow has Latin letters only, and station names come from everywhere.
         font.Fallbacks = [ThemeDB.FallbackFont];
         return font;
+    }
+
+    /// <summary>Lets go of the fonts, before the engine goes.</summary>
+    public static void Forget()
+    {
+        _figures?.Dispose();
+        _figures = null;
+        foreach (var font in Fonts.Values) font.Dispose();
+        Fonts.Clear();
     }
 
     private static InterfaceSettings Read()
