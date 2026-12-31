@@ -3,8 +3,8 @@ using System.Text.Json.Serialization;
 
 namespace Weltgleis.Core.Looks;
 
-/// <summary>The levels that the player can choose from. Simple is the plain look without textures.</summary>
-public enum GraphicsPreset { Simple, Low, Medium, High, Ultra }
+/// <summary>The levels that the player can choose from. Simple is the plain look without textures, Cinematic is Ultra with all newer effects.</summary>
+public enum GraphicsPreset { Simple, Low, Medium, High, Ultra, Cinematic }
 
 /// <summary>How far away the detailed models are used.</summary>
 public enum ModelDetail { Low, Medium, High, Ultra }
@@ -12,6 +12,21 @@ public enum ModelDetail { Low, Medium, High, Ultra }
 public enum TextureSize { Quarter, Half, Full }
 
 public enum ShadowQuality { Off, Low, Medium, High }
+
+/// <summary>Better shade in corners than <see cref="GraphicsSettings.AmbientOcclusion"/>. With Bounce, surfaces also light up what is close to them.</summary>
+public enum FineShade { Off, Fine, Bounce }
+
+/// <summary>The pictures of the sky, each with a sun to match. Standard is the smaller picture that was there first, Sharp the same sky with four times the pixels.</summary>
+public enum SkyPicture { Standard, Sharp, Clear, Evening, Overcast }
+
+/// <summary>What mirrors its surroundings: water, or also rails, glass and paint. Everything mirrors the sky anyway.</summary>
+public enum Reflections { Off, Water, Everything }
+
+/// <summary>How much of an effect there is, and how much effort goes into it.</summary>
+public enum EffectQuality { Off, Low, High }
+
+/// <summary>How the finished picture is coloured. Neutral changes nothing.</summary>
+public enum ColourLook { Neutral, Warm, Cold, Film, Faded }
 
 /// <summary>
 /// What the player wants to see, and what the computer can do. The first group switches single parts of the world between the
@@ -48,6 +63,43 @@ public sealed record GraphicsSettings
     /// <summary>Samples for each pixel: 0, 2, 4 or 8.</summary>
     public int AntiAliasing { get; init; }
     public bool VSync { get; init; } = true;
+
+    // ---- Newer effects. All of them are off in the levels up to Ultra, which look as they always did.
+
+    /// <summary>Normal maps where the simple surfaces are flat: joints of bricks, tiles, plaster, stones and grass from further away.</summary>
+    public bool Relief { get; init; }
+    /// <summary>Roughness maps where the simple surfaces have the same gloss everywhere.</summary>
+    public bool Gloss { get; init; }
+    public FineShade FineShade { get; init; }
+    public SkyPicture Sky { get; init; }
+    /// <summary>Shadows that get softer with the distance from what throws them.</summary>
+    public EffectQuality SoftShadows { get; init; }
+    public Reflections Reflections { get; init; }
+    /// <summary>The sun shines through leaves and grass.</summary>
+    public bool Translucency { get; init; }
+    /// <summary>Exhaust, brake dust, sparks and leaves in the wake.</summary>
+    public EffectQuality Particles { get; init; }
+    /// <summary>Haze in which the sun draws rays.</summary>
+    public EffectQuality VolumetricLight { get; init; }
+    /// <summary>Percent of the time between two pictures in which the picture is blurred by motion. 0 is off.</summary>
+    public int MotionBlur { get; init; }
+    public ColourLook Colours { get; init; }
+
+    /// <summary>These settings with all newer effects off.</summary>
+    public GraphicsSettings WithoutEffects() => this with
+    {
+        Relief = false,
+        Gloss = false,
+        FineShade = FineShade.Off,
+        Sky = SkyPicture.Standard,
+        SoftShadows = EffectQuality.Off,
+        Reflections = Reflections.Off,
+        Translucency = false,
+        Particles = EffectQuality.Off,
+        VolumetricLight = EffectQuality.Off,
+        MotionBlur = 0,
+        Colours = ColourLook.Neutral,
+    };
 
     /// <summary>Whether anything needs the textures.</summary>
     [JsonIgnore]
@@ -87,7 +139,20 @@ public sealed record GraphicsSettings
             AntiAliasing = 2,
         },
         GraphicsPreset.High => Detailed with { ModelDetail = ModelDetail.High, AmbientOcclusion = true, AntiAliasing = 4 },
-        _ => Detailed with { ModelDetail = ModelDetail.Ultra, ViewDistance = 4000, Shadows = ShadowQuality.High, AmbientOcclusion = true, AntiAliasing = 8 },
+        GraphicsPreset.Ultra => Detailed with { ModelDetail = ModelDetail.Ultra, ViewDistance = 4000, Shadows = ShadowQuality.High, AmbientOcclusion = true, AntiAliasing = 8 },
+        _ => Of(GraphicsPreset.Ultra) with
+        {
+            Relief = true,
+            Gloss = true,
+            FineShade = FineShade.Bounce,
+            Sky = SkyPicture.Sharp,
+            SoftShadows = EffectQuality.High,
+            Reflections = Reflections.Everything,
+            Translucency = true,
+            Particles = EffectQuality.High,
+            VolumetricLight = EffectQuality.High,
+            MotionBlur = 50,
+        },
     };
 
     /// <summary>The level that these settings are, or null if the player has changed something. VSync belongs to none.</summary>
@@ -124,6 +189,7 @@ public sealed record GraphicsSettings
             ViewDistance = Math.Clamp(read.ViewDistance, 500, 6000),
             TreeDensity = Math.Clamp(read.TreeDensity, 0, 100),
             AntiAliasing = read.AntiAliasing switch { >= 8 => 8, >= 4 => 4, >= 2 => 2, _ => 0 },
+            MotionBlur = Math.Clamp(read.MotionBlur, 0, 100),
         };
     }
 }

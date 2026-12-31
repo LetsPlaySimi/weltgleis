@@ -156,5 +156,14 @@ void fragment() {
 	SPECULAR = metal && v_mat != M_PAINT && v_mat != M_SHEET ? 0.5 : 0.4;
 	AO = mix(0.45, 1.0, open);
 	AO_LIGHT_AFFECT = 0.3;
+#ifdef GLOSS
+	// Dirt lies in spots, and between them the surface keeps its gloss. Rails are drawn bright along their length.
+	ROUGHNESS = clamp(ROUGHNESS * (0.8 + 0.4 * patches.r) - (v_mat == M_PAINT || v_mat == M_SHEET ? 0.08 : 0.0), 0.05, 1.0);
+	if (v_mat == M_POLISHED) ROUGHNESS = 0.12 + 0.2 * texture(noise, vec2(uv.x / 0.05, uv.y / 4.0)).a;
+#endif
+#ifdef RELIEF
+	NORMAL = bend(NORMAL, VERTEX, UV, s.slope * 1.3 * (1.0 - smoothstep(60.0, 180.0, v_away)));
+#else
 	NORMAL = bend(NORMAL, VERTEX, UV, s.slope * (1.0 - smoothstep(25.0, 70.0, v_away)));
+#endif
 }

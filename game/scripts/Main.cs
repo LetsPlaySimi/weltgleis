@@ -16,7 +16,7 @@ namespace Weltgleis.Game;
 /// <summary>
 /// The game: shows the main menu, opens routes behind a loading screen and lets the player drive. Options after
 /// "--" skip the menu: --route ID (with --edit in the editor). It takes the train of the last time,
-/// or a test train with --coaches N, --diesel or --electric. Others: --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra or a file, for this start only),
+/// or a test train with --coaches N, --diesel or --electric. Others: --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra, cinematic or a file, for this start only),
 /// --wear X (the state of all vehicles, from 0 for new to 1 for neglected), --vehicles DIR (vehicles to work on, instead of my-vehicles in the user folder), --take-pictures (of them, then quits),
 /// --showcase (see <see cref="Models.Showcase"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
 /// </summary>
@@ -37,6 +37,7 @@ public partial class Main : Node
     {
         var args = OS.GetCmdlineUserArgs();
         Graphics.Apply(GetViewport());
+        if (ViewTour.IsStill) Engine.TimeScale = 0;
         GD.Print("Weltgleis started."); // the export check in CI looks for this line
         if (args.Contains("--bake-trees")) _ = BakeTrees();
         else if (args.Contains("--take-pictures")) _ = TakePictures();

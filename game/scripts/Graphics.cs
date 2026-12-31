@@ -26,6 +26,12 @@ internal static class Graphics
     /// <summary>Whether the finest models are never loaded, not even right in front of the camera.</summary>
     public static bool SkipsFinest => Current.ModelDetail == ModelDetail.Low;
 
+    /// <summary>Whether the engine draws in the way that most of the newer effects need. Phones and tablets, and computers without Vulkan, do not.</summary>
+    public static bool HasForwardPlus => RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
+
+    /// <summary>Whether water shows a mirrored picture of what stands around it.</summary>
+    public static bool MirrorsWater => Current.Reflections != Reflections.Off && HasForwardPlus;
+
     private static GraphicsSettings Load()
     {
         if (Main.Option("--graphics") is { } chosen)
@@ -74,6 +80,7 @@ internal static class Graphics
         LodKind.ForgetAll();
         TreeModel.Forget();
         Materials.Forget();
+        WaterMirror.Forget();
         Collect();
     }
 
@@ -96,7 +103,23 @@ internal static class Graphics
         RenderingServer.DirectionalShadowAtlasSetSize(settings.Shadows switch { ShadowQuality.Low => 2048, ShadowQuality.High => 8192, _ => 4096 }, true);
         // The full quality costs more than all trees together, and the difference can hardly be seen.
         var fine = settings.Shadows == ShadowQuality.High;
-        RenderingServer.EnvironmentSetSsaoQuality(fine ? RenderingServer.EnvironmentSsaoQuality.Medium : RenderingServer.EnvironmentSsaoQuality.Low, true, 0.5f, fine ? 2 : 1, 60, 200);
+        if (settings.FineShade != FineShade.Off)
+        {
+            // Half the pixels are enough for the light that surfaces throw at each other, but not for the narrow gaps.
+            RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.High, false, 0.5f, 2, 100, 400);
+            RenderingServer.EnvironmentSetSsilQuality(RenderingServer.EnvironmentSsilQuality.Medium, true, 0.5f, 4, 100, 400);
+        }
+        else RenderingServer.EnvironmentSetSsaoQuality(fine ? RenderingServer.EnvironmentSsaoQuality.Medium : RenderingServer.EnvironmentSsaoQuality.Low, true, 0.5f, fine ? 2 : 1, 60, 200);
+        // Without the newer effects these are the values with which the engine starts.
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(settings.SoftShadows switch
+        {
+            EffectQuality.High => RenderingServer.ShadowQuality.SoftUltra,
+            EffectQuality.Low => RenderingServer.ShadowQuality.SoftMedium,
+            _ => RenderingServer.ShadowQuality.SoftLow,
+        });
+        var haze = settings.VolumetricLight == EffectQuality.High;
+        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(haze ? 128 : 64, haze ? 128 : 64);
+        RenderingServer.EnvironmentSetSsrHalfSize(true);
         Materials.Halvings = settings.TextureSize switch { TextureSize.Quarter => 2, TextureSize.Half => 1, _ => 0 };
         LodField.Coarseness = Coarseness;
     }

@@ -10,6 +10,9 @@ varying vec3 v_base;
 varying float v_away;
 varying vec3 v_normal;
 varying float v_height;
+#ifdef TRANSLUCENT
+varying float v_grows;
+#endif
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -22,9 +25,15 @@ void vertex() {
 	v_away = lod_distance(world);
 	v_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 	v_height = world.y;
+#ifdef TRANSLUCENT
+	v_grows = grows;
+#endif
 }
 
 void fragment() {
+#ifdef MIRRORED
+	if (under_mirror(v_height, CAMERA_VISIBLE_LAYERS)) discard;
+#endif
 	vec4 wide = texture(noise, v_uv / 64.0);
 	vec4 clouds = texture(noise, v_uv / 12.8);
 	// Where green is stronger than red something grows, otherwise there is earth, sand or a ripe field.
@@ -32,6 +41,9 @@ void fragment() {
 	vec3 detail = vec3(1.0);
 	vec2 slope = vec2(0.0);
 	float near = 1.0 - smoothstep(90.0, 260.0, v_away);
+#ifdef GLOSS
+	float gloss = 0.85;
+#endif
 	if (near > 0.0) {
 		// On steep banks the pattern would be stretched, so there it is laid on from the side.
 		vec3 n = abs(v_normal);
@@ -48,6 +60,9 @@ void fragment() {
 		float gravel = 0.75 * smoothstep(1.7, 1.1, v_base.r / max(v_base.b, 0.001));
 		earth = mix(earth, vec3(dot(stones.colour, vec3(0.333)) / 0.118), gravel);
 		detail = mix(earth, meadow, green);
+#ifdef GLOSS
+		gloss = 0.5 + 0.7 * grass.roughness;
+#endif
 		slope = mix(mix((grain.rg - 0.5) * 0.7 + (fine.rg - 0.5) * 0.5, stones.slope * 0.7, gravel), grass.slope, green);
 		detail = mix(vec3(1.0), detail, near);
 	}
@@ -55,8 +70,35 @@ void fragment() {
 	// Dry stalks and lush places, and further away nothing but large patches.
 	colour *= mix(mix(vec3(0.88, 0.94, 0.84), vec3(1.22, 1.08, 1.02), clouds.r), vec3(0.82 + 0.36 * clouds.r), 1.0 - green) * (0.84 + 0.32 * wide.r);
 	colour = mix(colour, vec3(0.13, 0.1, 0.06), 0.25 * green * smoothstep(0.75, 1.0, clouds.g));
+#ifdef RELIEF
+	// Between the blades it is dark.
+	float deep = dot(detail, vec3(0.333));
+	colour *= mix(1.0, mix(0.6, 1.15, smoothstep(0.35, 1.3, deep)), near);
+#endif
 	ALBEDO = colour;
+#ifdef GLOSS
+	// Blades shine a little, dry earth does not. From far away only the average is left.
+	ROUGHNESS = mix(1.0, mix(0.95, gloss, green), near);
+	SPECULAR = mix(0.15, 0.3, green * near);
+#else
 	ROUGHNESS = 1.0;
 	SPECULAR = 0.15;
+#endif
+#ifdef RELIEF
+	// Seen further away, and with humps that are larger than a blade of grass.
+	vec2 humps = (vec2(clouds.g, wide.b) - 0.5) * 0.18 + (texture(noise, v_uv / 6.4).rg - 0.5) * 0.3;
+	NORMAL = bend(NORMAL, VERTEX, v_uv, slope * 1.8 * (1.0 - smoothstep(60.0, 200.0, v_away)) + humps * (1.0 - smoothstep(150.0, 600.0, v_away)));
+#else
 	NORMAL = bend(NORMAL, VERTEX, v_uv, slope * (1.0 - smoothstep(20.0, 60.0, v_away)));
+#endif
 }
+
+#ifdef TRANSLUCENT
+void light() {
+	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
+	SPECULAR_LIGHT += shine(NORMAL, VIEW, LIGHT, ROUGHNESS) * SPECULAR_AMOUNT * ATTENUATION * LIGHT_COLOR / PI;
+	// Whoever looks towards the sun sees the light that has come through the blades.
+	float against = pow(clamp(dot(-VIEW, LIGHT) * 0.5 + 0.5, 0.0, 1.0), 6.0);
+	DIFFUSE_LIGHT += v_grows * against * (1.0 - 0.6 * abs(dot(NORMAL, VIEW))) * vec3(1.05, 1.15, 0.45) * ATTENUATION * LIGHT_COLOR / PI * 0.8;
+}
+#endif

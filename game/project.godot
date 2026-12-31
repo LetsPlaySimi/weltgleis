@@ -27,3 +27,7 @@ globe={
 "type": "vec4",
 "value": Vector4(0, 0, 1, 1)
 }
+mirror_height={
+"type": "float",
+"value": 0.0
+}

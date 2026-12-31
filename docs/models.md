@@ -136,9 +136,9 @@ every change to the trees:
 
 The page "Settings" in the main menu, `GraphicsSettings` in the core. They are stored in `graphics.json` in the user folder and
 taken over when a route is opened; the game does not have to be started again. `--graphics simple` (or low, medium, high, ultra,
-or a file) replaces them for one start.
+cinematic, or a file) replaces them for one start.
 
-- *Level*: Simple is the look without textures from before these models. Low to Ultra use them with more and more effort.
+- *Level*: Simple is the look without textures from before these models. Low to Ultra use them with more and more effort. Cinematic adds the [newer effects](#newer-effects).
 - *What looks real*: sky and light, ground, trees, track, overhead line, signals, platforms, houses, and dirt on trains ([train-format.md](train-format.md#dirt-and-wear)). Each on its own, so
   Simple with only the trees works as well.
 - *How much effort*: models, textures, view distance, number of trees and bushes, shadows, shade in corners, smooth edges, VSync.
@@ -160,6 +160,88 @@ differ by about 15 % from run to run.
 
 The largest station so far, in Cologne, runs with 62 to 77 on high and opens 3 seconds later than with the look before (16
 instead of 13 seconds). Ultra is for faster cards.
+
+### Newer effects
+
+They come on top of everything above. Each is a setting of its own and is off in the levels up to Ultra, which look and cost the
+same as before there were any. *Cinematic* is Ultra with all of them.
+
+| Setting | What it does | How |
+|---------|--------------|-----|
+| Relief | joints of bricks, tiles, stones and plaster, grass and stones seen from further away | normals in the shaders, `RELIEF` |
+| Gloss | clean and polished places shine, dusty ones do not | the roughness of the textures where there was one number for everything, `GLOSS` |
+| Fine shade in corners | darker below platforms, trains and trees; with reflected light, surfaces also light up what is beside them | SSAO in full size, SSIL |
+| Sky | the same sky with four times the pixels, clear, evening, overcast | photographs, the sun stands where the picture has it |
+| Soft shadows | sharp at the foot of a mast, softer the further the shadow falls | a wider sun and the better filters of the engine |
+| Reflections | water mirrors what stands around it; or everything smooth does | a second camera below the water (`WaterMirror`); screen space reflections for the rest |
+| Light through leaves and grass | crowns and meadows glow against the sun | a light function in the shaders, `TRANSLUCENT` |
+| Smoke, dust and sparks | exhaust, brake dust, sparks at wheels and wire, what the wake whirls up | `TrainEffects` in the core says how much, `TrainParticles` draws it |
+| Rays of light and haze | the sun draws rays between trees and under roofs | volumetric fog of the engine |
+| Motion blur | what passes by is blurred, the cab and the displays are not | a compositor effect (`MotionBlur`) that uses the motion vectors |
+| Colours | looks for the finished picture | a cube of colours made by `ColourGrade` in the core |
+
+`Materials` puts a `#define` in front of a shader for each effect that needs one. Without any of them the shader is the file as it is, so
+the older levels cannot change by accident. Whoever changes a shader keeps new things inside `#ifdef`.
+
+What they cost, in ms for each picture on an RTX 2060 at 1920 x 1080, each one alone on top of High. Three runs without any of them
+differed by 0.2 ms, by the lake by 0.5 ms. The number in brackets is most likely such noise.
+
+| Setting | Station | Wood | Lake | Cab |
+|---------|---------|------|------|-----|
+| *High as it is* | *11.7* | *13.8* | *7.0 to 7.5* | *12.0* |
+| Relief | 0.1 | 0.1 | 0.3 | 0.1 |
+| Gloss | 0 | 0 | 0 | 0 |
+| Fine shade: fine | 0.7 | 0.8 | 0.6 | 0.7 |
+| Fine shade: with reflected light | 2.0 | 1.8 | 1.0 | 3.2 |
+| Sky: sharper | 0.3 | 0.3 | (1.1) | 0.1 |
+| Soft shadows: low | 1.5 | 1.7 | 0.7 | 0.9 |
+| Soft shadows: high | 3.7 | 6.0 | 2.3 | 3.7 |
+| Reflections: water | 0.7 | 0.4 | 5.3 | 0.5 |
+| Reflections: everything smooth | 1.4 | 1.2 | 5.4 | 1.5 |
+| Light through leaves | 0.8 | 1.1 | 0.9 | 0 |
+| Rays of light: low | 0.4 | 0.5 | 0.2 | 0.4 |
+| Rays of light: high | 1.4 | 1.5 | 1.1 | 1.3 |
+| Motion blur | 2.2 | 2.2 | 2.2 | 1.9 |
+| Colours | 0 | 0.1 | 0 | 0 |
+
+Smoke, dust and sparks cost 0.2 ms (few) to 0.5 ms (many), measured beside a diesel locomotive at full power. The mirror also works while
+houses hide the water, since only the direction and the distance decide.
+
+The levels in ms, and the most video memory at any of these places:
+
+| Level | Station | Wood | Town | Lake | Rhine | Cab | Beside the train | Memory |
+|-------|---------|------|------|------|-------|-----|------------------|--------|
+| High | 11.7 | 13.9 | 12.0 | 7.6 | 5.0 | 12.1 | 12.7 | 1.5 GB |
+| High with the cheaper ones | 13.7 | 16.3 | 14.8 | 9.2 | 6.5 | 13.7 | 14.6 | 1.6 GB |
+| Ultra | 18.4 | 23.1 | 17.2 | 10.5 | 7.3 | 18.7 | 19.9 | 1.8 GB |
+| Cinematic | 34.3 | 41.6 | 35.7 | 24.3 | 17.0 | 32.7 | 36.7 | 2.1 GB |
+
+The numbers in the town depend on the processor and grow by a few ms as soon as other programs work.
+
+So Cinematic runs with 24 to 59 frames for each second on this card. It fits in 6 GB easily, but it is meant for faster cards and for
+pictures. "The cheaper ones" are relief, gloss, fine shade, the sharper sky, low soft shadows, light through leaves, many particles and low
+rays of light. With them this card still reaches 60 frames for each second at all of these places.
+
+Why it is done like this:
+
+- **Subsurface scattering** of the engine blurs the light on a surface that lies in the picture, which is made for skin. Leaves are thin, so
+  here the light that falls on the back comes through, coloured by the leaf, and most of it goes on in the direction of the sun.
+- **Reflections**: the engine has no planar reflection. Screen space reflections only know what is in the picture already, and on a river
+  the bank and the bridge above it often are not. The second camera draws no shadows, and nothing at all while no water lies in the view.
+- **Motion blur** needs a way for each pixel. The engine tells it, also for things that move by themselves. What moves with the camera has
+  none, which is why the cab stays sharp without a mask.
+- No model says yet where its exhaust is, so smoke leaves in the middle of the roof. The pantograph is found by its height.
+
+Reflections, rays of light, reflected light and motion blur need the renderer Forward+. Elsewhere the game leaves them out; tried with
+the renderer "Mobile", where Cinematic runs without them. With the renderer "Compatibility" Ultra crashes,
+and did so before there were newer effects; it lacks a function that the leaves use.
+
+To compare two versions pixel by pixel, `--still` stops the wind and the train and throws the same wear every time:
+
+    godot-mono --path game --disable-vsync --resolution 1920x1080 -- --route ID --graphics ultra --views "a:6500,3,3,20,0;b:cab;c:chase,40,12,30" --shots DIR --still
+
+Two runs of the same version then give the same picture, except for the clock in the cab. `--at`, `--speed`, `--lever` and `--brake` make a
+train drive for pictures of smoke, sparks and motion.
 
 ## Not good yet
 

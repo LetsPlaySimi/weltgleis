@@ -72,3 +72,14 @@ void fragment() {
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.15;
 }
+
+#ifdef TRANSLUCENT
+void light() {
+	vec3 sun = ATTENUATION * LIGHT_COLOR / PI;
+	float facing = dot(NORMAL, LIGHT);
+	DIFFUSE_LIGHT += clamp(facing, 0.0, 1.0) * sun;
+	DIFFUSE_LIGHT += (1.0 - clamp(facing, 0.0, 1.0)) * BACKLIGHT * sun;
+	// See foliage.gdshader. A whole crown lets less through than a leaf.
+	DIFFUSE_LIGHT += BACKLIGHT * 2.2 * pow(clamp(dot(-VIEW, LIGHT), 0.0, 1.0), 5.0) * sun;
+}
+#endif
