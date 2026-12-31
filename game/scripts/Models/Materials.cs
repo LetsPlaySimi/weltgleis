@@ -17,9 +17,35 @@ internal static class Materials
     private static Texture2DArray? _colours, _surfaces;
     private static readonly Dictionary<(string, Vector2, string), ShaderMaterial> Made = [];
     private static readonly Dictionary<string, Texture2D> Pictures = [];
+    private static readonly Dictionary<(string, string), Shader> Variants = [];
 
     /// <summary>How often the size of the textures is halved, to save video memory. Takes effect with <see cref="Forget"/>.</summary>
     public static int Halvings { get; set; }
+
+    /// <summary>What the newer effects add to the shaders, one #define for each. Empty without them. Takes effect with <see cref="Forget"/>.</summary>
+    private static string Extras()
+    {
+        var settings = Graphics.Current;
+        return string.Concat(new[]
+        {
+            ("RELIEF", settings.Relief), ("GLOSS", settings.Gloss), ("TRANSLUCENT", settings.Translucency), ("MIRRORED", Graphics.MirrorsWater),
+        }.Where(x => x.Item2).Select(x => $"#define {x.Item1}\n"));
+    }
+
+    /// <summary>
+    /// A shader with what the newer effects add to it. Without them it is the file as it is, so that the older levels
+    /// neither look different nor cost more.
+    /// </summary>
+    private static Shader Variant(string name)
+    {
+        var plain = GD.Load<Shader>($"{Shaders}{name}.gdshader");
+        if (Extras() is not { Length: > 0 } extras) return plain;
+        if (Variants.TryGetValue((name, extras), out var found)) return found;
+        const string first = "shader_type spatial;\n";
+        // Code that does not come from a file has no folder of its own in which it could look for others.
+        var code = plain.Code.Replace("\r\n", "\n").Replace(first, first + extras).Replace("#include \"", "#include \"" + Shaders).Replace(Shaders + "res://", "res://");
+        return Variants[(name, extras)] = new Shader { Code = code };
+    }
 
     /// <summary>The material of a shader for one level of detail. All that ask for the same one share it.</summary>
     /// <param name="near">Metres from which on it is seen.</param>
@@ -29,7 +55,7 @@ internal static class Materials
     {
         var band = new Vector2(near, far);
         if (Made.TryGetValue((shader, band, owner), out var found)) return found;
-        var material = new ShaderMaterial { Shader = GD.Load<Shader>($"{Shaders}{shader}.gdshader") };
+        var material = new ShaderMaterial { Shader = Variant(shader) };
         material.SetShaderParameter("lod_band", band);
         Fill(material);
         return Made[(shader, band, owner)] = material;
@@ -50,6 +76,7 @@ internal static class Materials
         (_colours, _surfaces) = (null, null);
         Made.Clear();
         Pictures.Clear();
+        Variants.Clear();
     }
 
     private static void Fill(ShaderMaterial material)

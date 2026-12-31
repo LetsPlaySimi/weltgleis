@@ -154,7 +154,12 @@ public partial class TerrainView : Node3D
         SceneryMesh.Show(node, computed.Scenery, tile.Centre);
         node.AddChild(new MeshInstance3D { Mesh = tile.Near, Position = tile.Centre, VisibilityRangeEnd = FarAway });
         node.AddChild(new MeshInstance3D { Mesh = tile.Far, Position = tile.Centre, VisibilityRangeBegin = FarAway });
-        if (tile.Water is not null) node.AddChild(new MeshInstance3D { Mesh = tile.Water, Position = tile.Centre });
+        if (tile.Water is not null)
+        {
+            var water = new MeshInstance3D { Mesh = tile.Water, Position = tile.Centre };
+            if (Graphics.MirrorsWater) WaterMirror.Prepare(water);
+            node.AddChild(water);
+        }
     }
 
     /// <summary>Computes the tiles around the start and everything far away. Meant for the background.</summary>

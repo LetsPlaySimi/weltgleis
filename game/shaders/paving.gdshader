@@ -147,8 +147,19 @@ void fragment() {
 	cover(s, MOSS * (0.6 + 0.9 * fine.r), 1.0, clamp(spread, 0.0, 0.85));
 
 	ALBEDO = s.colour * (0.95 + 0.1 * look.w);
+#ifdef GLOSS
+	// Where people walk the stone is polished, and between the stones it is not.
+	float trodden = edge || wall ? 0.0 : exp(-pow((across - 1.7) / 1.1, 2.0));
+	ROUGHNESS = clamp(mix(s.roughness * mix(1.15, 0.8, clouds.g * trodden + 0.4 * wide.r), 1.0, joint), 0.25, 1.0);
+	SPECULAR = 0.45;
+#else
 	ROUGHNESS = clamp(s.roughness, 0.3, 1.0);
 	SPECULAR = 0.35;
+#endif
 	AO = 1.0 - 0.6 * joint;
+#ifdef RELIEF
+	NORMAL = bend(NORMAL, VERTEX, UV, s.slope * 1.5 * (1.0 - smoothstep(50.0, 160.0, v_away)));
+#else
 	NORMAL = bend(NORMAL, VERTEX, UV, s.slope * near);
+#endif
 }

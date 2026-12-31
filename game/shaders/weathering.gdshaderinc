@@ -84,6 +84,26 @@ vec3 bend(vec3 normal, vec3 position, vec2 uv, vec2 slope) {
 	return normalize(normal + (t * slope.x + b * slope.y) * scale);
 }
 
+// ---- For the newer effects. Materials.cs puts a #define in front of a shader for each of them that is switched on.
+
+#ifdef TRANSLUCENT
+// The bright spot of a light, after Blinn and Phong.
+float shine(vec3 normal, vec3 view, vec3 light, float roughness) {
+	float a = max(roughness * roughness, 0.02), power = 2.0 / (a * a) - 2.0;
+	return pow(clamp(dot(normal, normalize(view + light)), 0.0, 1.0), max(power, 0.1)) * (power + 2.0) * 0.125 * clamp(dot(normal, light), 0.0, 1.0) * 0.08;
+}
+#endif
+
+#ifdef MIRRORED
+// The height of the water that is mirrored now, for the camera below it. See WaterMirror.cs.
+global uniform float mirror_height;
+const uint MIRROR_LAYER = 1u << 24u;
+
+bool under_mirror(float height, uint layers) {
+	return (layers & MIRROR_LAYER) != 0u && height < mirror_height;
+}
+#endif
+
 // ---- Weathering
 
 void cover(inout Surface s, vec3 colour, float roughness, float amount) {

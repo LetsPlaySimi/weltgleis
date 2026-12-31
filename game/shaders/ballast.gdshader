@@ -43,10 +43,25 @@ void fragment() {
 	float moss = clamp(green * smoothstep(0.45, 0.8, patches.r * 0.6 + grain * 0.4), 0.0, 1.0);
 	s.colour = mix(s.colour, vec3(0.07, 0.095, 0.022) * (0.5 + grain), 0.8 * moss);
 
+#ifdef RELIEF
+	// Stones shade each other: the gaps between them are deep, and their tops catch the light.
+	float high = dot(s.colour, vec3(1.0));
+	s.colour *= mix(1.0, mix(0.42, 1.18, smoothstep(0.05, 0.5, high)), 1.0 - smoothstep(40.0, 160.0, v_away));
+#endif
 	ALBEDO = s.colour;
+#ifdef GLOSS
+	// Broken stone glitters where it is clean, dust and moss are dull.
+	ROUGHNESS = clamp(mix(0.5 + 0.85 * s.roughness, 1.0, max(max(clamp(dust, 0.0, 1.0), filled), moss)), 0.65, 1.0);
+	SPECULAR = 0.3;
+#else
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.25;
+#endif
+#ifdef RELIEF
+	NORMAL = bend(NORMAL, VERTEX, UV, s.slope * 1.9 * (1.0 - smoothstep(70.0, 260.0, v_away)));
+#else
 	NORMAL = bend(NORMAL, VERTEX, UV, s.slope * 1.25 * (1.0 - smoothstep(30.0, 110.0, v_away)));
+#endif
 	// The gaps between the stones are dark.
 	AO = mix(1.0, clamp(0.35 + 2.6 * dot(s.colour, vec3(1.0)), 0.3, 1.0), 0.5);
 	AO_LIGHT_AFFECT = 0.4;
