@@ -119,7 +119,9 @@ public partial class TouchTest(string directory) : Node
             await Save("06-key");
         }
         if (drive.PlaceOf("cab.parking_brake") is not null && Value("cab.parking_brake") != 0) await TapControl(drive, "cab.parking_brake");
-        await MoveControl(drive, "cab.reverser", 1);
+        // A lever, or buttons of which the first is for forwards.
+        if (drive.PlaceOf("cab.reverser") is not null) await MoveControl(drive, "cab.reverser", 1);
+        else await TapControl(drive, "cab.reverser", press: true);
         Check("the direction in the cab is forwards", Value("cab.reverser") == 1);
         await MoveControl(drive, "cab.combined_lever", 0.4);
         Check("the power lever in the cab gives traction", Value("cab.combined_lever") > 0.2);
