@@ -1,0 +1,87 @@
+using System;
+using System.IO;
+using System.Text.Json;
+using Godot;
+using Weltgleis.Core.Interface;
+
+namespace Weltgleis.Game.Style;
+
+/// <summary>
+/// The look of everything that is not the world: station signs and printed timetables. Square, flat, strong colours. There
+/// are two, light and dark, with one layout; over the game both are the same. Lengths are for a screen of 1920 x 1080, and
+/// everything grows and shrinks with the window.
+/// </summary>
+internal static class Design
+{
+    /// <summary>The colours of one of the two looks.</summary>
+    /// <param name="Accent">For the one thing that is done next, and for what is chosen.</param>
+    /// <param name="Strong">For what is switched on in a choice.</param>
+    public sealed record Palette(Color Paper, Color Ink, Color Accent, Color OnAccent, Color Strong, Color OnStrong, int Border);
+
+    private static readonly Palette Light = new(Colors.White, Colors.Black, new("d60000"), Colors.White, Colors.Black, Colors.White, 3);
+    private static readonly Palette Dark = new(Colors.Black, Colors.White, new("ffd100"), Colors.Black, new("ffd100"), Colors.Black, 2);
+
+    public static readonly Color Green = new("007d32"), Amber = new("f07800"), Red = new("d20a0a");
+    /// <summary>Plates and buttons over the game.</summary>
+    public static readonly Color Plate = new(0, 0, 0, 0.6f), Tool = new(0, 0, 0, 0.5f);
+
+    public static FontFile Regular { get; } = Load("Barlow-Regular");
+    public static FontFile Medium { get; } = Load("Barlow-Medium");
+    public static FontFile SemiBold { get; } = Load("Barlow-SemiBold");
+    public static FontFile Bold { get; } = Load("Barlow-Bold");
+    public static FontFile CondensedSemiBold { get; } = Load("BarlowSemiCondensed-SemiBold");
+    public static FontFile CondensedBold { get; } = Load("BarlowSemiCondensed-Bold");
+    public static FontFile Icons { get; } = Load("FontAwesome7Free-Solid");
+
+    /// <summary>Numbers that change keep their width in it.</summary>
+    public static Font Figures { get; } = new FontVariation { BaseFont = CondensedBold, OpentypeFeatures = new() { { TextServerManager.GetPrimaryInterface().NameToTag("tnum"), 1 } } };
+
+    private static InterfaceSettings? _settings;
+
+    public static Palette Colour => Settings.Appearance == Appearance.Dark ? Dark : Light;
+
+    public static InterfaceSettings Settings => _settings ??= Read();
+
+    private static string FilePath => ProjectSettings.GlobalizePath("user://interface.json");
+
+    private static FontFile Load(string name)
+    {
+        var font = GD.Load<FontFile>($"res://assets/fonts/{name}.otf");
+        // Barlow has Latin letters only, and station names come from everywhere.
+        font.Fallbacks = [ThemeDB.FallbackFont];
+        return font;
+    }
+
+    private static InterfaceSettings Read()
+    {
+        try
+        {
+            if (File.Exists(FilePath)) return InterfaceSettings.FromJson(File.ReadAllText(FilePath));
+        }
+        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"Ignoring {FilePath}: {e.Message}");
+        }
+        return new InterfaceSettings();
+    }
+
+    /// <summary>Stores new settings. Another appearance shows on everything that is made afterwards.</summary>
+    public static void Change(InterfaceSettings settings)
+    {
+        if (settings == Settings) return;
+        var repaint = settings.Appearance != Settings.Appearance;
+        _settings = settings;
+        try
+        {
+            File.WriteAllText(FilePath, settings.ToJson());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            GD.PushWarning($"The settings could not be stored: {e.Message}");
+        }
+        if (repaint) Apply();
+    }
+
+    /// <summary>Gives everything its look. It goes into the theme that everything has that does not say otherwise.</summary>
+    public static void Apply() => ThemeDB.GetDefaultTheme().MergeWith(DesignTheme.Make(Colour));
+}

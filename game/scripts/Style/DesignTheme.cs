@@ -1,0 +1,227 @@
+using System;
+using Godot;
+
+namespace Weltgleis.Game.Style;
+
+/// <summary>Writes a <see cref="Design.Palette"/> into a theme of Godot.</summary>
+internal static class DesignTheme
+{
+    // Kinds of controls that a control can ask for with ThemeTypeVariation.
+    public const string Primary = "Primary", Danger = "Danger", Quiet = "Quiet", Line = "Line", Small = "Small", Tool = "Tool";
+    public const string Title = "Title", Heading = "Heading", Strong = "Strong", Note = "Note";
+    public const string Bare = "Bare", Sign = "Sign", Hud = "Hud";
+
+    public const int Text = 22, ButtonText = 24, NoteText = 19;
+
+    private static readonly string[] States = ["normal", "hover", "pressed", "disabled", "hover_pressed"];
+
+    public static Theme Make(Design.Palette c)
+    {
+        var theme = new Theme { DefaultFont = Design.Medium, DefaultFontSize = Text };
+        var w = c.Border;
+        var faded = new Color(c.Ink, 0.4f);
+
+        // ---- Buttons: square blocks
+        var normal = Box(c.Paper, c.Ink, w, 24, 20);
+        var inverted = Box(c.Ink, c.Ink, w, 24, 20);
+        var strong = Box(c.Strong, c.Strong, w, 24, 20);
+        foreach (var type in new[] { "Button", "OptionButton" })
+            Button(theme, type, Design.Bold, ButtonText,
+                (normal, c.Ink), (inverted, c.Paper), (strong, c.OnStrong), (Box(c.Paper, faded, w, 24, 20), faded), (strong, c.OnStrong));
+        theme.SetConstant("h_separation", "Button", 14);
+        theme.SetConstant("h_separation", "OptionButton", 14);
+        theme.SetConstant("arrow_margin", "OptionButton", 18);
+        theme.SetConstant("modulate_arrow", "OptionButton", 1);
+
+        var accent = Box(c.Accent, c.Accent, w, 24, 20);
+        theme.SetTypeVariation(Primary, "Button");
+        Button(theme, Primary, Design.Bold, ButtonText,
+            (accent, c.OnAccent), (inverted, c.Paper), (accent, c.OnAccent),
+            (Box(new Color(c.Accent, 0.4f), new Color(c.Accent, 0), w, 24, 20), new Color(c.OnAccent, 0.7f)), (accent, c.OnAccent));
+
+        var red = Box(Design.Red, Design.Red, w, 24, 20);
+        theme.SetTypeVariation(Danger, "Button");
+        Button(theme, Danger, Design.Bold, ButtonText, (red, Colors.White), (red, Colors.White), (red, Colors.White), (red, Colors.White), (red, Colors.White));
+
+        var clear = Box(Colors.Transparent, Colors.Transparent, w, 16, 20);
+        theme.SetTypeVariation(Quiet, "Button");
+        Button(theme, Quiet, Design.Bold, ButtonText,
+            (clear, c.Ink), (Box(Colors.Transparent, c.Ink, w, 16, 20), c.Ink), (strong, c.OnStrong), (clear, faded), (strong, c.OnStrong));
+
+        // A line of a list: only a rule below it.
+        var line = Under(c.Paper, c.Ink, 16, 14);
+        theme.SetTypeVariation(Line, "Button");
+        Button(theme, Line, Design.SemiBold, Text,
+            (line, c.Ink), (Under(c.Ink, c.Ink, 16, 14), c.Paper), (Under(c.Strong, c.Ink, 16, 14), c.OnStrong), (line, faded), (Under(c.Strong, c.Ink, 16, 14), c.OnStrong));
+
+        var small = Box(c.Paper, c.Ink, w, 16, 10);
+        theme.SetTypeVariation(Small, "Button");
+        Button(theme, Small, Design.Bold, NoteText + 1,
+            (small, c.Ink), (Box(c.Ink, c.Ink, w, 16, 10), c.Paper), (Box(c.Strong, c.Strong, w, 16, 10), c.OnStrong),
+            (Box(c.Paper, faded, w, 16, 10), faded), (Box(c.Strong, c.Strong, w, 16, 10), c.OnStrong));
+
+        var tool = Box(Design.Tool, Colors.Transparent, 0, 14, 12);
+        var lit = Box(Colors.White, Colors.Transparent, 0, 14, 12);
+        theme.SetTypeVariation(Tool, "Button");
+        Button(theme, Tool, Design.Bold, NoteText,
+            (tool, Colors.White), (Box(new Color(0, 0, 0, 0.75f), Colors.Transparent, 0, 14, 12), Colors.White), (lit, Colors.Black), (tool, new Color(1, 1, 1, 0.4f)), (lit, Colors.Black));
+
+        // ---- Labels
+        theme.SetColor("font_color", "Label", c.Ink);
+        theme.SetConstant("line_spacing", "Label", 2);
+        Label(theme, Title, Design.Bold, 52, c.Ink);
+        Label(theme, Heading, Design.Bold, 30, c.Ink);
+        Label(theme, Strong, Design.Bold, 24, c.Ink);
+        Label(theme, Note, Design.Regular, NoteText, c.Ink);
+
+        // ---- Panels
+        theme.SetStylebox("panel", "PanelContainer", Box(c.Paper, c.Ink, w, 16, 14));
+        theme.SetTypeVariation(Bare, "PanelContainer");
+        theme.SetStylebox("panel", Bare, Box(c.Paper, Colors.Transparent, 0, 0, 0));
+        theme.SetTypeVariation(Sign, "PanelContainer");
+        theme.SetStylebox("panel", Sign, SignBox(c));
+        theme.SetTypeVariation(Hud, "PanelContainer");
+        theme.SetStylebox("panel", Hud, Box(Design.Plate, Colors.Transparent, 0, 20, 10));
+
+        // ---- Fields
+        theme.SetStylebox("normal", "LineEdit", Box(c.Paper, c.Ink, w, 20, 18));
+        theme.SetStylebox("read_only", "LineEdit", Box(c.Paper, faded, w, 20, 18));
+        theme.SetStylebox("focus", "LineEdit", Box(Colors.Transparent, c.Accent, w + 2, 20, 18));
+        theme.SetColor("font_color", "LineEdit", c.Ink);
+        theme.SetColor("font_uneditable_color", "LineEdit", faded);
+        theme.SetColor("font_placeholder_color", "LineEdit", new Color(c.Ink, 0.55f));
+        theme.SetColor("caret_color", "LineEdit", c.Ink);
+        theme.SetColor("font_selected_color", "LineEdit", c.OnAccent);
+        theme.SetColor("selection_color", "LineEdit", c.Accent);
+        theme.SetColor("clear_button_color", "LineEdit", c.Ink);
+        theme.SetColor("clear_button_color_pressed", "LineEdit", c.Accent);
+
+        theme.SetStylebox("panel", "PopupMenu", Box(c.Paper, c.Ink, w, 8, 8));
+        theme.SetStylebox("hover", "PopupMenu", Box(c.Ink, c.Ink, 0, 12, 0));
+        theme.SetStylebox("separator", "PopupMenu", new StyleBoxLine { Color = c.Ink, Thickness = w });
+        theme.SetColor("font_color", "PopupMenu", c.Ink);
+        theme.SetColor("font_hover_color", "PopupMenu", c.Paper);
+        theme.SetColor("font_disabled_color", "PopupMenu", faded);
+        theme.SetConstant("v_separation", "PopupMenu", Touch.TouchMode.IsOn ? 36 : 14);
+
+        theme.SetStylebox("panel", "TooltipPanel", Box(c.Paper, c.Ink, w, 12, 8));
+        theme.SetColor("font_color", "TooltipLabel", c.Ink);
+        theme.SetColor("font_shadow_color", "TooltipLabel", Colors.Transparent);
+        theme.SetFontSize("font_size", "TooltipLabel", NoteText);
+
+        // ---- Switches and boxes to tick
+        var empty = Box(Colors.Transparent, Colors.Transparent, 0, 6, 10);
+        foreach (var type in new[] { "CheckBox", "CheckButton" })
+        {
+            Button(theme, type, Design.SemiBold, Text, (empty, c.Ink), (empty, c.Ink), (empty, c.Ink), (empty, faded), (empty, c.Ink));
+            theme.SetConstant("h_separation", type, 16);
+            foreach (var name in new[] { "checkbox_checked_color", "checkbox_unchecked_color", "button_checked_color", "button_unchecked_color" })
+                theme.SetColor(name, type, Colors.White);
+        }
+        foreach (var (suffix, alpha) in new[] { ("", 1f), ("_disabled", 0.4f) })
+        {
+            theme.SetIcon("checked" + suffix, "CheckBox", Tick(c, true, alpha));
+            theme.SetIcon("unchecked" + suffix, "CheckBox", Tick(c, false, alpha));
+            theme.SetIcon("checked" + suffix, "CheckButton", Switch(c, true, alpha));
+            theme.SetIcon("unchecked" + suffix, "CheckButton", Switch(c, false, alpha));
+        }
+
+        // ---- The rest
+        theme.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = c.Ink, Thickness = w });
+        theme.SetStylebox("separator", "VSeparator", new StyleBoxLine { Color = c.Ink, Thickness = w, Vertical = true });
+        theme.SetConstant("separation", "HSeparator", 20);
+        theme.SetConstant("separation", "HBoxContainer", 12);
+        theme.SetConstant("separation", "VBoxContainer", 12);
+
+        theme.SetStylebox("background", "ProgressBar", Box(c.Paper, c.Ink, w, 0, 0));
+        theme.SetStylebox("fill", "ProgressBar", Box(c.Accent, c.Ink, w, 0, 0));
+        theme.SetColor("font_color", "ProgressBar", c.Ink);
+
+        foreach (var (type, across) in new[] { ("VScrollBar", 6), ("HScrollBar", 6) })
+        {
+            var room = Box(Colors.Transparent, Colors.Transparent, 0, across, across);
+            theme.SetStylebox("scroll", type, room);
+            theme.SetStylebox("scroll_focus", type, room);
+            foreach (var (state, colour) in new[] { ("grabber", c.Ink), ("grabber_highlight", c.Accent), ("grabber_pressed", c.Accent) })
+                theme.SetStylebox(state, type, Box(colour, Colors.Transparent, 0, across, across));
+        }
+        return theme;
+    }
+
+    private static StyleBoxFlat Box(Color fill, Color edge, int border, float across, float down)
+    {
+        var box = new StyleBoxFlat { BgColor = fill, BorderColor = edge };
+        box.SetBorderWidthAll(border);
+        (box.ContentMarginLeft, box.ContentMarginRight, box.ContentMarginTop, box.ContentMarginBottom) = (across, across, down, down);
+        return box;
+    }
+
+    private static StyleBoxFlat Under(Color fill, Color edge, float across, float down)
+    {
+        var box = Box(fill, edge, 0, across, down);
+        box.BorderWidthBottom = 2;
+        return box;
+    }
+
+    /// <summary>A station sign: a full plate with a line inside its edge.</summary>
+    private static StyleBox SignBox(Design.Palette c)
+    {
+        var fill = Colors.Black;
+        var line = c.Border == 3 ? Colors.White : c.Accent;
+        var image = Image.CreateEmpty(24, 24, false, Image.Format.Rgba8);
+        image.Fill(fill);
+        image.FillRect(new Rect2I(5, 5, 14, 14), line);
+        image.FillRect(new Rect2I(8, 8, 8, 8), fill);
+        var texture = new StyleBoxTexture { Texture = ImageTexture.CreateFromImage(image) };
+        texture.SetTextureMarginAll(10);
+        (texture.ContentMarginLeft, texture.ContentMarginRight, texture.ContentMarginTop, texture.ContentMarginBottom) = (34, 34, 20, 20);
+        return texture;
+    }
+
+    private static void Button(Theme theme, string type, Font font, int size, params (StyleBox Box, Color Text)[] looks)
+    {
+        theme.SetFont("font", type, font);
+        theme.SetFontSize("font_size", type, size);
+        theme.SetStylebox("focus", type, new StyleBoxEmpty());
+        for (var i = 0; i < States.Length; i++)
+        {
+            theme.SetStylebox(States[i], type, looks[i].Box);
+            var name = States[i] == "normal" ? "" : $"{States[i]}_";
+            theme.SetColor($"font_{name}color", type, looks[i].Text);
+            theme.SetColor($"icon_{(States[i] == "normal" ? "normal_" : name)}color", type, looks[i].Text);
+        }
+        theme.SetColor("font_focus_color", type, looks[0].Text);
+    }
+
+    private static void Label(Theme theme, string type, Font font, int size, Color colour)
+    {
+        theme.SetTypeVariation(type, "Label");
+        theme.SetFont("font", type, font);
+        theme.SetFontSize("font_size", type, size);
+        theme.SetColor("font_color", type, colour);
+    }
+
+    // The pictures are drawn twice as large as they are shown, so that they stay sharp on large screens.
+    private static ImageTexture Picture(int width, int height, Action<Action<int, int, int, int, Color>> draw)
+    {
+        var image = Image.CreateEmpty(width * 2, height * 2, false, Image.Format.Rgba8);
+        draw((x, y, w, h, colour) => image.FillRect(new Rect2I(x * 2, y * 2, w * 2, h * 2), colour));
+        var texture = ImageTexture.CreateFromImage(image);
+        texture.SetSizeOverride(new Vector2I(width, height));
+        return texture;
+    }
+
+    private static ImageTexture Tick(Design.Palette c, bool on, float alpha) => Picture(34, 34, fill =>
+    {
+        fill(0, 0, 34, 34, new Color(c.Ink, alpha));
+        fill(3, 3, 28, 28, new Color(c.Paper, 1));
+        if (on) fill(8, 8, 18, 18, new Color(c.Accent, alpha));
+    });
+
+    private static ImageTexture Switch(Design.Palette c, bool on, float alpha) => Picture(72, 36, fill =>
+    {
+        fill(0, 0, 72, 36, new Color(c.Ink, alpha));
+        fill(3, 3, 66, 30, on ? new Color(Design.Green, alpha) : c.Paper);
+        fill(on ? 39 : 6, 6, 27, 24, on ? new Color(1, 1, 1, alpha) : new Color(c.Ink, alpha));
+    });
+}

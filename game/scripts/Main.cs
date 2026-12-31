@@ -9,6 +9,7 @@ using Weltgleis.Core.Network;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Packs;
+using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 using Weltgleis.Game.Trains;
 
@@ -19,7 +20,7 @@ namespace Weltgleis.Game;
 /// "--" skip the menu: --route ID (with --edit in the editor). It takes the train of the last time,
 /// or a test train with --coaches N, --diesel or --electric. Others: --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra, cinematic or a file, for this start only),
 /// --wear X (the state of all vehicles, from 0 for new to 1 for neglected), --vehicles DIR (vehicles to work on, instead of my-vehicles in the user folder), --take-pictures (of them, then quits),
-/// --showcase (see <see cref="Models.Showcase"/>), --touch [SCALE] (the mouse is a finger, see <see cref="TouchMode"/>), --touch-test DIR (see <see cref="TouchTest"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
+/// --showcase (see <see cref="Models.Showcase"/>), --touch (the mouse is a finger, see <see cref="TouchMode"/>), --touch-test DIR (see <see cref="TouchTest"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
 /// </summary>
 public partial class Main : Node
 {
@@ -37,6 +38,7 @@ public partial class Main : Node
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
+        Design.Apply();
         TouchMode.SetUp(GetWindow());
         Graphics.Apply(GetViewport());
         if (ViewTour.IsStill) Engine.TimeScale = 0;
@@ -94,14 +96,16 @@ public partial class Main : Node
         if (node is not null) AddChild(node);
     }
 
-    private void ShowMenu(string message)
+    private void ShowMenu(string message, bool settings = false)
     {
         CloseRoute();
         Show(new Menu(_library, (id, name, train) =>
         {
             _train = train;
             _ = Open(id, name);
-        }, (id, name) => _ = Open(id, name, edit: true), message));
+        }, (id, name) => _ = Open(id, name, edit: true), message,
+            // Not in the middle of the click, because the menu that it came from goes away.
+            () => Callable.From(() => ShowMenu("", settings: true)).CallDeferred(), settings));
     }
 
     private void CloseRoute()

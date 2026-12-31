@@ -227,8 +227,8 @@ public partial class TouchTest(string directory) : Node
     private async Task Frame() => await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
     private async Task Seconds(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);
 
-    // Events of the system come in pixels.
-    private Vector2 Pixels(Vector2 place) => place * GetWindow().ContentScaleFactor;
+    // Events of the system come in pixels of the window.
+    private Vector2 Pixels(Vector2 place) => GetWindow().GetFinalTransform() * place;
     private void Down(int finger, Vector2 at) => Input.ParseInputEvent(new InputEventScreenTouch { Index = finger, Position = Pixels(at), Pressed = true });
     private void Up(int finger, Vector2 at) => Input.ParseInputEvent(new InputEventScreenTouch { Index = finger, Position = Pixels(at), Pressed = false });
 
@@ -239,7 +239,7 @@ public partial class TouchTest(string directory) : Node
         for (var i = 1; i <= steps; i++)
         {
             var place = from.Lerp(to, (float)i / steps);
-            Input.ParseInputEvent(new InputEventScreenDrag { Index = finger, Position = Pixels(place), Relative = Pixels(place - last) });
+            Input.ParseInputEvent(new InputEventScreenDrag { Index = finger, Position = Pixels(place), Relative = GetWindow().GetFinalTransform().BasisXform(place - last) });
             last = place;
             await Seconds(seconds / steps);
         }

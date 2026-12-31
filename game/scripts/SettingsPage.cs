@@ -2,12 +2,14 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Core.Interface;
 using Weltgleis.Core.Looks;
+using Weltgleis.Game.Style;
 
 namespace Weltgleis.Game;
 
 /// <summary>What the player can choose about the graphics: a level for everything, or each thing on its own.</summary>
-public partial class SettingsPage(Library library, Action back) : Page(library, "Settings")
+public partial class SettingsPage(Library library, Action back, Action restyle) : Page(library, "Settings")
 {
     private static readonly string[] Levels = ["Simple: plain colours, no textures", "Low", "Medium", "High", "Ultra", "Cinematic: Ultra with all newer effects"];
     private const string Own = "Own choice";
@@ -18,6 +20,23 @@ public partial class SettingsPage(Library library, Action back) : Page(library, 
 
     protected override void Fill()
     {
+        var looks = new HBoxContainer();
+        looks.AddThemeConstantOverride("separation", 0);
+        looks.AddChild(new Label { Text = "Appearance", ThemeTypeVariation = DesignTheme.Strong, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var group = new ButtonGroup();
+        foreach (var appearance in Enum.GetValues<Appearance>())
+        {
+            var choice = new Button { Text = appearance.ToString(), ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None, ThemeTypeVariation = DesignTheme.Small };
+            choice.SetPressedNoSignal(appearance == Design.Settings.Appearance);
+            choice.Pressed += () =>
+            {
+                if (appearance == Design.Settings.Appearance) return;
+                Design.Change(Design.Settings with { Appearance = appearance });
+                restyle();
+            };
+            looks.AddChild(choice);
+        }
+        Column.AddChild(looks);
         Column.AddChild(Text("Graphics. A change shows with the next route that you open; the game does not have to be started again."));
         var list = AddList();
 

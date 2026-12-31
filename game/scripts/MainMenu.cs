@@ -27,10 +27,13 @@ public partial class Menu : CanvasLayer
     private readonly Page[] _pages;
     // The route that a train is being put together for.
     private (string Id, string Name)? _next;
+    private readonly Page _start;
 
     /// <param name="drive">Called with the id and the name of a route and the train for it.</param>
     /// <param name="edit">Called with the id and the name of a route that is to be edited.</param>
-    public Menu(Library library, Action<string, string, IReadOnlyList<Carriage>> drive, Action<string, string> edit, string message)
+    /// <param name="restyle">Called when the menu has to be made again because it looks different now.</param>
+    public Menu(Library library, Action<string, string, IReadOnlyList<Carriage>> drive, Action<string, string> edit, string message,
+        Action restyle, bool settings = false)
     {
         _library = library;
         _routes = new RoutesPage(library, ChooseTrain, edit, page => Show(page switch
@@ -44,7 +47,8 @@ public partial class Menu : CanvasLayer
         _downloads = new DownloadsPage(library, () => Show(_routes), () => Show(_creator!), ReadOverview);
         _creator = new CreatorPage(library, () => Show(_routes), ChooseTrain);
         _scenery = new SceneryPage(library, () => Show(_routes));
-        _settings = new SettingsPage(library, () => Show(_routes));
+        _settings = new SettingsPage(library, () => Show(_routes), restyle);
+        _start = settings ? _settings : _routes;
         // Back to the train, if that is where the player came from.
         _vehicles = new VehiclesPage(library, () => Show(_next is null ? _routes : _train!));
         _train = new TrainPage(library, () => Show(_routes), train => drive(_next!.Value.Id, _next.Value.Name, train), () => Show(_vehicles));
@@ -54,7 +58,7 @@ public partial class Menu : CanvasLayer
     public override void _Ready()
     {
         foreach (var page in _pages) AddChild(page);
-        Show(_routes);
+        Show(_start);
         if (_overview is null) ReadOverview();
         else _downloads.Overview = _overview;
     }
