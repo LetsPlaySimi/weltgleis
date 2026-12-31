@@ -92,6 +92,9 @@ public partial class Menu : CanvasLayer
     {
         if (page == _main || page == _routes) _next = null;
         if (page == _main) _train.Put(null);
+        // A new page comes in quickly, not at once.
+        page.Modulate = new Color(1, 1, 1, 0);
+        page.CreateTween().TweenProperty(page, "modulate:a", 1.0, 0.15);
         _backdrop.Dim(page != _main);
         foreach (var other in _pages)
         {
