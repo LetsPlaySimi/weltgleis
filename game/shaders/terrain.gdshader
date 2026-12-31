@@ -70,6 +70,11 @@ void fragment() {
 	// Dry stalks and lush places, and further away nothing but large patches.
 	colour *= mix(mix(vec3(0.88, 0.94, 0.84), vec3(1.22, 1.08, 1.02), clouds.r), vec3(0.82 + 0.36 * clouds.r), 1.0 - green) * (0.84 + 0.32 * wide.r);
 	colour = mix(colour, vec3(0.13, 0.1, 0.06), 0.25 * green * smoothstep(0.75, 1.0, clouds.g));
+#ifdef RELIEF
+	// Between the blades it is dark.
+	float deep = dot(detail, vec3(0.333));
+	colour *= mix(1.0, mix(0.6, 1.15, smoothstep(0.35, 1.3, deep)), near);
+#endif
 	ALBEDO = colour;
 #ifdef GLOSS
 	// Blades shine a little, dry earth does not. From far away only the average is left.
@@ -82,7 +87,7 @@ void fragment() {
 #ifdef RELIEF
 	// Seen further away, and with humps that are larger than a blade of grass.
 	vec2 humps = (vec2(clouds.g, wide.b) - 0.5) * 0.18 + (texture(noise, v_uv / 6.4).rg - 0.5) * 0.3;
-	NORMAL = bend(NORMAL, VERTEX, v_uv, slope * 1.35 * (1.0 - smoothstep(60.0, 200.0, v_away)) + humps * (1.0 - smoothstep(150.0, 600.0, v_away)));
+	NORMAL = bend(NORMAL, VERTEX, v_uv, slope * 1.8 * (1.0 - smoothstep(60.0, 200.0, v_away)) + humps * (1.0 - smoothstep(150.0, 600.0, v_away)));
 #else
 	NORMAL = bend(NORMAL, VERTEX, v_uv, slope * (1.0 - smoothstep(20.0, 60.0, v_away)));
 #endif

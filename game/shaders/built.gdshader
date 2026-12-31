@@ -78,6 +78,9 @@ void fragment() {
 	vec3 colour = v_tint;
 	vec2 slope = vec2(0.0);
 	float roughness = 0.9, metallic = 0.0;
+#ifdef GLOSS
+	float glass = 0.0;
+#endif
 	float upright = 1.0 - smoothstep(0.3, 0.7, abs(v_up));
 	// Rain leaves streaks on walls.
 	float streaks = upright * smoothstep(0.55, 1.0, texture(noise, vec2(uv.x / 1.6, uv.y / 12.8)).g);
@@ -117,7 +120,9 @@ void fragment() {
 			colour *= mix(1.0, (0.72 + 0.56 * hash(floor(cell))), seen);
 			colour = mix(colour, vec3(0.33, 0.31, 0.28), (1.0 - brick) * 0.7 * seen + 0.09 * (1.0 - seen));
 #ifdef RELIEF
-			joints = (joint_slope(at, vec2(0.25, 0.0833), 0.016) * 0.85 + (vec2(hash(floor(cell) + 3.0), hash(floor(cell) + 7.0)) - 0.5) * 0.14) * (1.0 - smoothstep(0.004, 0.014, coarse));
+			joints = (joint_slope(at, vec2(0.25, 0.0833), 0.016) * vec2(0.85, 0.5) + (vec2(hash(floor(cell) + 3.0), hash(floor(cell) + 7.0)) - 0.5) * 0.14) * (1.0 - smoothstep(0.004, 0.014, coarse));
+			// Little light reaches the bottom of a joint, least below the edge of the brick above it.
+			colour *= 1.0 - (1.0 - brick) * mix(0.18, 0.32, smoothstep(0.0, 0.4, at.y)) * seen;
 #endif
 #ifdef GLOSS
 			// Some bricks were burnt harder and shine a little. Mortar never does.
@@ -162,10 +167,16 @@ void fragment() {
 				// The window lies back in the wall, and the frame stands out from the pane.
 				vec2 edge = half_size - abs(at), rim = edge - 0.07;
 				slope += sign(at) * (-1.1 * (1.0 - smoothstep(vec2(0.0), vec2(0.02) + pixel, abs(edge))) + 0.7 * (1.0 - smoothstep(vec2(0.0), vec2(0.012) + pixel, abs(rim)))) * frame * (1.0 - smoothstep(0.02, 0.1, coarse));
+				// The wall above and beside throws its shade on the pane.
+				float deep = 1.0 - 0.6 * max(1.0 - smoothstep(0.0, 0.16, half_size.y - 0.07 - at.y), 0.6 * (1.0 - smoothstep(0.0, 0.1, half_size.x - 0.07 - abs(at.x))));
+				colour *= mix(1.0, deep, pane);
+				// And the ledge on the wall below it.
+				colour *= 1.0 - 0.45 * upright * (1.0 - frame) * inside(at.x, half_size.x + 0.08, pixel.x) * step(at.y, -half_size.y - 0.08) * smoothstep(-half_size.y - 0.24, -half_size.y - 0.08, at.y);
 #endif
 #ifdef GLOSS
 				// Old panes are never quite even, so each mirrors something else.
 				slope += (vec2(hash(cell + own), hash(cell + own + 4.0)) - 0.5) * 0.025 * pane * (1.0 - shutter);
+				glass = pane * (1.0 - shutter);
 #endif
 			}
 		}
@@ -233,7 +244,14 @@ void fragment() {
 	ALBEDO = colour;
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
+#ifdef GLOSS
+	// Two panes mirror twice as much as one surface of glass.
+	SPECULAR = mix(0.35, 1.0, glass);
+	ROUGHNESS = mix(ROUGHNESS, 0.03, glass);
+	METALLIC = max(METALLIC, 0.22 * glass);
+#else
 	SPECULAR = 0.35;
+#endif
 #ifdef RELIEF
 	NORMAL = bend(NORMAL, VERTEX, v_uv, slope * (1.0 - smoothstep(80.0, 260.0, v_away)));
 #else

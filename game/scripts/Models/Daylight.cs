@@ -52,14 +52,14 @@ internal static class Daylight
         if (settings.FineShade != FineShade.Off)
         {
             // The wide radius darkens below platforms, under trains and between trees, the detail keeps the narrow gaps.
-            (environment.SsaoEnabled, environment.SsaoRadius, environment.SsaoIntensity, environment.SsaoPower, environment.SsaoDetail) = (true, 1.6f, 2.2f, 1.5f, 0.6f);
-            environment.SsaoLightAffect = 0.12f;
-            (environment.SsilEnabled, environment.SsilRadius, environment.SsilIntensity) = (settings.FineShade == FineShade.Bounce, 4, 0.8f);
+            (environment.SsaoEnabled, environment.SsaoRadius, environment.SsaoIntensity, environment.SsaoPower, environment.SsaoDetail) = (true, 1.4f, 3.6f, 1.5f, 0.6f);
+            environment.SsaoLightAffect = 0.3f;
+            (environment.SsilEnabled, environment.SsilRadius, environment.SsilIntensity) = (settings.FineShade == FineShade.Bounce, 5, 1.2f);
         }
         if (settings.SoftShadows != EffectQuality.Off && settings.Shadows != ShadowQuality.Off)
         {
             // The real sun covers half a degree. Seen through a little haze it is wider, and only then the eye notices the difference.
-            sun.LightAngularDistance = Math.Max(sun.LightAngularDistance, 1.1f);
+            sun.LightAngularDistance = Math.Max(sun.LightAngularDistance, 1.8f);
             sun.ShadowBlur = 1.2f;
         }
         if (settings.VolumetricLight != EffectQuality.Off && Graphics.HasForwardPlus)
