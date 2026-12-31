@@ -56,15 +56,16 @@ public sealed record VehicleDefinition
 
     private static readonly JsonSerializerOptions Options = new()
     {
+        TypeInfoResolver = CoreJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+        Converters = { CoreJson.Named<Cabs>() },
     };
 
     public static VehicleDefinition FromJson(string json)
     {
-        var vehicle = JsonSerializer.Deserialize<VehicleDefinition>(json, Options)
+        var vehicle = JsonSerializer.Deserialize(json, Options.Of<VehicleDefinition>())
             ?? throw new JsonException("The vehicle file is empty.");
         if (vehicle.Format != CurrentFormat)
             throw new JsonException($"{vehicle.Name}: unsupported vehicle format {vehicle.Format}.");

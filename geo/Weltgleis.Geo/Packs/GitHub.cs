@@ -44,7 +44,7 @@ public sealed class GitHubLogin(string clientId, HttpMessageHandler? handler = n
             await process.WaitForExitAsync(limit.Token);
             return process.ExitCode == 0 && output.Trim() is { Length: > 0 } token ? token : null;
         }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or PlatformNotSupportedException
             or OperationCanceledException && !cancel.IsCancellationRequested)
         {
             return null;
@@ -194,7 +194,7 @@ public sealed class GitHubUploader(string token, string repository, HttpMessageH
             new JsonObject { ["title"] = title, ["head"] = head, ["base"] = main, ["body"] = Describe(pack), ["maintainer_can_modify"] = !mayWrite }, cancel);
         return Text(request, "html_url");
 
-        static JsonObject Entry(string path, string? sha) => new() { ["path"] = path, ["mode"] = "100644", ["type"] = "blob", ["sha"] = sha };
+        static JsonNode Entry(string path, string? sha) => new JsonObject { ["path"] = path, ["mode"] = "100644", ["type"] = "blob", ["sha"] = sha };
     }
 
     private static string Describe(Pack pack)

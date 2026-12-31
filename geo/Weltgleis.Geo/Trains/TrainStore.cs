@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Weltgleis.Core;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
 
@@ -49,7 +50,7 @@ public sealed class TrainStore(string folder, string own)
         {
             try
             {
-                return (JsonSerializer.Deserialize<PlannedVehicle[]>(File.ReadAllText(Path.Combine(folder, PlanName)), PackJson.Compact) ?? [])
+                return (JsonSerializer.Deserialize(File.ReadAllText(Path.Combine(folder, PlanName)), PackJson.Compact.Of<PlannedVehicle[]>()) ?? [])
                     .Where(p => p is { Vehicle: not null, Livery: not null }).ToArray();
             }
             catch (Exception e) when (e is JsonException or IOException)
@@ -57,7 +58,7 @@ public sealed class TrainStore(string folder, string own)
                 return [];
             }
         }
-        set => Write(Path.Combine(folder, PlanName), JsonSerializer.Serialize(value, PackJson.Indented));
+        set => Write(Path.Combine(folder, PlanName), JsonSerializer.Serialize([.. value], PackJson.Indented.Of<PlannedVehicle[]>()));
     }
 
     /// <summary>All vehicles that have at least one livery. Own ones come first and take the place of downloaded ones.</summary>

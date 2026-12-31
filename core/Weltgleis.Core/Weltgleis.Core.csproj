@@ -4,6 +4,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- iOS allows no code that is made at run time. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL3050</WarningsAsErrors>
   </PropertyGroup>
-
+  <ItemGroup>
+    <!-- The one of .NET 10 forgets the usual values of init-only properties when it works without reflection. -->
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
+  </ItemGroup>
 </Project>

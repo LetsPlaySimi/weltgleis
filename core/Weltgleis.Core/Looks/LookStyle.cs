@@ -83,16 +83,17 @@ public sealed record LookStyle
 
     private static readonly JsonSerializerOptions Options = new()
     {
+        TypeInfoResolver = CoreJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+        Converters = { CoreJson.Named<PlantKind>(allowNumbers: true) },
     };
 
     public static LookStyle FromJson(string json)
     {
-        var style = JsonSerializer.Deserialize<LookStyle>(json, Options) ?? throw new JsonException("Empty look style.");
+        var style = JsonSerializer.Deserialize(json, Options.Of<LookStyle>()) ?? throw new JsonException("Empty look style.");
         return style.Format == CurrentFormat ? style : throw new JsonException($"Unsupported look style format {style.Format}.");
     }
 

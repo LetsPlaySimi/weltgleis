@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text.Json;
+using Weltgleis.Core;
 using System.Text.Json.Serialization;
 
 namespace Weltgleis.Geo;
@@ -47,6 +48,7 @@ public sealed class SectionStore(string folder, string heights)
     private const string InfoName = "section.json", MapName = "map.json.gz";
     private static readonly JsonSerializerOptions Options = new()
     {
+        TypeInfoResolver = GeoJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         IgnoreReadOnlyProperties = true,
     };
@@ -75,7 +77,7 @@ public sealed class SectionStore(string folder, string heights)
     {
         var file = Path.Combine(FolderOf(info.Section.Id), InfoName);
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-        File.WriteAllText(file + ".part", JsonSerializer.Serialize(info, Options));
+        File.WriteAllText(file + ".part", JsonSerializer.Serialize(info, Options.Of<SectionInfo>()));
         File.Move(file + ".part", file, overwrite: true);
     }
 
@@ -143,7 +145,7 @@ public sealed class SectionStore(string folder, string heights)
     {
         try
         {
-            return JsonSerializer.Deserialize<SectionInfo>(File.ReadAllText(file), Options);
+            return JsonSerializer.Deserialize(File.ReadAllText(file), Options.Of<SectionInfo>());
         }
         catch (Exception e) when (e is JsonException or IOException or NotSupportedException)
         {

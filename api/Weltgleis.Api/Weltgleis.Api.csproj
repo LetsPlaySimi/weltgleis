@@ -2,10 +2,17 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <!-- iOS allows no code that is made at run time. -->
+    <IsAotCompatible>true</IsAotCompatible>
+    <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL3050</WarningsAsErrors>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\core\Weltgleis.Core\Weltgleis.Core.csproj" />
     <EmbeddedResource Include="web\index.html" LogicalName="index.html" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The one of .NET 10 forgets the usual values of init-only properties when it works without reflection. -->
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
   </ItemGroup>
 </Project>

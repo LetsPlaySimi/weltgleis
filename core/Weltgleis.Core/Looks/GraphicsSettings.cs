@@ -106,17 +106,18 @@ public sealed record GraphicsSettings
 
     private static readonly JsonSerializerOptions Options = new()
     {
+        TypeInfoResolver = CoreJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+        Converters = { CoreJson.Named<ModelDetail>(), CoreJson.Named<TextureSize>(), CoreJson.Named<ShadowQuality>() },
     };
 
-    public string ToJson() => JsonSerializer.Serialize(this, Options);
+    public string ToJson() => JsonSerializer.Serialize(this, Options.Of<GraphicsSettings>());
 
     /// <summary>Settings of an older or newer version keep what is known; numbers that make no sense are corrected.</summary>
     public static GraphicsSettings FromJson(string json)
     {
-        var read = JsonSerializer.Deserialize<GraphicsSettings>(json, Options) ?? throw new JsonException("Empty graphics settings.");
+        var read = JsonSerializer.Deserialize(json, Options.Of<GraphicsSettings>()) ?? throw new JsonException("Empty graphics settings.");
         // Settings from before there was any wear: whoever had chosen the plain look keeps it.
         if (!json.Contains("\"wear\"", StringComparison.Ordinal)) read = read with { Wear = read.AnyDetail };
         return read with

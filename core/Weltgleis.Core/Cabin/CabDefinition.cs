@@ -240,7 +240,7 @@ public sealed partial record CabDefinition
     /// <param name="strict">Refuses what this version does not know. The game itself skips it.</param>
     public static CabDefinition FromJson(string json, bool strict = false)
     {
-        var cab = JsonSerializer.Deserialize<CabDefinition>(json, strict ? Strict : Loose) ?? throw new JsonException("The file is empty.");
+        var cab = JsonSerializer.Deserialize(json, (strict ? Strict : Loose).Of<CabDefinition>()) ?? throw new JsonException("The file is empty.");
         return cab.Format == CurrentFormat ? cab : throw new JsonException($"Unsupported cab format {cab.Format}. A newer version of the game may know it.");
     }
 
@@ -248,13 +248,14 @@ public sealed partial record CabDefinition
 
     private static JsonSerializerOptions Options(bool strict) => new()
     {
+        TypeInfoResolver = CoreJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
         AllowOutOfOrderMetadataProperties = true,
         RespectNullableAnnotations = true,
         UnmappedMemberHandling = strict ? JsonUnmappedMemberHandling.Disallow : JsonUnmappedMemberHandling.Skip,
-        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) },
+        Converters = { CoreJson.Named<Axis>(), CoreJson.Named<ControlKind>(), CoreJson.Named<TextAlign>() },
     };
 
     /// <summary>The names of all parts that the model has to have.</summary>
