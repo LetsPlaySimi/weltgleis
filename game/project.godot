@@ -7,6 +7,10 @@ config/description="Open source train simulator"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
+[display]
+
+window/handheld/orientation=4
+
 [dotnet]
 
 project/assembly_name="Weltgleis"
