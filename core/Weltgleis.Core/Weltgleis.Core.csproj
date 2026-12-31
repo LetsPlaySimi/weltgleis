@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- .NET does this only for "Release", but Godot exports with "ExportRelease". Compressing textures takes six times as long without it. -->
+    <Optimize>true</Optimize>
     <!-- iOS allows no code that is made at run time. -->
     <IsAotCompatible>true</IsAotCompatible>
     <WarningsAsErrors>$(WarningsAsErrors);IL2026;IL3050</WarningsAsErrors>

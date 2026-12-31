@@ -104,7 +104,7 @@ public sealed class VehicleModels
         foreach (var part in Meshes(model))
         {
             if (part.Mesh is not ArrayMesh mesh) continue;
-            part.Mesh = WithDistance(mesh);
+            part.Mesh = MeshArrays.WithDistance(mesh);
             // The sun shines through windows, but what is transparent would cast a shadow like any wall.
             var materials = Materials(part).Select(m => m.Material).ToList();
             // Fine textures repeat, but shadows need a place of their own for everything: the second UV map. Godot does not read this
@@ -138,10 +138,6 @@ public sealed class VehicleModels
         return texture;
     }
 
-    // The export templates of Godot cannot compress, so an exported game keeps its textures as they are. Under the renderer
-    // "Compatibility" the compressor of the editor makes Godot 4.8 crash.
-    private static readonly bool CanCompress = OS.HasFeature("editor") && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
-
     /// <summary>As large as the settings allow, with smaller versions for the distance, and in a quarter of the memory where possible.</summary>
     private static Image Fit(Image image, Image.CompressSource kind)
     {
@@ -149,21 +145,7 @@ public sealed class VehicleModels
         image.ClearMipmaps();
         for (var i = 0; i < Models.Materials.Halvings && Math.Min(image.GetWidth(), image.GetHeight()) > 256; i++) image.Resize(image.GetWidth() / 2, image.GetHeight() / 2, Image.Interpolation.Lanczos);
         image.GenerateMipmaps(renormalize: kind == Image.CompressSource.Normal);
-        // Blocks of 4 x 4 pixels.
-        if (CanCompress && image.GetWidth() % 4 == 0 && image.GetHeight() % 4 == 0)
-        {
-            var small = (Image)image.Duplicate();
-            if (small.Compress(Image.CompressMode.S3Tc, kind) == Error.Ok) return small;
-        }
-        return image;
-    }
-
-    /// <summary>The mesh with simpler versions for the distance.</summary>
-    private static ArrayMesh WithDistance(ArrayMesh mesh)
-    {
-        var importer = ImporterMesh.FromMesh(mesh);
-        importer.GenerateLods(60, 25, []);
-        return importer.GetMesh() ?? mesh;
+        return Compression.Compress(image, kind) ?? image;
     }
 
     private static byte[]? Content(string file)

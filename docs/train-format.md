@@ -41,6 +41,8 @@ its files are called after (`.png`, `.jpg` or `.webp`). So a new livery needs no
 At most 150 000 triangles, 4096 pixels for the side of a texture and 40 MB. Usually 20 000 to 60 000 triangles and textures of 2048 or
 4096 pixels are enough, since the vehicle may be in the train ten times. The game makes simpler versions for the distance, compresses
 the textures for the graphics card and shrinks them according to the settings; nobody has to do that by hand.
+In the memory of the graphics card a texture of 4096 x 4096 pixels takes 11 MB, or 22 MB if it is a normal map or has transparency,
+however small its file is.
 
 ## Trying it out
 
