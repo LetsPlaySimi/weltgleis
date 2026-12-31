@@ -6,6 +6,7 @@ using Godot;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Units;
 using Weltgleis.Core.Vehicles;
+using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 using Weltgleis.Geo.Trains;
 
@@ -14,91 +15,105 @@ namespace Weltgleis.Game.Trains;
 /// <summary>Puts a train together before a drive: the vehicles on this computer above, the train on its track below.</summary>
 /// <param name="drive">Called with the finished train.</param>
 /// <param name="more">Leads to the downloads, or null where that is not possible.</param>
-public partial class TrainPage(Library library, Action back, Action<IReadOnlyList<Carriage>> drive, Action? more) : Page(library, "Your train", wide: true)
+public partial class TrainPage(Library library, Action back, Action<IReadOnlyList<Carriage>> drive, Action? more) : Page(library, "Your train", back, PageLayout.Wide)
 {
-    private const float CardScale = 7.5f; // pixels per metre
+    private const float CardScale = 8; // pixels per metre
+
+    private static readonly (string Name, VehicleKind? Kind)[] Kinds =
+        [("All", null), ("Locomotives", VehicleKind.Locomotive), ("Coaches", VehicleKind.Coach), ("Wagons", VehicleKind.Wagon)];
 
     private readonly TrainStrip _strip = new(library.Pictures);
-    private readonly Label _route = Text(), _facts = Text(), _problem = Text(), _name = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly HFlowContainer _stock = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-    private readonly OptionButton _livery = new() { FocusMode = FocusModeEnum.None };
-    private readonly LineEdit _line = new() { PlaceholderText = "for example RE6", MaxLength = TrainService.LongestLine, CustomMinimumSize = new Vector2(150, 0) };
-    private readonly LineEdit _destination = new() { PlaceholderText = "the last station", MaxLength = TrainService.LongestDestination, CustomMinimumSize = new Vector2(320, 0) };
+    private readonly Label _route = Text(), _problem = new();
+    private readonly Label _name = new() { ThemeTypeVariation = DesignTheme.Strong, CustomMinimumSize = new Vector2(300, 0), ClipText = true };
+    private readonly HFlowContainer _stock = VehicleCard.Grid();
+    private readonly OptionButton _livery = new() { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(230, 0) };
+    private readonly LineEdit _line = new() { PlaceholderText = "for example RE6", MaxLength = TrainService.LongestLine, CustomMinimumSize = new Vector2(230, 0) };
+    private readonly LineEdit _destination = new() { PlaceholderText = "the last station", MaxLength = TrainService.LongestDestination, CustomMinimumSize = new Vector2(330, 0) };
+    private readonly Fact _count = new("Vehicles"), _length = new("Length"), _weight = new("Weight"), _power = new("Power"), _speed = new("Top speed");
+    private readonly PanelContainer _warning = new() { ThemeTypeVariation = DesignTheme.Warning, SizeFlagsVertical = SizeFlags.ShrinkCenter };
     private readonly List<Button> _edits = [];
     private Button _drive = null!;
     private VehicleKind? _kind;
     private bool? _catenary;
     private int _visit, _lost;
-    private bool _taking;
+    private Carriage? _put;
 
     protected override void Fill()
     {
-        Column.AddChild(_route);
-
-        var filter = new HBoxContainer();
-        var group = new ButtonGroup();
-        foreach (var (text, kind) in new (string, VehicleKind?)[] { ("All", null), ("Locomotives", VehicleKind.Locomotive), ("Coaches", VehicleKind.Coach), ("Wagons", VehicleKind.Wagon) })
+        var above = new HBoxContainer();
+        above.AddThemeConstantOverride("separation", 28);
+        above.AddChild(Segments(Kinds.Select(k => k.Name).ToArray(), 0, i =>
         {
-            var button = Button(text, () =>
-            {
-                _kind = kind;
-                ShowStock();
-            });
-            (button.ToggleMode, button.ButtonGroup) = (true, group);
-            button.SetPressedNoSignal(kind is null);
-            filter.AddChild(button);
-        }
-        filter.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        if (more is not null) filter.AddChild(Button("Get more vehicles", more));
-        Column.AddChild(filter);
+            _kind = Kinds[i].Kind;
+            ShowStock();
+        }));
+        (_route.SizeFlagsHorizontal, _route.HorizontalAlignment) = (SizeFlags.ExpandFill, HorizontalAlignment.Right);
+        above.AddChild(_route);
+        Column.AddChild(above);
+        if (more is not null) Corner.AddChild(Button(Glyph.Plus, "Get more vehicles", more));
+        BackText = "Back";
         AddList().AddChild(_stock);
-        Column.AddChild(new HSeparator());
 
-        var choice = new HBoxContainer { CustomMinimumSize = new Vector2(0, 32) };
+        var choice = new HBoxContainer();
+        choice.AddThemeConstantOverride("separation", 16);
+        choice.AddChild(new DirectionArrow());
         choice.AddChild(_name);
         _livery.ItemSelected += i => _strip.Replace(_strip.ChosenCarriage! with { Livery = _strip.ChosenCarriage.Vehicle.Liveries[(int)i] });
         choice.AddChild(_livery);
-        foreach (var (text, action) in new (string, Action)[]
+        foreach (var (glyph, text, action) in new (string, string, Action)[]
                  {
-                     ("Move forward", () => _strip.Move(-1)),
-                     ("Move back", () => _strip.Move(1)),
-                     ("Turn around", () => _strip.Replace(_strip.ChosenCarriage! with { Turned = !_strip.ChosenCarriage.Turned })),
-                     ("Remove", _strip.Remove),
+                     (Glyph.Back, "Move forward", () => _strip.Move(-1)),
+                     (Glyph.Forward, "Move back", () => _strip.Move(1)),
+                     (Glyph.Turn, "Turn around", () => _strip.Replace(_strip.ChosenCarriage! with { Turned = !_strip.ChosenCarriage.Turned })),
+                     (Glyph.Trash, "Remove", _strip.Remove),
                  })
         {
-            var button = Button(text, action);
+            var button = Button(glyph, text, action, DesignTheme.Small);
+            button.CustomMinimumSize = new Vector2(0, 62);
             _edits.Add(button);
             choice.AddChild(button);
         }
         Column.AddChild(choice);
 
-        Column.AddChild(new DirectionArrow());
         var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 150), VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, ScrollDeadzone = TouchMode.IsOn ? 12 : 0 };
         scroll.AddChild(_strip);
         Column.AddChild(scroll);
         _strip.Changed += Refresh;
 
-        var signs = new HBoxContainer { TooltipText = "Only some vehicles have signs that can show it." };
-        signs.AddChild(new Label { Text = "Signs on the train:  Line" });
+        var facts = new HBoxContainer();
+        facts.AddThemeConstantOverride("separation", 28);
+        foreach (var fact in new[] { _count, _length, _weight, _power, _speed })
+        {
+            if (fact != _count) facts.AddChild(new VSeparator());
+            facts.AddChild(fact);
+        }
+        facts.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
+        var signs = new GridContainer { Columns = 2, TooltipText = "Only some vehicles have signs that can show it." };
+        signs.AddThemeConstantOverride("h_separation", 12);
+        signs.AddChild(new Label { Text = "Line on the signs", ThemeTypeVariation = DesignTheme.Note });
+        signs.AddChild(new Label { Text = "Destination", ThemeTypeVariation = DesignTheme.Note });
         signs.AddChild(_line);
-        signs.AddChild(new Label { Text = "  Destination" });
         signs.AddChild(_destination);
-        Column.AddChild(signs);
+        facts.AddChild(signs);
+        Column.AddChild(facts);
 
-        Column.AddChild(_facts);
-        _problem.AddThemeColorOverride("font_color", new Color(1, 0.7f, 0.25f));
-        Column.AddChild(_problem);
         var end = new HBoxContainer();
-        end.AddChild(Button("Back", back));
-        end.AddChild(Button("Empty the track", () => _strip.Show([])));
+        end.AddThemeConstantOverride("separation", 20);
+        var empty = Button("Empty the track", () => _strip.Show([]));
+        empty.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        end.AddChild(empty);
         end.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        _drive = Button("Drive", () =>
+        _problem.AddThemeColorOverride("font_color", Colors.Black);
+        _problem.AddThemeFontOverride("font", Design.SemiBold);
+        _warning.AddChild(_problem);
+        end.AddChild(_warning);
+        _drive = Button(Glyph.Play, "Drive", () =>
         {
             Library.Trains.Plan = _strip.Train.Select(c => c.Planned).ToArray();
             Library.Trains.Service = new(_line.Text, _destination.Text);
             drive(_strip.Train.ToArray());
-        });
-        _drive.CustomMinimumSize = new Vector2(200, 44);
+        }, DesignTheme.Primary);
+        _drive.CustomMinimumSize = new Vector2(360, 80);
         end.AddChild(_drive);
         Column.AddChild(end);
     }
@@ -125,6 +140,17 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         }
     }
 
+    /// <summary>Puts a vehicle on the track the next time the page appears.</summary>
+    public void Put(Carriage? carriage) => _put = carriage;
+
+    /// <summary>A locomotive takes the place of the one in front; anything else is coupled at the end.</summary>
+    private static IReadOnlyList<Carriage> With(IReadOnlyList<Carriage> train, Carriage carriage)
+    {
+        if (carriage.Vehicle.Info.Kind != VehicleKind.Locomotive) return [.. train, carriage];
+        var rest = train.Count > 0 && train[0].Vehicle.Info.Kind == VehicleKind.Locomotive ? train.Skip(1) : train;
+        return [carriage, .. rest];
+    }
+
     /// <summary>Called when the page appears: vehicles may have come or gone since.</summary>
     public override void Open()
     {
@@ -132,31 +158,14 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         var plan = _strip.Train.Count > 0 ? _strip.Train.Select(c => c.Planned).ToArray() : Library.Trains.Plan;
         var train = Library.Find(plan);
         _lost = plan.Count - train.Count;
-        _strip.Show(train);
+        _strip.Show(_put is null ? train : With(train, _put));
+        _put = null;
         (_line.Text, _destination.Text) = Library.Trains.Service;
-        TakePictures();
-    }
-
-    /// <summary>Own vehicles have no pictures until somebody takes them.</summary>
-    private async void TakePictures()
-    {
-        if (_taking) return;
-        _taking = true;
-        try
+        TakePictures(() =>
         {
-            foreach (var carriage in SidePictures.Missing(Library.Stock()))
-            {
-                await SidePictures.Take(this, carriage);
-                if (!IsInstanceValid(this)) return;
-                ShowStock();
-                _strip.QueueRedraw();
-            }
-        }
-        catch (Exception e)
-        {
-            GD.PushWarning($"Pictures of vehicles: {e.Message}");
-        }
-        _taking = false;
+            ShowStock();
+            _strip.QueueRedraw();
+        });
     }
 
     private void ShowStock()
@@ -170,7 +179,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
     private void Refresh()
     {
         var chosen = _strip.ChosenCarriage;
-        _name.Text = chosen is null ? $"{TouchMode.Click} a vehicle of the train to change it." : $"{_strip.Chosen + 1}. {chosen.Name}{(chosen.Turned ? " (turned around)" : "")}";
+        _name.Text = chosen is null ? $"{TouchMode.Click} a vehicle to change it." : $"{_strip.Chosen + 1}. {chosen.Name}{(chosen.Turned ? " (turned around)" : "")}";
         foreach (var button in _edits) button.Disabled = chosen is null;
         _livery.Visible = chosen is { Vehicle.Liveries.Count: > 1 };
         _livery.Clear();
@@ -178,8 +187,12 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         if (chosen is not null) _livery.Select(chosen.Vehicle.Liveries.ToList().FindIndex(l => l.Info.Id == chosen.Livery.Info.Id));
 
         var consist = new Consist(_strip.Train.Select(c => c.Coupled).ToArray());
-        _facts.Text = consist.Vehicles.Count == 0 ? "" : $"{consist.Vehicles.Count} {(consist.Vehicles.Count == 1 ? "vehicle" : "vehicles")}, {consist.Length:0} m, {consist.Mass / 1000:0} t, "
-            + $"{consist.Power / 1e6:0.0} MW{(consist.MaxSpeed is { } speed ? $", up to {SpeedConversion.ToKilometresPerHour(speed):0} km/h" : "")}";
+        var empty = consist.Vehicles.Count == 0;
+        _count.Show($"{consist.Vehicles.Count}");
+        _length.Show(empty ? "" : $"{consist.Length:0}", "m");
+        _weight.Show(empty ? "" : $"{consist.Mass / 1000:0}", "t");
+        _power.Show(empty ? "" : $"{consist.Power / 1e6:0.0}", "MW");
+        _speed.Show(consist.MaxSpeed is { } speed ? $"{SpeedConversion.ToKilometresPerHour(speed):0}" : "", "km/h");
         _problem.Text = consist.Problem switch
         {
             ConsistProblem.Empty => "The track is empty.",
@@ -190,55 +203,10 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
             _ => "",
         };
         if (_lost > 0) _problem.Text = $"{_lost} of the vehicles from last time are not on this computer any more. {_problem.Text}";
+        _warning.Visible = _problem.Text.Length > 0;
+        // A long one is broken into lines.
+        _problem.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _problem.CustomMinimumSize = new Vector2(Math.Min(760, _problem.Text.Length * 11), 0);
         _drive.Disabled = consist.Problem is not null;
-    }
-}
-
-/// <summary>A vehicle in the catalogue. A click puts it at the end of the train, or it is dragged to its place.</summary>
-public partial class VehicleCard(SidePictures pictures, Carriage carriage, float scale, Action<Carriage> add) : PanelContainer
-{
-    private readonly StyleBoxFlat _style = new() { BgColor = Usual, ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 6, ContentMarginBottom = 6 };
-    private static readonly Color Usual = new(0.18f, 0.19f, 0.22f), Under = new(0.26f, 0.28f, 0.32f);
-    private bool _pressed;
-
-    /// <summary>For <see cref="TouchTest"/>: whether it is more than a box.</summary>
-    internal bool HasModel => carriage.Vehicle.Model is not null;
-
-    public override void _Ready()
-    {
-        AddThemeStyleboxOverride("panel", _style);
-        _style.SetCornerRadiusAll(4);
-        var column = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(column);
-        column.AddChild(new VehiclePicture(pictures.Of(carriage), scale));
-        column.AddChild(new Label { Text = carriage.Vehicle.Info.Name, MouseFilter = MouseFilterEnum.Ignore });
-        var livery = new Label { Text = carriage.Livery.Info.Name + (carriage.Vehicle.Own ? " (yours)" : ""), MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.65f) };
-        livery.AddThemeFontSizeOverride("font_size", 13);
-        column.AddChild(livery);
-        TooltipText = carriage.Vehicle.Info.Description;
-        MouseEntered += () => _style.BgColor = Under;
-        MouseExited += () => _style.BgColor = Usual;
-    }
-
-    /// <summary>A finger that scrolls the catalogue does not add what it began on.</summary>
-    public override void _Notification(int what)
-    {
-        if (what == NotificationScrollBegin) _pressed = false;
-    }
-
-    public override Variant _GetDragData(Vector2 at)
-    {
-        // Fingers scroll. The buttons below the catalogue change the order.
-        if (TouchMode.IsOn) return default;
-        _pressed = false;
-        return TrainStrip.Take(this, pictures, carriage);
-    }
-
-    public override void _GuiInput(InputEvent input)
-    {
-        if (input is not InputEventMouseButton { ButtonIndex: MouseButton.Left } click) return;
-        // On release, because pressing may begin a drag.
-        if (!click.Pressed && _pressed) add(carriage);
-        _pressed = click.Pressed;
     }
 }

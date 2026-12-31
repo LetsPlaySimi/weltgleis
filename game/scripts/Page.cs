@@ -1,34 +1,64 @@
 using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using Godot;
+using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
+using Weltgleis.Game.Trains;
 using Weltgleis.Geo;
 
 namespace Weltgleis.Game;
 
-/// <summary>A page of the main menu: a panel on the left and the map beside it, or a panel that fills the window.</summary>
+/// <summary>What a page is made of below its head.</summary>
+public enum PageLayout
+{
+    /// <summary>A column, and the map beside it.</summary>
+    Map,
+    /// <summary>One box that fills the window.</summary>
+    Wide,
+    /// <summary>The page puts its own boxes there.</summary>
+    Free,
+}
+
+/// <summary>
+/// A page behind the main menu. It lies on the picture of the menu with air around it: the way back and the title on
+/// top, boxes below.
+/// </summary>
 public abstract partial class Page : Control
 {
-    protected const float PanelWidth = 440;
+    protected const float Gap = 24;
     private const string Sure = "Sure?";
 
-    protected static readonly Color Electrified = new(0.2f, 0.27f, 0.55f), Diesel = new(0.55f, 0.35f, 0.15f);
-    protected static readonly Color Downloaded = new(0.05f, 0.6f, 0.2f), Chosen = new(0.95f, 0.35f, 0);
-
     private readonly string _title;
-    private readonly bool _wide;
+    private readonly PageLayout _layout;
+    private readonly Action _back;
+    private readonly IconButton _backButton = new(Glyph.Back, "Menu") { CustomMinimumSize = new Vector2(150, 78) };
 
-    /// <param name="wide">Fills the window. There is no map then.</param>
-    protected Page(Library library, string title, bool wide = false)
+    protected Page(Library library, string title, Action back, PageLayout layout = PageLayout.Map)
     {
-        (Library, _title, _wide) = (library, title, wide);
-        Map = wide ? null! : CreateMap();
+        (Library, _title, _back, _layout) = (library, title, back, layout);
+        Map = layout == PageLayout.Map ? CreateMap() : null!;
     }
 
     protected Library Library { get; }
     protected RailMap Map { get; }
-    protected VBoxContainer Column { get; } = new();
+    /// <summary>How wide the column beside the map is, and what is left around its content.</summary>
+    protected virtual float ColumnWidth => 640;
+    protected virtual int ColumnPadding => 24;
+    /// <summary>The column of the first box, on pages that are not <see cref="PageLayout.Free"/>.</summary>
+    protected VBoxContainer Column { get; private set; } = null!;
+    /// <summary>The boxes of the page, side by side.</summary>
+    protected HBoxContainer Body { get; } = new();
+    /// <summary>The place at the top right.</summary>
+    protected HBoxContainer Corner { get; } = new();
 
-    protected virtual RailMap CreateMap() => new(Library.Tiles, PanelWidth);
+    /// <summary>What the button back says: where it leads.</summary>
+    public string BackText
+    {
+        set => _backButton.Text = value;
+    }
+
+    protected virtual RailMap CreateMap() => new(Library.Tiles);
 
     /// <summary>Called whenever the page appears.</summary>
     public abstract void Open();
@@ -36,25 +66,63 @@ public abstract partial class Page : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        if (!_wide) AddChild(Map);
-        var panel = new PanelContainer { CustomMinimumSize = new Vector2(PanelWidth, 0), MouseFilter = MouseFilterEnum.Stop };
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.12f, 0.13f, 0.15f) });
-        AddChild(panel);
-        panel.SetAnchorsAndOffsetsPreset(_wide ? LayoutPreset.FullRect : LayoutPreset.LeftWide);
-        var margin = new MarginContainer();
+        MouseFilter = MouseFilterEnum.Ignore;
+        var margin = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
         var safe = TouchMode.Margins(GetWindow());
-        foreach (var (side, more) in new[] { ("left", safe.Left), ("right", _wide ? safe.Right : 0), ("top", safe.Top), ("bottom", safe.Bottom) })
-            margin.AddThemeConstantOverride($"margin_{side}", 12 + (int)more);
-        panel.AddChild(margin);
-        Column.AddThemeConstantOverride("separation", 10);
-        margin.AddChild(Column);
-        var title = new Label { Text = _title };
-        title.AddThemeFontSizeOverride("font_size", 26);
-        Column.AddChild(title);
+        foreach (var (side, room) in new[] { ("left", 80 + safe.Left), ("right", 80 + safe.Right), ("top", 48 + safe.Top), ("bottom", 64 + safe.Bottom) })
+            margin.AddThemeConstantOverride($"margin_{side}", (int)room);
+        AddChild(margin);
+        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        var all = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        all.AddThemeConstantOverride("separation", 34);
+        margin.AddChild(all);
+
+        var head = new HBoxContainer { CustomMinimumSize = new Vector2(0, 78), MouseFilter = MouseFilterEnum.Ignore };
+        head.AddThemeConstantOverride("separation", 20);
+        all.AddChild(head);
+        _backButton.Pressed += _back;
+        head.AddChild(_backButton);
+        var plate = new PanelContainer { ThemeTypeVariation = DesignTheme.Framed };
+        var room34 = new MarginContainer();
+        foreach (var side in new[] { "left", "right" }) room34.AddThemeConstantOverride($"margin_{side}", 34);
+        room34.AddChild(new Label { Text = _title, ThemeTypeVariation = DesignTheme.PageTitle, VerticalAlignment = VerticalAlignment.Center });
+        plate.AddChild(room34);
+        head.AddChild(plate);
+        head.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        head.AddChild(Corner);
+
+        Body.SizeFlagsVertical = SizeFlags.ExpandFill;
+        Body.MouseFilter = MouseFilterEnum.Ignore;
+        Body.AddThemeConstantOverride("separation", (int)Gap);
+        all.AddChild(Body);
+        if (_layout == PageLayout.Wide) Column = AddBox();
+        else if (_layout == PageLayout.Map)
+        {
+            Column = AddBox(ColumnWidth, ColumnPadding);
+            var frame = new PanelContainer { ThemeTypeVariation = DesignTheme.Framed, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            frame.AddChild(Map);
+            Body.AddChild(frame);
+        }
         Fill();
     }
 
-    /// <summary>Puts the content into the column.</summary>
+    /// <summary>Adds a box to the page and returns the column in it.</summary>
+    /// <param name="width">Or 0 for one that takes the room that is left.</param>
+    /// <param name="padding">Around the column.</param>
+    protected VBoxContainer AddBox(float width = 0, int padding = 24, Container? into = null)
+    {
+        var box = new PanelContainer { ThemeTypeVariation = DesignTheme.Framed, CustomMinimumSize = new Vector2(width, 0), SizeFlagsVertical = SizeFlags.ExpandFill };
+        if (width == 0) box.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", padding);
+        box.AddChild(margin);
+        var column = new VBoxContainer();
+        margin.AddChild(column);
+        (into ?? Body).AddChild(box);
+        return column;
+    }
+
+    /// <summary>Puts the content into the page.</summary>
     protected abstract void Fill();
 
     protected static Label Text(string text = "") => new()
@@ -72,25 +140,50 @@ public abstract partial class Page : Control
         return button;
     }
 
-    /// <summary>A button that asks once more before it deletes something.</summary>
-    protected static Button DeleteButton(string text, Action delete)
+    protected static IconButton Button(string glyph, string text, Action pressed, string look = "")
     {
-        var button = new Button { Text = text, FocusMode = FocusModeEnum.None };
+        var button = new IconButton(glyph, text) { ThemeTypeVariation = look };
+        button.Pressed += pressed;
+        return button;
+    }
+
+    /// <summary>A button that asks once more before it deletes something.</summary>
+    protected static Button DeleteButton(string text, Action delete, string look = "")
+    {
+        var button = new IconButton(Glyph.Trash, text) { ThemeTypeVariation = look };
+        void Calm() => (button.Text, button.ThemeTypeVariation) = (text, look);
         button.Pressed += () =>
         {
             if (button.Text == Sure)
             {
-                button.Text = text;
+                Calm();
                 delete();
             }
-            else button.Text = Sure;
+            else (button.Text, button.ThemeTypeVariation) = (Sure, DesignTheme.Danger);
         };
-        button.MouseExited += () => button.Text = text;
+        button.MouseExited += Calm;
         return button;
     }
 
+    /// <summary>Blocks side by side of which one is chosen.</summary>
+    protected static HBoxContainer Segments(IReadOnlyList<string> names, int chosen, Action<int> choose)
+    {
+        var row = new HBoxContainer { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        row.AddThemeConstantOverride("separation", -Design.Colour.Border);
+        var group = new ButtonGroup();
+        for (var i = 0; i < names.Count; i++)
+        {
+            var at = i;
+            var button = new Button { Text = names[i], ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None, ThemeTypeVariation = DesignTheme.Small };
+            button.SetPressedNoSignal(i == chosen);
+            button.Pressed += () => choose(at);
+            row.AddChild(button);
+        }
+        return row;
+    }
+
     /// <summary>A list that scrolls and takes the space that is left.</summary>
-    protected VBoxContainer AddList()
+    protected VBoxContainer AddList(Container? into = null)
     {
         var scroll = new ScrollContainer
         {
@@ -100,20 +193,27 @@ public abstract partial class Page : Control
             ScrollDeadzone = TouchMode.IsOn ? 12 : 0,
         };
         var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        list.AddThemeConstantOverride("separation", 0);
         scroll.AddChild(list);
-        Column.AddChild(scroll);
+        (into ?? Column).AddChild(scroll);
         return list;
     }
 
-    /// <summary>A row with a wide button and smaller ones beside it.</summary>
+    /// <summary>A row of a list with a wide button and smaller ones beside it.</summary>
     protected static HBoxContainer Row(Button main, params Button[] others)
     {
         var row = new HBoxContainer();
+        main.ThemeTypeVariation = DesignTheme.Line;
         main.Alignment = HorizontalAlignment.Left;
         main.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         main.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         row.AddChild(main);
-        foreach (var other in others) row.AddChild(other);
+        foreach (var other in others)
+        {
+            if (other.ThemeTypeVariation == "") other.ThemeTypeVariation = DesignTheme.Small;
+            other.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            row.AddChild(other);
+        }
         return row;
     }
 
@@ -126,7 +226,34 @@ public abstract partial class Page : Control
         }
     }
 
-    protected static Color ColourOf(NetworkSection section) => section.Electrified ? Electrified : Diesel;
+    private bool _taking;
+
+    /// <summary>Own vehicles have no pictures until somebody takes them.</summary>
+    /// <param name="taken">Called after each one.</param>
+    protected async void TakePictures(Action taken)
+    {
+        if (_taking) return;
+        _taking = true;
+        try
+        {
+            foreach (var carriage in SidePictures.Missing(Library.Stock()))
+            {
+                await SidePictures.Take(this, carriage);
+                if (!IsInstanceValid(this)) return;
+                taken();
+            }
+        }
+        catch (Exception e)
+        {
+            GD.PushWarning($"Pictures of vehicles: {e.Message}");
+        }
+        _taking = false;
+    }
+
+    protected static Color Downloaded => Design.Green;
+    protected static Color Chosen => Design.Colour.Accent;
+
+    protected static Color ColourOf(NetworkSection section) => section.Electrified ? Design.Colour.Ink : Design.Diesel;
 }
 
 /// <summary>Shows how far the job in the background is, and stops it on request.</summary>

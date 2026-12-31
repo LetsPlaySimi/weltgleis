@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 using Weltgleis.Geo.Trains;
 
@@ -16,8 +17,7 @@ public partial class TrainStrip(SidePictures pictures) : Control
     /// <param name="From">Its place in the train, or -1 if it comes from the catalogue.</param>
     private sealed record Load(Carriage Carriage, int From);
 
-    private const float Margin = 40, Below = 22, Smallest = 5, Largest = 20, Usual = 9; // pixels, and pixels per metre
-    private static readonly Color Choice = new(1, 0.5f, 0);
+    private const float Margin = 60, Below = 30, Smallest = 6, Largest = 26, Usual = 11; // pixels, and pixels per metre
 
     // Godot can only hand over its own types, so this is what the mouse carries.
     private static Load? _load;
@@ -44,6 +44,9 @@ public partial class TrainStrip(SidePictures pictures) : Control
         GetParent<Control>().Resized += Fit;
         Fit();
     }
+
+    /// <summary>The middle of the vehicle at a place on the screen, for <see cref="Touch.TouchTest"/>.</summary>
+    internal Vector2 CentreOf(int place) => GlobalPosition + new Vector2((Left(place) + Left(place + 1)) / 2, Size.Y - Below - VehicleDrawing.Height * _scale / 2);
 
     // ---- Changes
 
@@ -192,7 +195,7 @@ public partial class TrainStrip(SidePictures pictures) : Control
 
     private void Fit()
     {
-        if (!_zoomed && _train.Count > 0) _scale = Math.Clamp((GetParent<Control>().Size.X - 2 * Margin) / Length, 6, 14);
+        if (!_zoomed && _train.Count > 0) _scale = Math.Clamp((GetParent<Control>().Size.X - 2 * Margin) / Length, 8, 18);
         CustomMinimumSize = new Vector2(Length * _scale + 2 * Margin, 0);
         QueueRedraw();
     }
@@ -205,10 +208,11 @@ public partial class TrainStrip(SidePictures pictures) : Control
     public override void _Draw()
     {
         var rail = Size.Y - Below;
-        DrawRect(new Rect2(Vector2.Zero, Size), VehicleDrawing.Sky);
-        DrawRect(new Rect2(0, rail + 6, Size.X, Below - 6), new Color("6b655d"));
-        for (var x = 4f; x < Size.X; x += 0.6f * Usual * 1.6f) DrawRect(new Rect2(x, rail + 3, 5, 6), new Color("4a4139"));
-        DrawRect(new Rect2(0, rail, Size.X, 3), new Color("d5d9dc"));
+        // White in both looks, so that dark wheels stand out.
+        DrawRect(new Rect2(Vector2.Zero, Size), Colors.White);
+        DrawRect(new Rect2(0, rail, Size.X, 6), Colors.Black);
+        for (var x = 8f; x < Size.X; x += 24) DrawRect(new Rect2(x, rail + 6, 10, 10), Colors.Black);
+        DrawRect(new Rect2(0, rail + 16, Size.X, 4), Colors.Black);
 
         for (var i = 0; i < _train.Count; i++)
         {
@@ -216,27 +220,31 @@ public partial class TrainStrip(SidePictures pictures) : Control
             if (i == _chosen)
             {
                 var frame = new Rect2(left + 1, rail - VehicleDrawing.Height * _scale - 4, Left(i + 1) - left - 2, VehicleDrawing.Height * _scale + 8);
-                DrawRect(frame, new Color(Choice, 0.15f));
-                DrawRect(frame, Choice, filled: false, width: 2);
+                DrawRect(frame.Grow(-3), Design.Colour.Accent, filled: false, width: 7);
             }
             VehicleDrawing.Draw(this, new Vector2(left, rail), _scale, pictures.Of(carriage), carriage.Turned);
         }
-        if (_gap >= 0) DrawRect(new Rect2(Left(_gap) - 2, rail - VehicleDrawing.Height * _scale, 4, VehicleDrawing.Height * _scale + 4), Choice);
+        if (_gap >= 0) DrawRect(new Rect2(Left(_gap) - 4, rail - VehicleDrawing.Height * _scale, 8, VehicleDrawing.Height * _scale), Design.Colour.Accent);
         if (_train.Count == 0)
-            DrawString(ThemeDB.FallbackFont, new Vector2(Margin, rail - 30), TouchMode.IsOn ? "Tap a vehicle above to put it on the track." : "Click a vehicle above, or drag it onto the track.", modulate: new Color("22282d"));
+            DrawString(Design.SemiBold, new Vector2(Margin, rail - 40), TouchMode.IsOn ? "Tap a vehicle above to put it on the track." : "Click a vehicle above, or drag it onto the track.", fontSize: DesignTheme.ButtonText, modulate: Colors.Black);
     }
 }
 
 /// <summary>Shows above the track which way the train will go.</summary>
 public partial class DirectionArrow : Control
 {
-    public override void _Ready() => CustomMinimumSize = new Vector2(0, 26);
+    public override void _Ready()
+    {
+        CustomMinimumSize = new Vector2(260, 40);
+        SizeFlagsVertical = SizeFlags.ShrinkCenter;
+    }
 
     public override void _Draw()
     {
-        var colour = new Color(0.45f, 0.85f, 0.5f);
-        DrawColoredPolygon([new(8, 13), new(26, 3), new(26, 23)], colour);
-        DrawRect(new Rect2(26, 10, 60, 6), colour);
-        DrawString(ThemeDB.FallbackFont, new Vector2(96, 19), "Direction of travel", modulate: colour);
+        var colour = Design.Colour.Paper == Colors.Black ? Design.Colour.Accent : Design.Colour.Ink;
+        var font = Design.Bold;
+        var middle = Size.Y / 2;
+        DrawString(Design.Icons, new Vector2(0, middle + 10), Glyph.Back, fontSize: 28, modulate: colour);
+        DrawString(font, new Vector2(42, middle + 8), "Direction of travel", fontSize: DesignTheme.Text, modulate: colour);
     }
 }

@@ -92,7 +92,7 @@ before it opens them.
    `packs/<id>/` is one pack. A GitHub Action checks it, a person looks at it and merges it.
 2. Another action runs `Weltgleis.Packs build`. It makes an archive `<id>-<hash>.zip` of each pack and an `index.json` with
    name, area, size and hash of all, and uploads them to the release `packs`.
-3. The game reads the index when it opens a route, after a download and in the "Scenery" menu. It compares the areas with
+3. The game reads the index when it opens a route, after a download and on the "Scenery" page. It compares the areas with
    the line on this computer and downloads the archives that fit and are new. An archive with another hash than the index says
    is thrown away.
 4. A pack that is gone from the index disappears from the computers as well.

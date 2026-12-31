@@ -2,17 +2,18 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 using Weltgleis.Geo;
 
 namespace Weltgleis.Game;
 
 /// <summary>The railway network, of which sections can be downloaded and deleted.</summary>
-public partial class DownloadsPage(Library library, Action back, Action create, Action reload) : Page(library, "Downloads")
+public partial class DownloadsPage(Library library, Action back, Action create, Action scenery, Action reload) : Page(library, "Route Downloads", back)
 {
     private const double LargestArea = 1.6; // degrees from north to south that can be asked for at once
 
-    private static readonly Color Unfinished = new(0.85f, 0.65f, 0);
+    private static readonly Color Unfinished = Design.Amber;
 
     private readonly HashSet<string> _chosen = [];
     private readonly JobBar _job = new();
@@ -22,7 +23,8 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
     private Dictionary<string, SectionInfo> _there = [];
     private Dictionary<long, string> _names = [];
     private Label _hint = null!, _selection = null!, _storage = null!;
-    private Button _download = null!, _delete = null!, _clear = null!, _continue = null!, _area = null!;
+    private IconButton _download = null!;
+    private Button _delete = null!, _clear = null!, _continue = null!, _area = null!;
     private VBoxContainer _list = null!;
     // Does what Shift does with a keyboard.
     private readonly CheckBox _between = new() { Text = "Also take everything in between", FocusMode = FocusModeEnum.None, Visible = TouchMode.IsOn };
@@ -42,8 +44,8 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
         _hint = Text();
         _hint.CustomMinimumSize = new Vector2(100, 78);
         _selection = Text();
-        _download = Button("Download", Download);
-        _delete = DeleteButton("Delete the chosen ones from this computer", () => Delete(_chosen.Where(_there.ContainsKey).ToList()));
+        _download = Button(Glyph.Download, "Download", Download, DesignTheme.Primary);
+        _delete = DeleteButton("Delete the chosen ones", () => Delete(_chosen.Where(_there.ContainsKey).ToList()));
         _clear = Button("Choose nothing", () =>
         {
             _chosen.Clear();
@@ -51,13 +53,17 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
             Update();
         });
         _continue = Button("Continue the unfinished download", () => Start());
+        _continue.ThemeTypeVariation = DesignTheme.Solid;
         _area = Button("Load the railways of this area", LoadArea);
         _storage = Text();
         foreach (var control in new Control[] { _hint, _between, _selection, _download, _delete, _clear, _job, _continue, new HSeparator(),
-            new Label { Text = "On this computer" } }) Column.AddChild(control);
+            new Label { Text = "On this computer", ThemeTypeVariation = DesignTheme.Heading } }) Column.AddChild(control);
         _list = AddList();
-        foreach (var control in new Control[] { _storage, new HSeparator(), _area, Button("Route Creator", create), Button("Back", back) })
-            Column.AddChild(control);
+        _storage.ThemeTypeVariation = DesignTheme.Note;
+        foreach (var control in new Control[] { _storage, _area }) Column.AddChild(control);
+        Corner.AddThemeConstantOverride("separation", 16);
+        Corner.AddChild(Button(Glyph.Tree, "Scenery from others", scenery));
+        Corner.AddChild(Button(Glyph.Route, "Route Creator", create));
 
         _job.Finished += _ =>
         {
@@ -105,6 +111,8 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
         _selection.Visible = _clear.Visible = chosen.Count > 0;
         _download.Visible = missing.Count > 0;
         _download.Text = $"Download {missing.Sum(s => s.Length) / 1000:0} km (about {missing.Sum(SectionDownloader.Estimate) / 1e6:0} MB)";
+        // Again, now that the text is another one.
+        _download.Glyph = Glyph.Download;
         _delete.Visible = chosen.Any(s => _there.ContainsKey(s.Id));
         Map.QueueRedraw();
     }

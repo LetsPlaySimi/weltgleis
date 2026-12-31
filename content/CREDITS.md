@@ -28,3 +28,7 @@ no manufacturer names and no logos.
 | ../game/assets/sky/evening_4k.hdr | Greg Zaal, Jarod Guest (Poly Haven) | https://polyhaven.com/a/kloppenheim_06_puresky | CC0 1.0 | none |
 | ../game/assets/sky/overcast_4k.hdr | Sergej Majboroda, Jarod Guest (Poly Haven) | https://polyhaven.com/a/overcast_soil_puresky | CC0 1.0 | none |
 | ../game/icon.png, icon_ios.png, splash.png | Weltgleis contributors | own work, the logo of the project | CC BY-SA 4.0 | |
+| ../game/assets/fonts/Barlow*.otf | The Barlow Project Authors (Jeremy Tribby) | https://github.com/jpt/barlow | SIL OFL 1.1, see game/assets/fonts/LICENSE.txt | none |
+| ../game/assets/fonts/FontAwesome7Free-Solid.otf | Fonticons, Inc. | https://fontawesome.com | icons CC BY 4.0, font file SIL OFL 1.1 | none |
+| ../game/assets/menu/background.jpg | Weltgleis contributors | own work, the scene game/scenes/MenuScene.tscn with the vehicles of https://github.com/LetsPlaySimi/weltgleis-trains, see docs/menu-picture.md | CC BY-SA 4.0 | |
+| ../game/assets/menu/logo.png | Weltgleis contributors | own work, the logo of the project | CC BY-SA 4.0 | scaled down |

@@ -89,7 +89,7 @@ In the user folder of the game (`~/.local/share/godot/app_userdata/Weltgleis` on
 ## Scenery
 
 What others have built by hand along a line comes by itself: when a route is opened, after downloading a section and
-after making a route. Without a connection the game uses what is there. "Scenery" in the main menu shows all packs and
+after making a route. Without a connection the game uses what is there. "Route Downloads", then "Scenery from others" shows all packs and
 switches single ones off.
 
 ## The servers and their rules
@@ -117,7 +117,7 @@ in the user folder; `{z}`, `{x}` and `{y}` stand for the tile:
 
 The servers see your IP address and the area you look at, as with any map in a browser. Nothing else is sent.
 GitHub sees which packs you download, but not your route: the game reads the list of all packs and compares it itself.
-"Scenery" in the main menu can switch the automatic download off.
+The "Scenery" page behind "Route Downloads" can switch the automatic download off.
 
 ## Attribution
 

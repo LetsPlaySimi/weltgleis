@@ -146,6 +146,6 @@ With a model there is no `paint`.
 2. Another action runs `Weltgleis.Packs build-trains`. It makes an archive of each vehicle with its model (`<vehicle>-<hash>.zip`)
    and of each livery (`<vehicle>.<livery>-<hash>.zip`), puts the pictures from the left beside them, writes an `index.json`, and uploads
    all of it to the release `trains`.
-3. "Vehicles" in the main menu reads the index and shows everything in it with a picture. A livery is downloaded together with
+3. "Train Downloads" in the main menu reads the index and shows everything in it with a picture. A livery is downloaded together with
    its vehicle, unless that is there already. Archives with another hash than in the index are thrown away.
 4. Opening the page also updates what is on the computer, and deletes what is gone from the index.

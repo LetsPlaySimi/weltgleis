@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Weltgleis.Core.Cabin;
+using Weltgleis.Core.Interface;
 using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
@@ -16,6 +17,7 @@ namespace Weltgleis.Core;
 /// </summary>
 [JsonSerializable(typeof(CabDefinition))]
 [JsonSerializable(typeof(GraphicsSettings))]
+[JsonSerializable(typeof(InterfaceSettings))]
 [JsonSerializable(typeof(LookStyle))]
 [JsonSerializable(typeof(NetworkData))]
 [JsonSerializable(typeof(NetworkOverrides))]

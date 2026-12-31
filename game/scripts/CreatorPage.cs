@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Packs;
@@ -9,7 +10,7 @@ using Weltgleis.Geo.Packs;
 namespace Weltgleis.Game;
 
 /// <summary>Makes routes over the downloaded sections: the stations in the order in which the train passes them.</summary>
-public partial class CreatorPage(Library library, Action back, Action<string, string> drive) : Page(library, "Route Creator")
+public partial class CreatorPage(Library library, Action back, Action<string, string> drive) : Page(library, "Route Creator", back)
 {
     private readonly List<NetworkStation> _stops = [];
     private readonly JobBar _job = new();
@@ -19,22 +20,21 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
     private Label _hint = null!;
     private VBoxContainer _chosen = null!, _found = null!;
     private LineEdit _search = null!;
-    private Button _create = null!, _drive = null!;
+    private IconButton _create = null!, _drive = null!;
 
-    protected override RailMap CreateMap() => new(Library.Tiles, PanelWidth) { PicksStations = true };
+    protected override RailMap CreateMap() => new(Library.Tiles) { PicksStations = true };
 
     protected override void Fill()
     {
         _hint = Text();
         _chosen = new VBoxContainer();
-        _create = Button("Create the route", Create);
-        _drive = Button("Drive it now", () => drive(_made!.Id, _made.Name));
+        _chosen.AddThemeConstantOverride("separation", 6);
+        _create = Button(Glyph.Plus, "Create the route", Create, DesignTheme.Primary);
+        _drive = Button(Glyph.Play, "Drive it now", () => drive(_made!.Id, _made.Name), DesignTheme.Solid);
         _search = new LineEdit { PlaceholderText = "Find a station", ClearButtonEnabled = true };
         _search.TextChanged += _ => ListStations();
-        foreach (var control in new Control[] { _hint, _chosen, _create, _job, _drive, new HSeparator(), _search }) Column.AddChild(control);
+        foreach (var control in new Control[] { _hint, _chosen, _create, _job, _drive, _search }) Column.AddChild(control);
         _found = AddList();
-        Column.AddChild(new HSeparator());
-        Column.AddChild(Button("Back", back));
 
         _job.Finished += _ => Update();
         Map.StationClicked += Add;
@@ -75,17 +75,14 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
         {
             var at = i;
             var what = i == 0 ? "from" : i == _stops.Count - 1 ? "to" : "via";
-            var name = Text($"{i + 1}.  {what}  {_stops[i].Name}");
-            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var row = new HBoxContainer();
-            row.AddChild(name);
-            row.AddChild(Button("Remove", () =>
+            var remove = Button(Glyph.Cross, "", () =>
             {
                 _stops.RemoveAt(at);
                 _made = null;
                 Update();
-            }));
-            _chosen.AddChild(row);
+            }, DesignTheme.Small);
+            remove.TooltipText = "Remove";
+            _chosen.AddChild(new StopRow(i + 1, what, _stops[i].Name, i == 0, i == _stops.Count - 1, remove));
         }
 
         var ids = _stops.Select(s => s.Id).ToList();
@@ -95,7 +92,7 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
         _way = way?.ToHashSet() ?? [];
         _create.Visible = _stops.Count > 1 && way is not null;
         _create.Text = $"Create the route (at most {length / 1000:0} km)";
-        _hint.Text = _network.Sections.Length == 0 ? "Nothing is downloaded yet. Choose some sections under Downloads first."
+        _hint.Text = _network.Sections.Length == 0 ? "Nothing is downloaded yet. Choose some sections under Route Downloads first."
             : way is null && direct is not null ? "The train would have to change direction on this way, which is not possible yet."
             : way is null ? "These stations are not connected by what you have downloaded. Download the missing sections first."
             : _stops.Count < 2 ? $"{TouchMode.Click} the stations in the order in which you want to pass them: start, anything on the way, destination."
@@ -110,7 +107,12 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
         Clear(_found);
         var matches = _network.Stations.Where(s => s.Name.Contains(_search.Text, StringComparison.CurrentCultureIgnoreCase))
             .OrderBy(s => s.Name, StringComparer.CurrentCulture);
-        foreach (var station in matches.Take(100)) _found.AddChild(Row(Button(station.Name, () => Add(station))));
+        foreach (var station in matches.Take(100))
+        {
+            var row = new PickRow(station.Name);
+            row.Pressed += () => Add(station);
+            _found.AddChild(row);
+        }
     }
 
     private void Create()
