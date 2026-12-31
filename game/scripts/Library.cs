@@ -10,6 +10,7 @@ using Weltgleis.Core.Cabin;
 using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
+using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
@@ -108,6 +109,9 @@ public sealed class Library
 
     /// <summary>Everything that a train can be made of: the downloaded vehicles, and the plain ones that come with the game.</summary>
     public IReadOnlyList<StockVehicle> Stock() => [.. Trains.Vehicles(problem => GD.PushWarning(problem)), .. TestVehicles.Value];
+
+    /// <summary>What the signs of the train say. "--line" and "--destination" replace it for one start.</summary>
+    public TrainService Service => new TrainService(Main.Option("--line") ?? Trains.Service.Line, Main.Option("--destination") ?? Trains.Service.Destination).Tidy();
 
     /// <summary>The vehicles of a planned train, without those that are not on this computer any more.</summary>
     public IReadOnlyList<Carriage> Find(IReadOnlyList<PlannedVehicle> plan)

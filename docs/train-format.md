@@ -100,6 +100,37 @@ and place, and normals that point outwards. The faces of the buffers have to lie
 
 `-- --wear 0.8` starts the game with all vehicles in one state, to look at a new model. Players can switch dirt and wear off in the settings.
 
+## Signs
+
+A vehicle can have signs on the outside that say where the train goes, such as "RE6 Westerland (Sylt)". The player writes the line, and maybe
+another destination than the last station, below the train in the train builder. `-- --line RE6 --destination Husum` does the same for one start.
+
+In the model, each sign is an object of its own in the body: `sign_front`, `sign_rear`, `sign_side` or another name that begins with `sign_`.
+Copies with the number that Blender adds (`sign_side.001`) show the same. It is only the lit area without its frame, flat or gently bent,
+at least 1 mm away from everything else. Its UV map covers the whole picture, 0 to 1 in both directions, upright and readable for somebody
+who stands outside, on both sides of the vehicle. Give it a dark material of its own: that is what is seen while a sign is off.
+
+`vehicle.json` says what is on them:
+
+```json
+"signs": [
+  { "part": "sign_front", "size": [160, 20], "dots": true, "colour": "#ffb020",
+    "texts": [
+      { "at": [2, 16], "text": "{train.line}", "size": 16 },
+      { "at": [44, 16], "text": "{train.destination}", "size": 16, "width": 114 }
+    ] },
+  { "part": "sign_side", "size": [512, 128], "background": "#10205a",
+    "texts": [{ "at": [20, 80], "text": "{train.line}  {train.destination}", "size": 56, "width": 472 }] }
+]
+```
+
+- `size` is in pixels, in the proportions of the part, at most 2048. With `"dots": true` every pixel is a light of its own, as on an LED sign.
+  Then use as many as the real one has, at most 512.
+- `texts` have `at` (on the line that the letters stand on), `text`, `size`, `align`, `colour` and `when` like those on the
+  [screens in the cab](cab-format.md#screens), and can use the same variables and formulas. A text that is longer than `width` is made smaller until it fits.
+- `colour` (`#ffffff`) holds for all texts that have none of their own, `background` is `#000000` if left out.
+- `sign_front` and `sign_rear` stay dark where another vehicle is coupled to that end.
+
 ## Vehicles without a model yet
 
 As a stand-in, a vehicle may have no `model.glb`. Then every `livery.json` has a `paint`, and the game draws a box in these

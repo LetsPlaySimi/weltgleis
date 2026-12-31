@@ -52,6 +52,7 @@ public static class WorldVariables
         var registry = new VariableRegistry();
         TrainVariables.Register(registry, train);
         RouteVariables.Register(registry, line, train);
+        new TrainService().Register(registry, () => line.StationNear(line.Destination));
         var rules = new SignalRules { Format = SignalRules.CurrentFormat, Name = "Example", SlowSpeedKmh = 40, DigitUnitKmh = 10, Types = [] };
         SignalVariables.Register(registry, new Interlocking(line, rules), train);
         CrossingVariables.Register(registry, new LevelCrossings(line), train);

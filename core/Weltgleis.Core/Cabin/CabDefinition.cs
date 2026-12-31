@@ -235,7 +235,10 @@ public sealed partial record CabDefinition
     public static bool IsPicture(string path) => PicturePattern().IsMatch(path);
 
     /// <summary>Whether an object of a model is the part with this name. The second cab usually has copies with a number behind the name.</summary>
-    public static bool IsPart(string node, string part) => node == part || CopyPattern().Replace(node, "") == part;
+    public static bool IsPart(string node, string part) => node == part || PartOf(node) == part;
+
+    /// <summary>The name of a part without the number that marks a copy.</summary>
+    public static string PartOf(string node) => CopyPattern().Replace(node, "");
 
     /// <param name="strict">Refuses what this version does not know. The game itself skips it.</param>
     public static CabDefinition FromJson(string json, bool strict = false)

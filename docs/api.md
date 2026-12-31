@@ -35,6 +35,9 @@ and `train.dynamic_brake_force` are the sums over all locomotives.
 
 `train.traction_force_max` and `train.dynamic_brake_force_max` are what the drives can reach at most, for bars on a display.
 
+`train.line` and `train.destination` are what the [signs on the train](train-format.md#signs) say. The destination is the last station of the route
+unless the player has written something else.
+
 `track.station.next.*` is the next station on the route, `track.stop.*` the destination (`name` and `distance`). Without a next
 station its name is empty and its distance -1.
 `world.time_of_day` is in seconds since midnight. The cab of the vehicle adds the page of each screen (`cab.screen.<id>.page`) and what

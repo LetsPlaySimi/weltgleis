@@ -23,6 +23,7 @@ public partial class TrainView : Node3D
     private readonly TrainSimulation _train;
     private readonly ILine _track;
     private readonly List<Unit> _units = [];
+    private readonly SignView _signs;
     private CabView _cab = null!;
     private Node3D? _plainCab;
     private bool _hasOwnCab;
@@ -37,6 +38,7 @@ public partial class TrainView : Node3D
         var steel = Draw.Material(new Color(0.12f, 0.12f, 0.13f), 0.5f);
         var mark = Draw.Material(new Color(0.9f, 0.9f, 0.9f));
 
+        AddChild(_signs = new SignView(registry));
         Node3D? leadModel = null;
         var coats = new List<Action>();
         for (var i = 0; i < train.Vehicles.Count; i++)
@@ -53,7 +55,11 @@ public partial class TrainView : Node3D
             body.AddChild(shell);
             var parts = models.Make(carriage);
             if (i == 0) leadModel = parts?.Body;
-            if (parts is not null) shell.AddChild(parts.Body);
+            if (parts is not null)
+            {
+                shell.AddChild(parts.Body);
+                _signs.Light(parts.Body, carriage, i, train.Vehicles.Count);
+            }
             else AddShell(shell, length, vehicle.Definition.Cabs, carriage.Vehicle.Info.Kind, carriage.Livery.Info.Paint ?? new() { Body = "#9aa0a5", Roof = "#7d8387" });
             if (parts is null && vehicle.Definition.Drive is { NeedsCatenary: true }) AddPantograph(shell, length, steel);
             var unit = new Unit(vehicle, body, bogies, wheelsets, parts?.Bogies is not null);
@@ -150,6 +156,7 @@ public partial class TrainView : Node3D
         }
 
         _cab.Update(delta);
+        _signs.Update(delta);
     }
 
     /// <summary>A box with the bands and the writing of the livery, and dark glass where the windows are.</summary>

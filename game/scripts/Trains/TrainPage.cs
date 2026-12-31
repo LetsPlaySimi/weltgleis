@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Units;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Trains;
@@ -20,6 +21,8 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
     private readonly Label _route = Text(), _facts = Text(), _problem = Text(), _name = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly HFlowContainer _stock = new() { SizeFlagsHorizontal = SizeFlags.ExpandFill };
     private readonly OptionButton _livery = new() { FocusMode = FocusModeEnum.None };
+    private readonly LineEdit _line = new() { PlaceholderText = "for example RE6", MaxLength = TrainService.LongestLine, CustomMinimumSize = new Vector2(150, 0) };
+    private readonly LineEdit _destination = new() { PlaceholderText = "the last station", MaxLength = TrainService.LongestDestination, CustomMinimumSize = new Vector2(320, 0) };
     private readonly List<Button> _edits = [];
     private Button _drive = null!;
     private VehicleKind? _kind;
@@ -74,6 +77,13 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         Column.AddChild(scroll);
         _strip.Changed += Refresh;
 
+        var signs = new HBoxContainer { TooltipText = "Only some vehicles have signs that can show it." };
+        signs.AddChild(new Label { Text = "Signs on the train:  Line" });
+        signs.AddChild(_line);
+        signs.AddChild(new Label { Text = "  Destination" });
+        signs.AddChild(_destination);
+        Column.AddChild(signs);
+
         Column.AddChild(_facts);
         _problem.AddThemeColorOverride("font_color", new Color(1, 0.7f, 0.25f));
         Column.AddChild(_problem);
@@ -84,6 +94,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         _drive = Button("Drive", () =>
         {
             Library.Trains.Plan = _strip.Train.Select(c => c.Planned).ToArray();
+            Library.Trains.Service = new(_line.Text, _destination.Text);
             drive(_strip.Train.ToArray());
         });
         _drive.CustomMinimumSize = new Vector2(200, 44);
@@ -121,6 +132,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         var train = Library.Find(plan);
         _lost = plan.Count - train.Count;
         _strip.Show(train);
+        (_line.Text, _destination.Text) = Library.Trains.Service;
         TakePictures();
     }
 
