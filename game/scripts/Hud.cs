@@ -5,6 +5,7 @@ using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Variables;
+using Weltgleis.Game.Touch;
 
 namespace Weltgleis.Game;
 
@@ -26,8 +27,25 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         Backspace restart   H hide help   Esc pause and main menu
         """;
 
+    private const string TouchHelp = """
+        One finger looks around, two come closer or go further away.
+        Camera changes between outside and the cab.
+
+        In the cab the levers, buttons and screens work with the
+        fingers, several at once. The desk with levers for the
+        thumbs can be shown there as well.
+
+        To drive off: turn the key on, choose Forward, release the
+        parking brake and the train brake, and give some power.
+        The AFB keeps a speed by itself. Signal clears the next
+        signal or puts it back to stop.
+
+        Map shows the line; a tap on a track makes it the destination.
+        Menu stops the time. Another train and a new start are there.
+        """;
+
     private readonly Label _values = new() { Position = new Vector2(16, 12) };
-    private readonly Label _help = new() { Text = Help };
+    private readonly Label _help = new() { Text = TouchMode.IsOn ? TouchHelp : Help };
 
     public string Address { get; set; } = "";
 
@@ -37,15 +55,31 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         foreach (var label in new[] { _values, _help })
         {
             label.AddThemeFontOverride("font", font);
-            label.AddThemeFontSizeOverride("font_size", 17);
+            label.AddThemeFontSizeOverride("font_size", TouchMode.IsOn ? 14 : 17);
             label.AddThemeColorOverride("font_outline_color", Colors.Black);
             label.AddThemeConstantOverride("outline_size", 5);
             AddChild(label);
         }
-        _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
+        if (!TouchMode.IsOn)
+        {
+            _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.Minsize, 16);
+            return;
+        }
+        // In the middle, because the desk is below.
+        _help.AddThemeFontSizeOverride("font_size", 17);
+        _help.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color(0.05f, 0.06f, 0.08f, 0.9f), ContentMarginLeft = 20, ContentMarginRight = 20, ContentMarginTop = 16, ContentMarginBottom = 16 });
+        _help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center, Control.LayoutPresetMode.Minsize);
+        _help.Visible = false;
+        var margins = TouchMode.Margins(GetWindow());
+        _values.Position += new Vector2(margins.Left, margins.Top);
     }
 
     public void ToggleHelp() => _help.Visible = !_help.Visible;
+
+    public void ToggleValues() => _values.Visible = !_values.Visible;
+
+    // Which key helps. A tablet has none.
+    private static string Hint(string key) => TouchMode.IsOn ? "" : $" ({key})";
 
     private string LineText(Func<string, double> value)
     {
@@ -72,12 +106,12 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     /// <summary>Says why nothing happens when the driver asks for traction in vain.</summary>
     private string NoTraction() => train.Controls.CombinedLever <= 0 ? "" : train.TractionLock switch
     {
-        TractionLock.NoCatenary => "   NO TRACTION: no overhead line here (V = other train)",
-        TractionLock.NoKey => "   NO TRACTION: the key is not turned (K)",
-        TractionLock.ParkingBrake => "   NO TRACTION: parking brake (P)",
-        TractionLock.TrainBrake => "   NO TRACTION: train brake applied (A)",
-        TractionLock.NeutralDirection => "   NO TRACTION: direction neutral (PageUp)",
-        TractionLock.NoDrive => "   NO TRACTION: no locomotive (V = other train)",
+        TractionLock.NoCatenary => $"   NO TRACTION: no overhead line here{Hint("V = other train")}",
+        TractionLock.NoKey => $"   NO TRACTION: the key is not turned{Hint("K")}",
+        TractionLock.ParkingBrake => $"   NO TRACTION: parking brake{Hint("P")}",
+        TractionLock.TrainBrake => $"   NO TRACTION: train brake applied{Hint("A")}",
+        TractionLock.NeutralDirection => $"   NO TRACTION: direction neutral{Hint("PageUp")}",
+        TractionLock.NoDrive => $"   NO TRACTION: no locomotive{Hint("V = other train")}",
         _ => "",
     };
 

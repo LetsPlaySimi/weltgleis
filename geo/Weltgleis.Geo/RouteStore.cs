@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
+using Weltgleis.Core;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Terrain;
 
@@ -14,7 +15,7 @@ public sealed record RouteInfo(string Id, string Name, double Length, string Att
 public sealed class RouteStore(string folder)
 {
     private const string InfoEnd = ".info.json";
-    private static readonly JsonSerializerOptions Options = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    private static readonly JsonSerializerOptions Options = new() { TypeInfoResolver = GeoJson.Default, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     public IReadOnlyList<RouteInfo> List() => !Directory.Exists(folder) ? [] : Directory.GetFiles(folder, "*" + InfoEnd)
         .Select(Read<RouteInfo>).OfType<RouteInfo>().Where(i => File.Exists(NetworkFile(i.Id)) && File.Exists(TerrainFile(i.Id)))
@@ -52,7 +53,7 @@ public sealed class RouteStore(string folder)
         using (var stream = File.Create(TerrainFile(info.Id))) terrain.Write(stream);
         using (var stream = File.Create(SceneryFile(info.Id))) scenery.Write(stream);
         File.WriteAllText(NetworkFile(info.Id), network.ToJson());
-        File.WriteAllText(InfoFile(info.Id), JsonSerializer.Serialize(info, Options));
+        File.WriteAllText(InfoFile(info.Id), JsonSerializer.Serialize(info, Options.Of<RouteInfo>()));
         return info;
     }
 
@@ -97,7 +98,7 @@ public sealed class RouteStore(string folder)
     {
         try
         {
-            return JsonSerializer.Deserialize<T>(File.ReadAllText(file), Options);
+            return JsonSerializer.Deserialize(File.ReadAllText(file), Options.Of<T>());
         }
         catch (Exception e) when (e is JsonException or IOException)
         {

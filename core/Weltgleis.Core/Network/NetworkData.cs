@@ -124,6 +124,7 @@ public sealed record NetworkData
 
     private static readonly JsonSerializerOptions Options = new()
     {
+        TypeInfoResolver = CoreJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -131,11 +132,11 @@ public sealed record NetworkData
 
     public static NetworkData FromJson(string json)
     {
-        var data = JsonSerializer.Deserialize<NetworkData>(json, Options) ?? throw new JsonException("Empty route file.");
+        var data = JsonSerializer.Deserialize(json, Options.Of<NetworkData>()) ?? throw new JsonException("Empty route file.");
         return data.Format == CurrentFormat ? data : throw new JsonException($"Unsupported route format {data.Format}.");
     }
 
-    public string ToJson() => JsonSerializer.Serialize(this, Options);
+    public string ToJson() => JsonSerializer.Serialize(this, Options.Of<NetworkData>());
 
     /// <summary>Applies a layer of corrections on top. Later layers win.</summary>
     public NetworkData Apply(NetworkOverrides overrides) => this with
@@ -198,6 +199,7 @@ public sealed record NetworkOverrides
 
     private static readonly JsonSerializerOptions Options = new()
     {
+        TypeInfoResolver = CoreJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
@@ -205,5 +207,5 @@ public sealed record NetworkOverrides
     };
 
     public static NetworkOverrides FromJson(string json) =>
-        JsonSerializer.Deserialize<NetworkOverrides>(json, Options) ?? new();
+        JsonSerializer.Deserialize(json, Options.Of<NetworkOverrides>()) ?? new();
 }

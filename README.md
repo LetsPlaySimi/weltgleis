@@ -13,7 +13,7 @@ test train.
   Germany comes first; the design works worldwide.
 - Community packs to improve stations and lines by hand, made and downloaded inside the game.
 - A local API for every value and control, for example to run a cab display on a tablet.
-- Windows, Linux and macOS.
+- Windows, Linux and macOS, and an experimental build [for the iPad](docs/ipad.md).
 
 ## Development
 

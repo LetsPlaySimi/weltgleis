@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Weltgleis.Core;
 using System.Text.Json.Serialization;
 
 namespace Weltgleis.Geo;
@@ -32,11 +33,14 @@ public sealed record ServiceAddresses
     public string GitHubClient { get; init; } = "";
 
     public static ServiceAddresses FromJson(string json) =>
-        JsonSerializer.Deserialize<ServiceAddresses>(json, new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            ReadCommentHandling = JsonCommentHandling.Skip,
-            AllowTrailingCommas = true,
-            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        }) ?? new();
+        JsonSerializer.Deserialize(json, Options.Of<ServiceAddresses>()) ?? new();
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        TypeInfoResolver = GeoJson.Default,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        ReadCommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
 }

@@ -138,6 +138,10 @@ public sealed class VehicleModels
         return texture;
     }
 
+    // The export templates of Godot cannot compress, so an exported game keeps its textures as they are. Under the renderer
+    // "Compatibility" the compressor of the editor makes Godot 4.8 crash.
+    private static readonly bool CanCompress = OS.HasFeature("editor") && RenderingServer.GetCurrentRenderingMethod() != "gl_compatibility";
+
     /// <summary>As large as the settings allow, with smaller versions for the distance, and in a quarter of the memory where possible.</summary>
     private static Image Fit(Image image, Image.CompressSource kind)
     {
@@ -146,7 +150,7 @@ public sealed class VehicleModels
         for (var i = 0; i < Models.Materials.Halvings && Math.Min(image.GetWidth(), image.GetHeight()) > 256; i++) image.Resize(image.GetWidth() / 2, image.GetHeight() / 2, Image.Interpolation.Lanczos);
         image.GenerateMipmaps(renormalize: kind == Image.CompressSource.Normal);
         // Blocks of 4 x 4 pixels.
-        if (image.GetWidth() % 4 == 0 && image.GetHeight() % 4 == 0)
+        if (CanCompress && image.GetWidth() % 4 == 0 && image.GetHeight() % 4 == 0)
         {
             var small = (Image)image.Duplicate();
             if (small.Compress(Image.CompressMode.S3Tc, kind) == Error.Ok) return small;

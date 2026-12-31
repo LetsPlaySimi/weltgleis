@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Weltgleis.Core;
 using Weltgleis.Core.Network;
 
 namespace Weltgleis.Geo.Packs;
@@ -34,7 +35,7 @@ public sealed class PackStore(string folder, string own)
     public PackSettings Settings
     {
         get => Read<PackSettings>(Path.Combine(folder, SettingsName)) ?? new();
-        set => Write(Path.Combine(folder, SettingsName), JsonSerializer.Serialize(value, PackJson.Indented));
+        set => Write(Path.Combine(folder, SettingsName), JsonSerializer.Serialize(value, PackJson.Indented.Of<PackSettings>()));
     }
 
     /// <summary>The index as it was last seen.</summary>
@@ -106,7 +107,7 @@ public sealed class PackStore(string folder, string own)
             PackArchive.Extract(archive, fresh, entry.Hash);
             Remove(entry.Id);
             Directory.Move(fresh, FolderOf(entry.Id));
-            Write(Path.Combine(folder, entry.Id + ".json"), JsonSerializer.Serialize(entry, PackJson.Indented));
+            Write(Path.Combine(folder, entry.Id + ".json"), JsonSerializer.Serialize(entry, PackJson.Indented.Of<PackEntry>()));
         }
         finally
         {
@@ -250,7 +251,7 @@ public sealed class PackStore(string folder, string own)
     {
         try
         {
-            return File.Exists(file) ? JsonSerializer.Deserialize<T>(File.ReadAllText(file), PackJson.Compact) : null;
+            return File.Exists(file) ? JsonSerializer.Deserialize(File.ReadAllText(file), PackJson.Compact.Of<T>()) : null;
         }
         catch (Exception e) when (e is JsonException or IOException)
         {

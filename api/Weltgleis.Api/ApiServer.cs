@@ -5,6 +5,7 @@ using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Weltgleis.Core.Variables;
 
 namespace Weltgleis.Api;
@@ -15,16 +16,23 @@ namespace Weltgleis.Api;
 /// publishes a snapshot. Network threads only ever see snapshots. A small own server is used because
 /// HttpListener needs administrator rights on Windows to be reachable from the network.
 /// </summary>
-public sealed class ApiServer : IDisposable
+public sealed partial class ApiServer : IDisposable
 {
     private const int MaxRequestBytes = 8192;
     private const int MaxConnections = 16;
     private const int MaxWrongCodes = 20;
 
-    private sealed record Entry(string Name, string Kind, string Unit, bool Writable, object Value, double? Min, double? Max);
+    internal sealed record Entry(string Name, string Kind, string Unit, bool Writable, object Value, double? Min, double? Max);
+    internal sealed record Values([property: JsonPropertyName("values")] Dictionary<string, object> All);
     private sealed record Write(string Name, double Value, TaskCompletionSource<bool> Done);
 
-    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+    // Values are numbers or texts, see CoreJson for why they are listed.
+    [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+    [JsonSerializable(typeof(Entry[]))]
+    [JsonSerializable(typeof(Values))]
+    [JsonSerializable(typeof(double))]
+    [JsonSerializable(typeof(string))]
+    private sealed partial class Json : JsonSerializerContext;
 
     private readonly VariableRegistry _registry;
     private readonly TcpListener _listener;
@@ -184,7 +192,7 @@ public sealed class ApiServer : IDisposable
         }
         else if (request is { Method: "GET", Path: variables })
         {
-            await RespondAsync(stream, "200 OK", "application/json", JsonSerializer.Serialize(_snapshot, Json), token);
+            await RespondAsync(stream, "200 OK", "application/json", JsonSerializer.Serialize(_snapshot, Json.Default.EntryArray), token);
         }
         else if (request.Method == "POST" && request.Path.StartsWith(variables + "/", StringComparison.Ordinal))
         {
@@ -262,7 +270,7 @@ public sealed class ApiServer : IDisposable
         while (!token.IsCancellationRequested)
         {
             var values = _snapshot.ToDictionary(e => e.Name, e => e.Value);
-            await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new { values }), WebSocketMessageType.Text, true, token);
+            await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new Values(values), Json.Default.Values), WebSocketMessageType.Text, true, token);
             await Task.Delay(100, token);
         }
     }

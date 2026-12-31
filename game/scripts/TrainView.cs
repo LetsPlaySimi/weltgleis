@@ -219,6 +219,12 @@ public partial class TrainView : Node3D
 
     public bool IsLeverAt(Vector2 mouse) => _cab.IsLeverAt(mouse);
 
+    /// <summary>What a finger takes hold of in the cab, see <see cref="CabView.Take"/>.</summary>
+    public Touch.IHeld? Take(Vector2 finger) => _cab.Take(finger);
+
+    /// <summary>See <see cref="CabView.PlaceOf"/>.</summary>
+    public Vector2? PlaceOf(string variable, bool press) => _cab.PlaceOf(variable, press);
+
     /// <summary>The cab of the model at the end that is in front, or a plain one for vehicles without.</summary>
     private void BuildCab(Carriage leader, Node3D? body, VariableRegistry registry)
     {

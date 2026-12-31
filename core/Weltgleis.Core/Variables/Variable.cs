@@ -29,6 +29,8 @@ public sealed class Variable
     public double Minimum { get; }
     public double Maximum { get; }
     public bool IsWritable => _write is not null;
+    /// <summary>Whether it can be written now, or is locked.</summary>
+    public bool CanWrite => _write is not null && _unlocked?.Invoke() != false;
     public double Value => _read();
     /// <summary>What a text says, or null for everything else.</summary>
     public string? Text => _text?.Invoke();
@@ -36,7 +38,7 @@ public sealed class Variable
     /// <summary>Writes a value, limited to the valid range. Returns false if it cannot be written or is locked.</summary>
     public bool TryWrite(double value)
     {
-        if (_write is null || !double.IsFinite(value) || _unlocked?.Invoke() == false) return false;
+        if (_write is null || !double.IsFinite(value) || !CanWrite) return false;
         value = Math.Clamp(value, Minimum, Maximum);
         if (Kind != VariableKind.Number) value = Math.Round(value);
         _write(value);

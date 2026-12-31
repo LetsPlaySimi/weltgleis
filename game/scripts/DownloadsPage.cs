@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Game.Touch;
 using Weltgleis.Geo;
 
 namespace Weltgleis.Game;
@@ -23,6 +24,8 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
     private Label _hint = null!, _selection = null!, _storage = null!;
     private Button _download = null!, _delete = null!, _clear = null!, _continue = null!, _area = null!;
     private VBoxContainer _list = null!;
+    // Does what Shift does with a keyboard.
+    private readonly CheckBox _between = new() { Text = "Also take everything in between", FocusMode = FocusModeEnum.None, Visible = TouchMode.IsOn };
 
     /// <summary>All that is known of the network. Arrives a moment after the start.</summary>
     public RailNetwork Overview
@@ -50,7 +53,7 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
         _continue = Button("Continue the unfinished download", () => Start());
         _area = Button("Load the railways of this area", LoadArea);
         _storage = Text();
-        foreach (var control in new Control[] { _hint, _selection, _download, _delete, _clear, _job, _continue, new HSeparator(),
+        foreach (var control in new Control[] { _hint, _between, _selection, _download, _delete, _clear, _job, _continue, new HSeparator(),
             new Label { Text = "On this computer" } }) Column.AddChild(control);
         _list = AddList();
         foreach (var control in new Control[] { _storage, new HSeparator(), _area, Button("Route Creator", create), Button("Back", back) })
@@ -61,7 +64,7 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
             _chosen.RemoveWhere(id => Library.Sections.List().Any(i => i.Complete && i.Section.Id == id));
             Refresh();
         };
-        Map.SectionClicked += Choose;
+        Map.SectionClicked += (section, shift) => Choose(section, shift || _between.ButtonPressed);
         Map.Style = section => _chosen.Contains(section.Id) ? new(Chosen, 7)
             : _there.TryGetValue(section.Id, out var info) ? new(info.Complete ? Downloaded : Unfinished, 5)
             : new(ColourOf(section), 2.5f);
@@ -110,7 +113,7 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
     {
         _hint.Text = Map.Pointed is { } section
             ? $"{Describe(section)}\n{section.Length / 1000:0.0} km, {(section.Electrified ? "with overhead line" : "without overhead line: diesel")}"
-            : "Click a section of the network to choose it. Shift + click also takes everything in between. Green is on this computer, brown has no overhead line.";
+            : $"{TouchMode.Click} a section of the network to choose it. {(TouchMode.IsOn ? "" : "Shift + click also takes everything in between. ")}Green is downloaded, brown has no overhead line.";
         var busy = Job.IsBusy;
         _download.Disabled = _delete.Disabled = _continue.Disabled = busy;
         foreach (var row in _list.GetChildren().OfType<HBoxContainer>()) row.GetChild<Button>(1).Disabled = busy;

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using Weltgleis.Game.Touch;
 using Weltgleis.Geo;
 
 namespace Weltgleis.Game;
@@ -18,7 +19,7 @@ public partial class RailMap : Control
 {
     private const int KeptTextures = 400;
     private const double Retry = 3;                                             // s
-    private const float Reach = 10;                                             // pixels from a line or station that still count
+    private static readonly float Reach = TouchMode.IsOn ? 20 : 10;             // pixels from a line or station that still count
     private const double AllStations = 11.5, Junctions = 9;                     // zoom from which names are shown
 
     /// <summary>How to draw a section, or null to leave it out.</summary>
@@ -46,6 +47,8 @@ public partial class RailMap : Control
     private volatile HashSet<(int, int, int)> _inView = [];
     private List<Line> _lines = [];
     private List<(NetworkStation Station, (double X, double Y) At, bool Junction)> _stations = [];
+    private readonly Fingers _fingers = new();
+    private readonly Gesture _gesture;
     private Vector2? _pressed;
     private bool _dragged;
     private double _sinceDrawn;
@@ -57,6 +60,12 @@ public partial class RailMap : Control
         (_tiles, _panel) = (tiles, panel);
         MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
+        _gesture = new Gesture(Move, (factor, at) => Zoom(Math.Log2(factor), at), at =>
+        {
+            Click(at, shift: false);
+            // Without a mouse that points at it first, this is the way to learn more about a section.
+            Point(SectionAt(at));
+        });
     }
 
     public Func<NetworkSection, Look?> Style { get; set; } = _ => null;
@@ -109,6 +118,7 @@ public partial class RailMap : Control
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_fingers);
         // Must stay visible on the map, see the tile usage policy.
         var credit = new LinkButton { Text = MapTiles.Attribution, Uri = MapTiles.AttributionLink, FocusMode = FocusModeEnum.None };
         credit.AddThemeColorOverride("font_color", Colors.Black);
@@ -297,6 +307,8 @@ public partial class RailMap : Control
     {
         switch (input)
         {
+            case InputEventScreenTouch { Pressed: true } touch when TouchMode.IsOn: _fingers.Hold(touch.Index, _gesture.Take(touch.Position)); break;
+            case InputEventMouseMotion or InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right } when TouchMode.IsOn: break;
             case InputEventMouseMotion motion:
                 if (_pressed is { } from)
                 {

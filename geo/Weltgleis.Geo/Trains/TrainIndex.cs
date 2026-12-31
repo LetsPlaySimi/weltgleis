@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using Weltgleis.Core;
 using System.Text.Json.Serialization;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
@@ -40,19 +41,19 @@ public sealed record TrainIndex(int Format, VehicleEntry[] Vehicles)
 
     public static TrainIndex FromJson(string json)
     {
-        var index = JsonSerializer.Deserialize<Raw>(json, PackJson.Compact) ?? throw new JsonException("Empty index.");
+        var index = JsonSerializer.Deserialize(json, PackJson.Compact.Of<Raw>()) ?? throw new JsonException("Empty index.");
         if (index.Format != CurrentFormat) throw new JsonException($"Unsupported index format {index.Format}.");
         // One by one, so that a vehicle of a newer kind does not hide the others.
         return new(index.Format, (index.Vehicles ?? []).Select(Entry).OfType<VehicleEntry>().Where(v => v.IsValid).DistinctBy(v => v.Id).ToArray());
     }
 
-    public string ToJson() => JsonSerializer.Serialize(this, PackJson.Indented) + "\n";
+    public string ToJson() => JsonSerializer.Serialize(this, PackJson.Indented.Of<TrainIndex>()) + "\n";
 
     private static VehicleEntry? Entry(JsonElement element)
     {
         try
         {
-            return element.Deserialize<VehicleEntry>(PackJson.Compact);
+            return element.Deserialize(PackJson.Compact.Of<VehicleEntry>());
         }
         catch (JsonException)
         {
@@ -62,7 +63,7 @@ public sealed record TrainIndex(int Format, VehicleEntry[] Vehicles)
 
     internal static string PictureHash(byte[] content) => Convert.ToHexStringLower(SHA256.HashData(content))[..12];
 
-    private sealed record Raw(int Format, JsonElement[]? Vehicles);
+    internal sealed record Raw(int Format, JsonElement[]? Vehicles);
 
     /// <summary>Packs every folder below <paramref name="vehicles"/> and writes the index beside the archives.</summary>
     public static TrainIndex Build(string vehicles, string output)

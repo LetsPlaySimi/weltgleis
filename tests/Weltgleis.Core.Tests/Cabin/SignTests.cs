@@ -1,6 +1,7 @@
 using Weltgleis.Core.Cabin;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Variables;
+using Weltgleis.Geo.Trains;
 
 namespace Weltgleis.Core.Tests.Cabin;
 
@@ -83,6 +84,15 @@ public class SignTests
                  })
             Assert.Single(VehicleSign.Problems([wrong]));
         Assert.Single(VehicleSign.Problems([Good, Good]));
+    }
+
+    [Fact]
+    public void SignsAreReadFromTheVehicle()
+    {
+        var info = VehicleInfo.FromJson("""{"format":1,"id":"a","name":"A","kind":"coach","authors":[],"license":"","signs":[{"part":"sign_side","size":[96,16],"dots":true,"texts":[{"at":[48,14],"text":"{train.line}","align":"centre","width":90}]}]}""", strict: true);
+        var sign = Assert.Single(info.Signs);
+        Assert.Equal((TextAlign.Centre, 90.0, 16.0, "#ffffff"), (sign.Texts[0].Align, sign.Texts[0].Width, sign.Texts[0].Size, sign.Colour));
+        Assert.Empty(VehicleSign.Problems(info.Signs));
     }
 
     [Fact]

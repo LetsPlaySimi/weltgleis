@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Weltgleis.Core;
 using System.Text.Json.Serialization;
 
 namespace Weltgleis.Geo.Packs;
@@ -53,12 +54,12 @@ public sealed record PackIndex(int Format, PackEntry[] Packs)
 
     public static PackIndex FromJson(string json)
     {
-        var index = JsonSerializer.Deserialize<PackIndex>(json, PackJson.Compact) ?? throw new JsonException("Empty index.");
+        var index = JsonSerializer.Deserialize(json, PackJson.Compact.Of<PackIndex>()) ?? throw new JsonException("Empty index.");
         if (index.Format != CurrentFormat) throw new JsonException($"Unsupported index format {index.Format}.");
         return index with { Packs = index.Packs.Where(p => p is { IsValid: true }).DistinctBy(p => p.Id).ToArray() };
     }
 
-    public string ToJson() => JsonSerializer.Serialize(this, PackJson.Indented) + "\n";
+    public string ToJson() => JsonSerializer.Serialize(this, PackJson.Indented.Of<PackIndex>()) + "\n";
 
     /// <summary>Packs every folder below <paramref name="packs"/> and writes the index beside the archives.</summary>
     public static PackIndex Build(string packs, string output)

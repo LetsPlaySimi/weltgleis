@@ -1,0 +1,155 @@
+name: iPad
+
+# Started by hand, and whenever something changes that only this build uses. See docs/ipad.md.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ios.yml
+      - game/export_presets.cfg
+      - docs/ipad.md
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipad-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.8-stable"
+  GODOT_TEMPLATE_DIR: "4.8.stable.mono"
+
+jobs:
+  build:
+    # Godot can export C# for iOS only on macOS, because it needs the tools of Xcode. "macos-26" works as well, but there are often no
+    # free runners of that kind.
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - uses: actions/cache@v6
+        id: godot
+        with:
+          path: ~/godot-download
+          key: godot-mono-ios-${{ runner.arch }}-${{ env.GODOT_VERSION }}
+      - name: Download Godot and the export template
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot-download && cd ~/godot-download
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          editor="Godot_v${GODOT_VERSION}_mono_macos.$(uname -m).zip"
+          templates="Godot_v${GODOT_VERSION}_mono_export_templates.tpz"
+          curl -sSfLO "$base/$editor"
+          curl -sSfLO "$base/$templates"
+          curl -sSfLO "$base/SHA512-SUMS.txt"
+          grep -E " ($editor|$templates)\$" SHA512-SUMS.txt | shasum -a 512 --check
+          # The templates of the other systems are not needed, and are large.
+          unzip -q "$templates" templates/ios.zip templates/version.txt
+          rm "$templates"
+      - name: Install Godot
+        run: |
+          unzip -q ~/godot-download/*macos.*.zip -d ~/godot
+          target="$HOME/Library/Application Support/Godot/export_templates/$GODOT_TEMPLATE_DIR"
+          mkdir -p "$target"
+          cp ~/godot-download/templates/* "$target/"
+          echo "GODOT=$(find ~/godot -type f -path '*/Contents/MacOS/*' | head -1)" >> "$GITHUB_ENV"
+      - name: Import project
+        run: |
+          xcodebuild -version
+          dotnet build game/Weltgleis.csproj
+          "$GODOT" --headless --path game --import
+      - name: Export the Xcode project
+        run: |
+          mkdir -p build/ios
+          "$GODOT" --headless --path game --export-release iPad 2>&1 | tee export.log
+          test -d build/ios/Weltgleis.xcodeproj
+          # Without the compiled game the export still says that all is well: https://github.com/godotengine/godot/issues/126058
+          find build/ios -path '*ios-arm64/*' -name Weltgleis | grep .
+      - name: Build for the iPad, without a signature
+        run: |
+          xcodebuild build -project build/ios/Weltgleis.xcodeproj -scheme Weltgleis -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= | tee device.log | grep -E "error|warning: |BUILD" || true
+          app=$(find build/device/Build/Products -maxdepth 2 -name '*.app')
+          test -x "$app/Weltgleis"
+          test -f "$app/Frameworks/Weltgleis.framework/Weltgleis"
+          mkdir -p build/ipa/Payload && cp -R "$app" build/ipa/Payload/
+          (cd build/ipa && zip -qry ../Weltgleis-iPad-unsigned.ipa Payload)
+          ls -lh build/*.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weltgleis-ipad-unsigned
+          path: build/Weltgleis-iPad-unsigned.ipa
+          if-no-files-found: error
+      - name: Pack the Xcode project
+        run: (cd build && zip -qry Weltgleis-iPad-xcode.zip ios)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weltgleis-ipad-xcode-project
+          path: build/Weltgleis-iPad-xcode.zip
+      - name: Build for the simulator
+        run: |
+          # In the template for the simulator, Godot is for Intel only and AccessKit for ARM only, see
+          # https://github.com/godotengine/godot/issues/122379. Accessibility stays off there, so empty functions do.
+          kit=$(find build/ios -name "libaccesskit*.a" -path "*simulator*")
+          engine=$(find build/ios -name "libgodot*.a" -path "*simulator*" | head -1)
+          echo "$kit | $engine"
+          nm -u "$engine" 2>/dev/null | grep -oE "_accesskit_[a-z0-9_]+" | sort -u | sed -E "s/^_(.*)/void \1(void) {}/" > stubs.c
+          wc -l stubs.c
+          xcrun -sdk iphonesimulator clang -arch x86_64 -mios-simulator-version-min=16.0 -c stubs.c -o stubs.o
+          rm "$kit" && ar rcs "$kit" stubs.o
+          xcodebuild build -project build/ios/Weltgleis.xcodeproj -scheme Weltgleis -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/simulator \
+            ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO | tee simulator.log | grep -E "error|BUILD" || true
+          app=$(find build/simulator/Build/Products -maxdepth 2 -name '*.app')
+          test -x "$app/Weltgleis"
+          (cd "$(dirname "$app")" && zip -qry "$GITHUB_WORKSPACE/build/simulator.zip" "$(basename "$app")")
+      - uses: actions/upload-artifact@v7
+        with:
+          name: weltgleis-ipad-simulator
+          path: build/simulator.zip
+          retention-days: 3
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ipad-build-logs
+          path: "*.log"
+
+  start:
+    # The simulator templates of Godot are for Intel only, and draw only with OpenGL, which does not work in the simulator on the
+    # runners of GitHub: it finds no graphics, and the game ends after the first pictures. So this only shows that the compiled C#
+    # runs on iPadOS and gets as far as the main menu.
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: weltgleis-ipad-simulator
+      - name: Start in the simulator
+        run: |
+          unzip -q simulator.zip
+          device=$(xcrun simctl list devices available | grep -E "iPad Air 11-inch" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" Weltgleis.app
+          (sleep 300; xcrun simctl terminate "$device" org.weltgleis.weltgleis) &
+          since=$(date "+%Y-%m-%d %H:%M:%S")
+          xcrun simctl launch --console-pty "$device" org.weltgleis.weltgleis \
+            --rendering-method gl_compatibility --accessibility disabled -- --touch-test user:// --graphics simple || true
+          # On iOS, Godot only writes to the log of the system.
+          xcrun simctl spawn "$device" log show --start "$since" --info --debug --style compact \
+            --predicate 'subsystem == "org.weltgleis.weltgleis"' > start.log
+          grep -E "Weltgleis started|Touch test:" start.log
+          grep -q "the main menu is there" start.log
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: ipad-simulator-log
+          path: start.log
