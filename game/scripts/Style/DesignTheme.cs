@@ -7,7 +7,7 @@ namespace Weltgleis.Game.Style;
 internal static class DesignTheme
 {
     // Kinds of controls that a control can ask for with ThemeTypeVariation.
-    public const string Primary = "Primary", Danger = "Danger", Quiet = "Quiet", Line = "Line", Small = "Small", Tool = "Tool";
+    public const string Primary = "Primary", Danger = "Danger", Quiet = "Quiet", Line = "Line", Small = "Small", Tool = "Tool", Solid = "Solid";
     public const string Title = "Title", PageTitle = "PageTitle", Heading = "Heading", Strong = "Strong", Note = "Note";
     public const string Tile = "Tile", PrimaryTile = "PrimaryTile", Row = "Row", OnAccent = "OnAccent";
     public const string Bare = "Bare", Sign = "Sign", Hud = "Hud", Framed = "Framed", Card = "Card", Cap = "Cap", Head = "Head";
@@ -40,6 +40,10 @@ internal static class DesignTheme
         Button(theme, Primary, Design.Bold, ButtonText,
             (accent, c.OnAccent), (inverted, c.Paper), (accent, c.OnAccent),
             (Box(new Color(c.Accent, 0.4f), new Color(c.Accent, 0), w, 24, 20), new Color(c.OnAccent, 0.7f)), (accent, c.OnAccent));
+
+        theme.SetTypeVariation(Solid, "Button");
+        Button(theme, Solid, Design.Bold, ButtonText,
+            (strong, c.OnStrong), (inverted, c.Paper), (strong, c.OnStrong), (Box(new Color(c.Strong, 0.4f), new Color(c.Strong, 0), w, 24, 20), new Color(c.OnStrong, 0.7f)), (strong, c.OnStrong));
 
         var red = Box(Design.Red, Design.Red, w, 24, 20);
         theme.SetTypeVariation(Danger, "Button");

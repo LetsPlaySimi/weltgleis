@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Packs;
@@ -19,7 +20,7 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
     private Label _hint = null!;
     private VBoxContainer _chosen = null!, _found = null!;
     private LineEdit _search = null!;
-    private Button _create = null!, _drive = null!;
+    private IconButton _create = null!, _drive = null!;
 
     protected override RailMap CreateMap() => new(Library.Tiles) { PicksStations = true };
 
@@ -27,11 +28,12 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
     {
         _hint = Text();
         _chosen = new VBoxContainer();
-        _create = Button("Create the route", Create);
-        _drive = Button("Drive it now", () => drive(_made!.Id, _made.Name));
+        _chosen.AddThemeConstantOverride("separation", 6);
+        _create = Button(Glyph.Plus, "Create the route", Create, DesignTheme.Primary);
+        _drive = Button(Glyph.Play, "Drive it now", () => drive(_made!.Id, _made.Name), DesignTheme.Solid);
         _search = new LineEdit { PlaceholderText = "Find a station", ClearButtonEnabled = true };
         _search.TextChanged += _ => ListStations();
-        foreach (var control in new Control[] { _hint, _chosen, _create, _job, _drive, new HSeparator(), _search }) Column.AddChild(control);
+        foreach (var control in new Control[] { _hint, _chosen, _create, _job, _drive, _search }) Column.AddChild(control);
         _found = AddList();
 
         _job.Finished += _ => Update();
@@ -73,17 +75,14 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
         {
             var at = i;
             var what = i == 0 ? "from" : i == _stops.Count - 1 ? "to" : "via";
-            var name = Text($"{i + 1}.  {what}  {_stops[i].Name}");
-            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            var row = new HBoxContainer();
-            row.AddChild(name);
-            row.AddChild(Button("Remove", () =>
+            var remove = Button(Glyph.Cross, "", () =>
             {
                 _stops.RemoveAt(at);
                 _made = null;
                 Update();
-            }));
-            _chosen.AddChild(row);
+            }, DesignTheme.Small);
+            remove.TooltipText = "Remove";
+            _chosen.AddChild(new StopRow(i + 1, what, _stops[i].Name, i == 0, i == _stops.Count - 1, remove));
         }
 
         var ids = _stops.Select(s => s.Id).ToList();
@@ -108,7 +107,12 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
         Clear(_found);
         var matches = _network.Stations.Where(s => s.Name.Contains(_search.Text, StringComparison.CurrentCultureIgnoreCase))
             .OrderBy(s => s.Name, StringComparer.CurrentCulture);
-        foreach (var station in matches.Take(100)) _found.AddChild(Row(Button(station.Name, () => Add(station))));
+        foreach (var station in matches.Take(100))
+        {
+            var row = new PickRow(station.Name);
+            row.Pressed += () => Add(station);
+            _found.AddChild(row);
+        }
     }
 
     private void Create()
