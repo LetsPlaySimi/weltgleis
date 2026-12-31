@@ -9,6 +9,7 @@ using Weltgleis.Core.Network;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Packs;
+using Weltgleis.Game.Touch;
 using Weltgleis.Game.Trains;
 
 namespace Weltgleis.Game;
@@ -18,7 +19,7 @@ namespace Weltgleis.Game;
 /// "--" skip the menu: --route ID (with --edit in the editor). It takes the train of the last time,
 /// or a test train with --coaches N, --diesel or --electric. Others: --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra or a file, for this start only),
 /// --wear X (the state of all vehicles, from 0 for new to 1 for neglected), --vehicles DIR (vehicles to work on, instead of my-vehicles in the user folder), --take-pictures (of them, then quits),
-/// --showcase (see <see cref="Models.Showcase"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
+/// --showcase (see <see cref="Models.Showcase"/>), --touch [SCALE] (the mouse is a finger, see <see cref="TouchMode"/>), --touch-test DIR (see <see cref="TouchTest"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
 /// </summary>
 public partial class Main : Node
 {
@@ -36,8 +37,10 @@ public partial class Main : Node
     public override void _Ready()
     {
         var args = OS.GetCmdlineUserArgs();
+        TouchMode.SetUp(GetWindow());
         Graphics.Apply(GetViewport());
         GD.Print("Weltgleis started."); // the export check in CI looks for this line
+        if (Option("--touch-test") is { } pictures) AddChild(new TouchTest(pictures));
         if (args.Contains("--bake-trees")) _ = BakeTrees();
         else if (args.Contains("--take-pictures")) _ = TakePictures();
         else if (args.Contains("--showcase")) Show(new Models.Showcase());

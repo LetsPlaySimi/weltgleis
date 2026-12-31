@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Core.Network;
+using Weltgleis.Game.Touch;
 using Weltgleis.Game.Trains;
 using Weltgleis.Geo;
 
@@ -108,7 +109,7 @@ public partial class RoutesPage(Library library, Action<string, string> drive, A
         Column.AddChild(Button("Route Creator", () => goTo("creator")));
         Column.AddChild(Button("Scenery", () => goTo("scenery")));
         Column.AddChild(Button("Settings", () => goTo("settings")));
-        Column.AddChild(Button("Quit", () => GetTree().Quit()));
+        if (!TouchMode.IsTablet) Column.AddChild(Button("Quit", () => GetTree().Quit()));
         Map.Style = section => new RailMap.Look(Downloaded, 4);
     }
 
@@ -119,14 +120,16 @@ public partial class RoutesPage(Library library, Action<string, string> drive, A
         {
             var start = Button($"{route.Name}\n{route.Details}", () => drive(route.Id, route.Name));
             var change = Button("Edit", () => edit(route.Id, route.Name));
-            _list.AddChild(Row(start, change, DeleteButton("Delete", () =>
+            var delete = DeleteButton("Delete", () =>
             {
                 Library.Routes.Delete(route.Id);
                 Open();
-            })));
+            });
+            // The editor needs a mouse and a keyboard.
+            _list.AddChild(TouchMode.IsOn ? Row(start, delete) : Row(start, change, delete));
         }
         if (_list.GetChildCount() == 0)
-            _list.AddChild(Text("There are no routes on this computer yet. Open \"Downloads\" and choose the part of the railway that you want to drive on. "
+            _list.AddChild(Text("There are no routes here yet. Open \"Downloads\" and choose the part of the railway that you want to drive on. "
                 + "The \"Route Creator\" then makes a route from it."));
 
         var network = Library.Sections.Network();

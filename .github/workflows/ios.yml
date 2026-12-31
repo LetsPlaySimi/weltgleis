@@ -22,8 +22,9 @@ env:
 
 jobs:
   build:
-    # Godot can export C# for iOS only on macOS, because it needs the tools of Xcode.
-    runs-on: macos-26
+    # Godot can export C# for iOS only on macOS, because it needs the tools of Xcode. "macos-26" works as well, but there are often no
+    # free runners of that kind.
+    runs-on: macos-26-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -36,13 +37,13 @@ jobs:
         id: godot
         with:
           path: ~/godot-download
-          key: godot-mono-ios-${{ env.GODOT_VERSION }}
+          key: godot-mono-ios-${{ runner.arch }}-${{ env.GODOT_VERSION }}
       - name: Download Godot and the export template
         if: steps.godot.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/godot-download && cd ~/godot-download
           base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
-          editor="Godot_v${GODOT_VERSION}_mono_macos.arm64.zip"
+          editor="Godot_v${GODOT_VERSION}_mono_macos.$(uname -m).zip"
           templates="Godot_v${GODOT_VERSION}_mono_export_templates.tpz"
           curl -sSfLO "$base/$editor"
           curl -sSfLO "$base/$templates"
@@ -53,7 +54,7 @@ jobs:
           rm "$templates"
       - name: Install Godot
         run: |
-          unzip -q ~/godot-download/*macos.arm64.zip -d ~/godot
+          unzip -q ~/godot-download/*macos.*.zip -d ~/godot
           target="$HOME/Library/Application Support/Godot/export_templates/$GODOT_TEMPLATE_DIR"
           mkdir -p "$target"
           cp ~/godot-download/templates/* "$target/"

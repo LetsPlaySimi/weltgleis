@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using Weltgleis.Game.Touch;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Packs;
 
@@ -97,9 +98,9 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
         _hint.Text = _network.Sections.Length == 0 ? "Nothing is downloaded yet. Choose some sections under Downloads first."
             : way is null && direct is not null ? "The train would have to change direction on this way, which is not possible yet."
             : way is null ? "These stations are not connected by what you have downloaded. Download the missing sections first."
-            : _stops.Count < 2 ? "Click the stations in the order in which you want to pass them: start, anything on the way, destination."
+            : _stops.Count < 2 ? $"{TouchMode.Click} the stations in the order in which you want to pass them: start, anything on the way, destination."
             : length > 1.3 * direct!.Sum(s => s.Length) ? "This is a detour: on the direct way the train would have to change direction, which is not possible yet."
-            : "Click another station to go on further. The train cannot change direction on the way yet.";
+            : $"{TouchMode.Click} another station to go on further. The train cannot change direction on the way yet.";
         Map.Numbered = _stops.ToList();
         Map.QueueRedraw();
     }

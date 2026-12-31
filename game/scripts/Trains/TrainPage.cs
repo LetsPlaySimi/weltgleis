@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Core.Units;
 using Weltgleis.Core.Vehicles;
+using Weltgleis.Game.Touch;
 using Weltgleis.Geo.Trains;
 
 namespace Weltgleis.Game.Trains;
@@ -69,7 +70,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         Column.AddChild(choice);
 
         Column.AddChild(new DirectionArrow());
-        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 150), VerticalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(0, 150), VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, ScrollDeadzone = TouchMode.IsOn ? 12 : 0 };
         scroll.AddChild(_strip);
         Column.AddChild(scroll);
         _strip.Changed += Refresh;
@@ -157,7 +158,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
     private void Refresh()
     {
         var chosen = _strip.ChosenCarriage;
-        _name.Text = chosen is null ? "Click a vehicle of the train to change it." : $"{_strip.Chosen + 1}. {chosen.Name}{(chosen.Turned ? " (turned around)" : "")}";
+        _name.Text = chosen is null ? $"{TouchMode.Click} a vehicle of the train to change it." : $"{_strip.Chosen + 1}. {chosen.Name}{(chosen.Turned ? " (turned around)" : "")}";
         foreach (var button in _edits) button.Disabled = chosen is null;
         _livery.Visible = chosen is { Vehicle.Liveries.Count: > 1 };
         _livery.Clear();
@@ -188,6 +189,9 @@ public partial class VehicleCard(SidePictures pictures, Carriage carriage, float
     private static readonly Color Usual = new(0.18f, 0.19f, 0.22f), Under = new(0.26f, 0.28f, 0.32f);
     private bool _pressed;
 
+    /// <summary>For <see cref="TouchTest"/>: whether it is more than a box.</summary>
+    internal bool HasModel => carriage.Vehicle.Model is not null;
+
     public override void _Ready()
     {
         AddThemeStyleboxOverride("panel", _style);
@@ -204,8 +208,16 @@ public partial class VehicleCard(SidePictures pictures, Carriage carriage, float
         MouseExited += () => _style.BgColor = Usual;
     }
 
+    /// <summary>A finger that scrolls the catalogue does not add what it began on.</summary>
+    public override void _Notification(int what)
+    {
+        if (what == NotificationScrollBegin) _pressed = false;
+    }
+
     public override Variant _GetDragData(Vector2 at)
     {
+        // Fingers scroll. The buttons below the catalogue change the order.
+        if (TouchMode.IsOn) return default;
         _pressed = false;
         return TrainStrip.Take(this, pictures, carriage);
     }

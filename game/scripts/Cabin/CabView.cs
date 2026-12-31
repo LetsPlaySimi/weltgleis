@@ -4,12 +4,13 @@ using System.Globalization;
 using System.Linq;
 using Godot;
 using Weltgleis.Core.Cabin;
+using Weltgleis.Game.Touch;
 
 namespace Weltgleis.Game.Cabin;
 
 /// <summary>
 /// Brings the parts of a cab to life: moves them with their values, lights lamps, draws screens, and lets the driver use
-/// all of it with the mouse. It knows nothing about trains; everything goes through the <see cref="Cab"/>.
+/// all of it with the mouse or with fingers. It knows nothing about trains; everything goes through the <see cref="Cab"/>.
 /// </summary>
 public partial class CabView : Node3D
 {
@@ -32,9 +33,8 @@ public partial class CabView : Node3D
     private readonly Label _hint = new() { Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly Node3D _parts;
     private double _sinceScreens = ScreenRate;
-    private Hit? _held;
-    // Where the held lever would be if it had no stops and notches.
-    private double _wanted;
+    // What the mouse holds, or each of the fingers.
+    private readonly List<Grip> _grips = [];
     private bool _active;
 
     /// <param name="parts">The node with all parts of this cab below it.</param>
@@ -108,7 +108,7 @@ public partial class CabView : Node3D
         {
             _active = value;
             if (value) return;
-            LetGo();
+            foreach (var grip in _grips.ToList()) grip.LetGo();
             _hint.Visible = false;
             Input.SetDefaultCursorShape();
         }
@@ -140,7 +140,7 @@ public partial class CabView : Node3D
         ShowHint();
     }
 
-    // ---- The mouse
+    // ---- The mouse and fingers
 
     private Hit? At(Vector2 mouse)
     {
@@ -160,24 +160,77 @@ public partial class CabView : Node3D
         return nearest;
     }
 
+    /// <summary>What a finger means. It is thicker than the small things in a cab, so what is close by counts as well.</summary>
+    private Hit? Near(Vector2 finger)
+    {
+        static bool CanUse(Hit? hit) => hit is { Target.Control: not null } || hit is { Target.Screen: { } screen } && PixelAt(hit) is { } pixel && screen.Screen.ButtonAt(pixel.X, pixel.Y) is not null;
+        if (At(finger) is var hit && CanUse(hit)) return hit;
+        foreach (var distance in new[] { 10, 20 })
+            for (var i = 0; i < 8; i++)
+                if (At(finger + Vector2.Right.Rotated(i * Mathf.Tau / 8) * distance) is var near && CanUse(near)) return near;
+        return null;
+    }
+
+    /// <summary>Takes hold of what is under a finger, or returns null if there is nothing to use.</summary>
+    public IHeld? Take(Vector2 finger) => Active && Near(finger) is { } hit && _grips.All(g => g.Hit.Target != hit.Target) ? new Grip(this, hit, finger) : null;
+
+    /// <summary>Where a control is on the screen, for checking without playing.</summary>
+    public Vector2? PlaceOf(string variable) => _targets.FirstOrDefault(t => t.Control?.Definition.Variable == variable) is { } target
+        ? GetViewport().GetCamera3D().UnprojectPosition(target.Mesh.GlobalTransform * target.Mesh.Mesh.GetAabb().GetCenter()) : null;
+
+    /// <summary>A control or a button on a screen that is pressed, or a lever that is moved.</summary>
+    private sealed class Grip : IHeld
+    {
+        private readonly CabView _cab;
+        // Where the lever would be if it had no stops and notches.
+        private double _wanted;
+
+        public Grip(CabView cab, Hit hit, Vector2 place)
+        {
+            (_cab, Hit, Place) = (cab, hit, place);
+            cab._grips.Add(this);
+            if (hit.Target.Control is { } control)
+            {
+                _wanted = control.Value;
+                control.Press();
+            }
+            else if (hit.Target.Screen is { } screen && PixelAt(hit) is { } pixel) screen.Screen.Press(pixel.X, pixel.Y);
+        }
+
+        public Hit Hit { get; }
+        public Vector2 Place { get; private set; }
+
+        public void MoveTo(Vector2 place)
+        {
+            var way = place - Place;
+            Place = place;
+            if (Hit.Target is not { Control: { Definition.Kind: ControlKind.Lever } lever, Mover: { } mover }) return;
+            _wanted = Math.Clamp(_wanted + _cab.Pull(Hit, mover, lever, _wanted, way), lever.Minimum, lever.Maximum);
+            lever.MoveTo(_wanted);
+        }
+
+        public void LetGo()
+        {
+            if (!_cab._grips.Remove(this)) return;
+            Hit.Target.Control?.Release();
+            Hit.Target.Screen?.Screen.Release();
+        }
+    }
+
     public bool IsLeverAt(Vector2 mouse) => Active && At(mouse) is { Target.Control.Definition.Kind: ControlKind.Lever };
 
     public override void _UnhandledInput(InputEvent input)
     {
-        if (!Active) return;
+        // Fingers come through Take.
+        if (!Active || TouchMode.IsOn && input is not InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown }) return;
         switch (input)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press when At(press.Position) is { } hit:
-                _held = hit;
-                if (hit.Target.Control is { } control)
-                {
-                    _wanted = control.Value;
-                    control.Press();
-                }
-                else if (hit.Target.Screen is { } screen && PixelAt(hit) is { } pixel) screen.Screen.Press(pixel.X, pixel.Y);
+                LetGo();
+                _ = new Grip(this, hit, press.Position);
                 GetViewport().SetInputAsHandled();
                 break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } when _held is not null:
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false } when _grips.Count > 0:
                 LetGo();
                 GetViewport().SetInputAsHandled();
                 break;
@@ -186,9 +239,8 @@ public partial class CabView : Node3D
                 lever.MoveTo(lever.Value + (wheel.ButtonIndex == MouseButton.WheelUp ? 1 : -1) * WheelStep * (lever.Maximum - lever.Minimum));
                 GetViewport().SetInputAsHandled();
                 break;
-            case InputEventMouseMotion motion when _held is { Target: { Control: { Definition.Kind: ControlKind.Lever } lever, Mover: { } mover } } held:
-                _wanted = Math.Clamp(_wanted + Pull(held, mover, lever, motion.Relative), lever.Minimum, lever.Maximum);
-                lever.MoveTo(_wanted);
+            case InputEventMouseMotion motion when _grips is [{ Hit.Target.Control.Definition.Kind: ControlKind.Lever } grip]:
+                grip.MoveTo(grip.Place + motion.Relative);
                 GetViewport().SetInputAsHandled();
                 break;
         }
@@ -196,13 +248,11 @@ public partial class CabView : Node3D
 
     private void LetGo()
     {
-        _held?.Target.Control?.Release();
-        _held?.Target.Screen?.Screen.Release();
-        _held = null;
+        foreach (var grip in _grips.ToList()) grip.LetGo();
     }
 
-    /// <summary>How far a lever goes when the mouse pulls at it: so far that the place that was grabbed stays under the mouse.</summary>
-    private double Pull(Hit held, Mover mover, Cab.Control lever, Vector2 mouse)
+    /// <summary>How far a lever goes when the mouse or a finger pulls at it: so far that the place that was grabbed stays under it.</summary>
+    private double Pull(Hit held, Mover mover, Cab.Control lever, double wanted, Vector2 mouse)
     {
         var camera = GetViewport().GetCamera3D();
         var range = lever.Maximum - lever.Minimum;
@@ -210,12 +260,14 @@ public partial class CabView : Node3D
         var inPart = mover.Node.GlobalTransform.AffineInverse() * held.Target.Mesh.GlobalTransform * held.Local;
         var above = ((Node3D)mover.Node.GetParent()).GlobalTransform;
         Vector2 Seen(double value) => camera.UnprojectPosition(above * PlaceOf(mover, value) * inPart);
-        var (low, high) = (Math.Max(lever.Minimum, _wanted - range * 0.02), Math.Min(lever.Maximum, _wanted + range * 0.02));
+        var (low, high) = (Math.Max(lever.Minimum, wanted - range * 0.02), Math.Min(lever.Maximum, wanted + range * 0.02));
         var way = (Seen(high) - Seen(low)) / (float)(high - low);
         // A small lever has only a short way, but the hand needs a longer one. Seen from the end it hardly moves on the screen. Then up and
         // down with the mouse is forwards and back.
-        var least = GetViewport().GetVisibleRect().Size.Y * 0.05f / (float)range;
-        if (way.Length() < least * 0.2f) way = new Vector2(0, -least * 3);
+        // A finger is less exact than a mouse.
+        var height = GetViewport().GetVisibleRect().Size.Y / (float)range;
+        var least = height * (TouchMode.IsOn ? 0.15f : 0.05f);
+        if (way.Length() < height * 0.01f) way = new Vector2(0, -height * (TouchMode.IsOn ? 0.3f : 0.15f));
         else if (way.Length() < least) way = way.Normalized() * least;
         return mouse.Dot(way) / way.LengthSquared();
     }
@@ -246,11 +298,12 @@ public partial class CabView : Node3D
         return null;
     }
 
-    /// <summary>Says what the mouse points at.</summary>
+    /// <summary>Says what the mouse points at, or what a finger holds.</summary>
     private void ShowHint()
     {
-        var mouse = GetViewport().GetMousePosition();
-        var hit = _held ?? (Input.IsMouseButtonPressed(MouseButton.Right) ? null : At(mouse));
+        var grip = _grips.LastOrDefault();
+        var mouse = TouchMode.IsOn && grip is not null ? grip.Place : GetViewport().GetMousePosition();
+        var hit = grip?.Hit ?? (TouchMode.IsOn || Input.IsMouseButtonPressed(MouseButton.Right) ? null : At(mouse));
         var text = "";
         if (hit?.Target.Control is { } control)
         {
@@ -258,11 +311,12 @@ public partial class CabView : Node3D
             if (control.Definition.Kind == ControlKind.Lever)
                 text += $": {control.Value.ToString(control.Maximum - control.Minimum > 10 ? "0" : "0.00", CultureInfo.InvariantCulture)}";
         }
-        var usable = hit is not null && (hit.Target.Control is not null || PixelAt(hit) is { } pixel && hit.Target.Screen!.Screen.ButtonAt(pixel.X, pixel.Y) is not null);
+        var usable = !TouchMode.IsOn && hit is not null && (hit.Target.Control is not null || PixelAt(hit) is { } pixel && hit.Target.Screen!.Screen.ButtonAt(pixel.X, pixel.Y) is not null);
         Input.SetDefaultCursorShape(usable ? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
         (_hint.Visible, _hint.Text) = (text.Length > 0, text);
         _hint.ResetSize();
-        _hint.Position = mouse + new Vector2(18, 18);
+        // Not under the finger.
+        _hint.Position = TouchMode.IsOn ? new Vector2(Math.Max(8, mouse.X - _hint.Size.X / 2), Math.Max(8, mouse.Y - 90)) : mouse + new Vector2(18, 18);
     }
 
     public override void _ExitTree() => Input.SetDefaultCursorShape();

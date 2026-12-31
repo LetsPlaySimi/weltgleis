@@ -1,8 +1,9 @@
 using Godot;
+using Weltgleis.Game.Touch;
 
 namespace Weltgleis.Game;
 
-/// <summary>Chase camera behind the leading vehicle (right mouse button turns, wheel zooms) and cab view (the wheel looks closer).</summary>
+/// <summary>Chase camera behind the leading vehicle (right mouse button turns, wheel zooms) and cab view (the wheel looks closer). On a tablet one finger turns, two zoom.</summary>
 public partial class CameraRig : Node3D
 {
     private readonly TrainView _train;
@@ -12,9 +13,12 @@ public partial class CameraRig : Node3D
     private Vector2 _look;
     private const float WidestCab = 70, NarrowestCab = 20;
 
+    private readonly Gesture _fingers;
+
     public CameraRig(TrainView train)
     {
         _train = train;
+        _fingers = new Gesture(Turn, (factor, _) => Zoom(1 / factor));
         AddChild(_camera);
     }
 
@@ -27,28 +31,47 @@ public partial class CameraRig : Node3D
         _train.ShowCab(InCab);
     }
 
+    /// <summary>A finger that holds nothing else moves the camera.</summary>
+    public IHeld Take(Vector2 place) => _fingers.Take(place);
+
+    private void Turn(Vector2 way)
+    {
+        if (InCab)
+        {
+            // What is under the finger stays there.
+            var share = Mathf.DegToRad(_cabFov) / GetViewport().GetVisibleRect().Size.Y;
+            Look(way * share);
+        }
+        else Orbit(way);
+    }
+
+    private void Look(Vector2 angles) => _look = (_look + angles).Clamp(new Vector2(-2, -0.7f), new Vector2(2, 0.7f));
+
+    private void Orbit(Vector2 way)
+    {
+        _yaw -= way.X * 0.005f;
+        _pitch = Mathf.Clamp(_pitch + way.Y * 0.005f, 0.02f, 1.4f);
+    }
+
+    /// <param name="factor">Less than 1 comes closer.</param>
+    private void Zoom(float factor)
+    {
+        if (InCab) _cabFov = Mathf.Clamp(_cabFov * factor, NarrowestCab, WidestCab);
+        else _distance = Mathf.Clamp(_distance * factor, 10, 300);
+    }
+
     public override void _UnhandledInput(InputEvent input)
     {
         if (input is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Right))
         {
-            if (InCab)
-            {
-                _look = (_look - motion.Relative * 0.004f).Clamp(new Vector2(-2, -0.7f), new Vector2(2, 0.7f));
-            }
-            else
-            {
-                _yaw -= motion.Relative.X * 0.005f;
-                _pitch = Mathf.Clamp(_pitch + motion.Relative.Y * 0.005f, 0.02f, 1.4f);
-            }
+            if (InCab) Look(-motion.Relative * 0.004f);
+            else Orbit(motion.Relative);
         }
         else if (input is InputEventMouseButton { Pressed: true } button)
         {
             // Over a lever the wheel belongs to the lever.
             if (InCab && _train.IsLeverAt(button.Position)) return;
-            var closer = button.ButtonIndex == MouseButton.WheelUp ? 0.9f : button.ButtonIndex == MouseButton.WheelDown ? 1.1f : 1;
-            if (InCab) _cabFov = Mathf.Clamp(_cabFov * closer, NarrowestCab, WidestCab);
-            else if (button.ButtonIndex == MouseButton.WheelUp) _distance = Mathf.Max(10, _distance * 0.9f);
-            else if (button.ButtonIndex == MouseButton.WheelDown) _distance = Mathf.Min(300, _distance * 1.1f);
+            if (button.ButtonIndex is MouseButton.WheelUp or MouseButton.WheelDown) Zoom(button.ButtonIndex == MouseButton.WheelUp ? 0.9f : 1.1f);
         }
     }
 
