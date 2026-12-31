@@ -27,4 +27,4 @@ no manufacturer names and no logos.
 | ../game/assets/sky/clear_4k.hdr | Sergej Majboroda, Jarod Guest (Poly Haven) | https://polyhaven.com/a/autumn_field_puresky | CC0 1.0 | none |
 | ../game/assets/sky/evening_4k.hdr | Greg Zaal, Jarod Guest (Poly Haven) | https://polyhaven.com/a/kloppenheim_06_puresky | CC0 1.0 | none |
 | ../game/assets/sky/overcast_4k.hdr | Sergej Majboroda, Jarod Guest (Poly Haven) | https://polyhaven.com/a/overcast_soil_puresky | CC0 1.0 | none |
-| ../game/icon.svg | Weltgleis contributors | own work | CC0 1.0 | |
+| ../game/icon.png, icon_ios.png, splash.png | Weltgleis contributors | own work, the logo of the project | CC BY-SA 4.0 | |
