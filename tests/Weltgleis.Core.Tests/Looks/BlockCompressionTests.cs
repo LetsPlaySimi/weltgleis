@@ -29,7 +29,7 @@ public class BlockCompressionTests
     private static byte[] ThereAndBack(byte[] rgba, int width, int height, BlockFormat format)
     {
         var small = new byte[BlockCompression.SizeOf(width, height, format)];
-        BlockCompression.Compress(rgba, width, height, format, small);
+        BlockCompression.Compress(rgba, 4, width, height, format, small);
         return BlockDecoder.Decode(small, width, height, format);
     }
 
@@ -158,6 +158,16 @@ public class BlockCompressionTests
     }
 
     [Fact]
+    public void Pictures_without_alpha_need_no_fourth_byte()
+    {
+        var random = new Random(3);
+        var four = Picture(13, 8, (_, _) => (random.Next(256), random.Next(256), random.Next(256), 255));
+        var three = four.Where((_, i) => i % 4 != 3).ToArray();
+        foreach (var format in Enum.GetValues<BlockFormat>())
+            Assert.Equal(BlockCompression.Compress(four, 4, 13, 8, 1, format), BlockCompression.Compress(three, 3, 13, 8, 1, format));
+    }
+
+    [Fact]
     public void Smaller_versions_follow_the_picture()
     {
         // 12 x 8, 6 x 4, 3 x 2, 1 x 1, each in a grey of its own.
@@ -165,7 +175,7 @@ public class BlockCompressionTests
         var greys = levels.Select((l, i) => Picture(l.Width, l.Height, (_, _) => (50 * i, 50 * i, 50 * i, 255))).ToList();
         foreach (var format in Enum.GetValues<BlockFormat>())
         {
-            var small = BlockCompression.Compress(greys.SelectMany(g => g).ToArray(), 12, 8, 4, format);
+            var small = BlockCompression.Compress(greys.SelectMany(g => g).ToArray(), 4, 12, 8, 4, format);
             var from = 0;
             foreach (var (level, grey) in levels.Zip(greys))
             {
@@ -180,9 +190,10 @@ public class BlockCompressionTests
     [Fact]
     public void Does_not_write_beyond_what_it_was_given()
     {
-        Assert.Throws<ArgumentException>(() => BlockCompression.Compress(new byte[63], 4, 4, BlockFormat.Bc1, new byte[8]));
-        Assert.Throws<ArgumentException>(() => BlockCompression.Compress(new byte[64], 4, 4, BlockFormat.Bc3, new byte[8]));
-        Assert.Throws<ArgumentOutOfRangeException>(() => BlockCompression.Compress(new byte[64], 0, 4, BlockFormat.Bc1, new byte[8]));
+        Assert.Throws<ArgumentException>(() => BlockCompression.Compress(new byte[63], 4, 4, 4, BlockFormat.Bc1, new byte[8]));
+        Assert.Throws<ArgumentException>(() => BlockCompression.Compress(new byte[64], 4, 4, 4, BlockFormat.Bc3, new byte[8]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => BlockCompression.Compress(new byte[64], 4, 0, 4, BlockFormat.Bc1, new byte[8]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => BlockCompression.Compress(new byte[64], 2, 4, 4, BlockFormat.Bc1, new byte[8]));
     }
 }
 

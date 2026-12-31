@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
@@ -31,6 +32,9 @@ public static class BlockCompression
 {
     private const int Side = 4, Pixels = Side * Side;
 
+    // Otherwise the first textures would be done with slow code, before .NET has noticed that it is worth making it fast.
+    private const MethodImplOptions AtOnce = MethodImplOptions.AggressiveOptimization;
+
     public static int BytesPerBlock(BlockFormat format) => format is BlockFormat.Bc1 or BlockFormat.Etc2Rgb ? 8 : 16;
 
     /// <summary>The size of a compressed picture in bytes. Blocks at the edge are always whole.</summary>
@@ -38,8 +42,10 @@ public static class BlockCompression
 
     /// <summary>Compresses a picture and its smaller versions for the distance, which follow each other without a gap, each half as large as
     /// the one before and at least one pixel wide and high.</summary>
+    /// <param name="pixels">Red, green, blue and perhaps alpha, one byte each.</param>
+    /// <param name="channels">3 without alpha, 4 with it.</param>
     /// <param name="levels">How many there are, with the full size.</param>
-    public static byte[] Compress(ReadOnlyMemory<byte> rgba, int width, int height, int levels, BlockFormat format)
+    public static byte[] Compress(ReadOnlyMemory<byte> pixels, int channels, int width, int height, int levels, BlockFormat format)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(levels);
         (int Width, int Height) Level(int i) => (Math.Max(width >> i, 1), Math.Max(height >> i, 1));
@@ -48,27 +54,30 @@ public static class BlockCompression
         for (var i = 0; i < levels; i++)
         {
             var (w, h) = Level(i);
-            Compress(rgba[from..], w, h, format, target.AsMemory(to));
-            from += w * h * 4;
+            Compress(pixels[from..], channels, w, h, format, target.AsMemory(to));
+            from += w * h * channels;
             to += SizeOf(w, h, format);
         }
         return target;
     }
 
     /// <summary>Compresses a picture on all processors.</summary>
-    /// <param name="rgba">Four bytes for each pixel, row by row.</param>
+    /// <param name="pixels">Row by row: red, green, blue and perhaps alpha, one byte each.</param>
+    /// <param name="channels">3 without alpha, 4 with it.</param>
     /// <param name="target">Receives <see cref="SizeOf"/> bytes.</param>
-    public static void Compress(ReadOnlyMemory<byte> rgba, int width, int height, BlockFormat format, Memory<byte> target)
+    public static void Compress(ReadOnlyMemory<byte> pixels, int channels, int width, int height, BlockFormat format, Memory<byte> target)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
-        if (rgba.Length < width * height * 4) throw new ArgumentException("There are not enough pixels.", nameof(rgba));
+        if (channels is not (3 or 4)) throw new ArgumentOutOfRangeException(nameof(channels));
+        if (pixels.Length < width * height * channels) throw new ArgumentException("There are not enough pixels.", nameof(pixels));
         if (target.Length < SizeOf(width, height, format)) throw new ArgumentException("There is not enough room.", nameof(target));
         var row = SizeOf(width, 1, format);
-        Parallel.For(0, (height + 3) / Side, y => CompressRow(rgba.Span, width, height, y * Side, format, target.Span.Slice(y * row, row)));
+        Parallel.For(0, (height + 3) / Side, y => CompressRow(pixels.Span, channels, width, height, y * Side, format, target.Span.Slice(y * row, row)));
     }
 
-    private static void CompressRow(ReadOnlySpan<byte> rgba, int width, int height, int top, BlockFormat format, Span<byte> target)
+    [MethodImpl(AtOnce)]
+    private static void CompressRow(ReadOnlySpan<byte> picture, int channels, int width, int height, int top, BlockFormat format, Span<byte> target)
     {
         Span<uint> block = stackalloc uint[Pixels];
         var pixels = MemoryMarshal.Cast<uint, byte>(block);
@@ -77,7 +86,7 @@ public static class BlockCompression
         Span<uint> before = stackalloc uint[Pixels];
         for (var left = 0; left < width; left += Side)
         {
-            Read(rgba, width, height, left, top, block);
+            Read(picture, channels, width, height, left, top, block);
             var place = target.Slice(left / Side * size, size);
             if (left > 0 && block.SequenceEqual(before))
             {
@@ -114,14 +123,19 @@ public static class BlockCompression
     }
 
     /// <summary>One block. Beyond the edge the last pixels are repeated.</summary>
-    private static void Read(ReadOnlySpan<byte> rgba, int width, int height, int left, int top, Span<uint> block)
+    [MethodImpl(AtOnce)]
+    private static void Read(ReadOnlySpan<byte> picture, int channels, int width, int height, int left, int top, Span<uint> block)
     {
         for (var y = 0; y < Side; y++)
         {
-            var row = MemoryMarshal.Cast<byte, uint>(rgba.Slice(Math.Min(top + y, height - 1) * width * 4, width * 4));
-            if (left + Side <= width) row.Slice(left, Side).CopyTo(block[(y * Side)..]);
+            var row = picture.Slice(Math.Min(top + y, height - 1) * width * channels, width * channels);
+            if (channels == 4 && left + Side <= width) MemoryMarshal.Cast<byte, uint>(row.Slice(left * 4, Side * 4)).CopyTo(block[(y * Side)..]);
             else
-                for (var x = 0; x < Side; x++) block[y * Side + x] = row[Math.Min(left + x, width - 1)];
+                for (var x = 0; x < Side; x++)
+                {
+                    var pixel = row.Slice(Math.Min(left + x, width - 1) * channels, channels);
+                    block[y * Side + x] = pixel[0] | (uint)pixel[1] << 8 | (uint)pixel[2] << 16 | (channels == 4 ? (uint)pixel[3] : 255) << 24;
+                }
         }
     }
 
@@ -162,6 +176,7 @@ public static class BlockCompression
             Pack((int)(Math.Clamp(r, 0, 255) * 31 / 255 + 0.5f), (int)(Math.Clamp(g, 0, 255) * 63 / 255 + 0.5f), (int)(Math.Clamp(b, 0, 255) * 31 / 255 + 0.5f));
 
         /// <summary>Two colours of 16 bits and for each pixel which mixture of them it is.</summary>
+        [MethodImpl(AtOnce)]
         public static void Colours(ReadOnlySpan<byte> pixels, Span<byte> target)
         {
             int minR = 255, minG = 255, minB = 255, maxR = 0, maxG = 0, maxB = 0, sumR = 0, sumG = 0, sumB = 0;
@@ -241,6 +256,7 @@ public static class BlockCompression
             BinaryPrimitives.WriteUInt32LittleEndian(target[4..], indices);
         }
 
+        [MethodImpl(AtOnce)]
         private static uint Match(ReadOnlySpan<byte> pixels, int from, int to, out int error)
         {
             int r0 = Wide(from >> 11, 5), g0 = Wide(from >> 5 & 63, 6), b0 = Wide(from & 31, 5);
@@ -264,6 +280,7 @@ public static class BlockCompression
         }
 
         /// <summary>The ends with the smallest sum of squared errors, if every pixel keeps its mixture.</summary>
+        [MethodImpl(AtOnce)]
         private static bool Refine(ReadOnlySpan<byte> pixels, uint indices, out int from, out int to)
         {
             (from, to) = (0, 0);
@@ -297,6 +314,7 @@ public static class BlockCompression
         private static ReadOnlySpan<byte> Numbers => [1, 7, 6, 5, 4, 3, 2, 0];
 
         /// <summary>A single channel (BC4): the largest and the smallest value, and six between them.</summary>
+        [MethodImpl(AtOnce)]
         public static void Channel(ReadOnlySpan<byte> pixels, int channel, Span<byte> target)
         {
             int min = 255, max = 0;
@@ -333,6 +351,7 @@ public static class BlockCompression
         // Squared error of a whole block: 12 of 255 for each channel of each pixel.
         private const int Rough = Pixels * 3 * 12 * 12;
 
+        [MethodImpl(AtOnce)]
         public static void Colours(ReadOnlySpan<byte> pixels, Span<byte> target)
         {
             var best = Plane(pixels, out var error);
@@ -353,6 +372,7 @@ public static class BlockCompression
         /// <summary>Two halves, each with one colour, and for each pixel how bright it is: what ETC1 can do.</summary>
         /// <param name="flip">The halves lie above each other instead of side by side.</param>
         /// <param name="middle">Start from the middle between light and dark instead of the mean.</param>
+        [MethodImpl(AtOnce)]
         private static ulong Halves(ReadOnlySpan<byte> pixels, bool flip, bool middle, out int error)
         {
             Span<int> sums = stackalloc int[6], darkest = stackalloc int[6], lightest = stackalloc int[6];
@@ -449,6 +469,7 @@ public static class BlockCompression
         /// A smooth change of colour from corner to corner. Also by far the best for a single colour, because it has 6 or 7 bits
         /// for each channel.
         /// </summary>
+        [MethodImpl(AtOnce)]
         private static ulong Plane(ReadOnlySpan<byte> pixels, out int error)
         {
             Span<int> o = stackalloc int[3], h = stackalloc int[3], v = stackalloc int[3];
@@ -497,6 +518,7 @@ public static class BlockCompression
         private const int WithZero = 13; // the only table with the step 0
 
         /// <summary>A single channel: a middle, a factor, and for each pixel one of the eight steps of a table.</summary>
+        [MethodImpl(AtOnce)]
         public static void Channel(ReadOnlySpan<byte> pixels, int channel, Span<byte> target)
         {
             int min = 255, max = 0;
