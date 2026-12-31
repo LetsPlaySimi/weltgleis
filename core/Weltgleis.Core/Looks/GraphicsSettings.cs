@@ -81,7 +81,7 @@ public sealed record GraphicsSettings
     public EffectQuality Particles { get; init; }
     /// <summary>Haze in which the sun draws rays.</summary>
     public EffectQuality VolumetricLight { get; init; }
-    /// <summary>Percent of the time between two pictures in which the picture is blurred by motion. 0 is off.</summary>
+    /// <summary>How strongly motion blurs the picture, in percent. 0 is off. See <see cref="Shutter"/>.</summary>
     public int MotionBlur { get; init; }
     public ColourLook Colours { get; init; }
 

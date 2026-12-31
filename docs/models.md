@@ -177,7 +177,7 @@ same as before there were any. *Cinematic* is Ultra with all of them.
 | Light through leaves and grass | crowns and meadows glow against the sun | a light function in the shaders, `TRANSLUCENT` |
 | Smoke, dust and sparks | exhaust, brake dust, sparks at wheels and wire, what the wake whirls up | `TrainEffects` in the core says how much, `TrainParticles` draws it |
 | Rays of light and haze | the sun draws rays between trees and under roofs | volumetric fog of the engine |
-| Motion blur | what passes by is blurred, the cab and the displays are not | a compositor effect (`MotionBlur`) that uses the motion vectors |
+| Motion blur | what passes by is blurred, the cab and the displays are not | a compositor effect (`MotionBlur`) that uses the motion vectors; `Shutter` in the core says how far |
 | Colours | looks for the finished picture | a cube of colours made by `ColourGrade` in the core |
 
 `Materials` puts a `#define` in front of a shader for each effect that needs one. Without any of them the shader is the file as it is, so
@@ -230,6 +230,9 @@ Why it is done like this:
   the bank and the bridge above it often are not. The second camera draws no shadows, and nothing at all while no water lies in the view.
 - **Motion blur** needs a way for each pixel. The engine tells it, also for things that move by themselves. What moves with the camera has
   none, which is why the cab stays sharp without a mask.
+  It stands for a shutter that stays open for a fixed time (1/48 s at 100 %, 1/192 s at 25 %), so it does not get longer when the game
+  runs slowly, and the longest way grows with the setting. What moves because the player looks around counts only 15 % and has a much
+  shorter limit of its own, or the picture would smear whenever the view turns. For this the camera is compared with the train.
 - No model says yet where its exhaust is, so smoke leaves in the middle of the roof. The pantograph is found by its height.
 
 Reflections, rays of light, reflected light and motion blur need the renderer Forward+. Elsewhere the game leaves them out; tried with
@@ -240,7 +243,7 @@ To compare two versions pixel by pixel, `--still` stops the wind and the train a
 
     godot-mono --path game --disable-vsync --resolution 1920x1080 -- --route ID --graphics ultra --views "a:6500,3,3,20,0;b:cab;c:chase,40,12,30" --shots DIR --still
 
-Two runs of the same version then give the same picture, except for the clock in the cab. `--at`, `--speed`, `--lever` and `--brake` make a
+Two runs of the same version then give the same picture, except for the clock in the cab. `--at`, `--speed`, `--turn`, `--lever` and `--brake` make a
 train drive for pictures of smoke, sparks and motion.
 
 ## Not good yet

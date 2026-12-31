@@ -15,11 +15,14 @@ namespace Weltgleis.Game;
 /// "NAME:cab[,YAW,PITCH,FOV]" and "NAME:chase[,YAW,PITCH,DISTANCE]" look from the train instead, which starts at --at METRES along the line
 /// and keeps --speed M/S if one is given. --lever and --brake hold those two levers, so that motors and brakes work. With --shots DIR it also saves a picture of each, --settle S waits longer before each.
 /// --still stops the wind and the train and throws the same wear every time, so that two pictures can be compared pixel by pixel.
+/// --turn DEGREES turns the views from the train by so much each second while the picture is taken, which ends at the angle that was asked for. With the
+/// option --fixed-fps N of the engine this looks the same on every computer. --measure S measures for longer or, with 0, only takes the pictures,
+/// so that a train that runs is at the same place every time.
 /// Measure with --disable-vsync, because a hidden window is slowed down otherwise.
 /// </summary>
 public partial class ViewTour : Node3D
 {
-    private const double Measure = 3; // s
+    private static readonly double Measure = Number("--measure") ?? 3; // s
 
     /// <param name="Numbers">Where the camera is, or how it looks from the train.</param>
     /// <param name="From">"cab", "chase" or null for a place beside the line.</param>
@@ -92,10 +95,16 @@ public partial class ViewTour : Node3D
                 cpu += RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport);
             }
             var seconds = (Time.GetTicksUsec() - start) / 1e6;
-            GD.Print(string.Create(CultureInfo.InvariantCulture,
+            if (frames > 0) GD.Print(string.Create(CultureInfo.InvariantCulture,
                 $"{view.Name}: {frames / seconds:0} fps, {seconds / frames * 1000:0.0} ms, GPU {gpu / frames:0.0} ms, CPU {cpu / frames:0.0} ms, longest frame {worst:0} ms, {Performance.GetMonitor(Performance.Monitor.RenderTotalPrimitivesInFrame) / 1e6:0.00} M triangles, {Performance.GetMonitor(Performance.Monitor.RenderTotalDrawCallsInFrame):0} draw calls, {Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) / 1048576:0} MB video memory"));
             if (directory is null) continue;
             Directory.CreateDirectory(directory);
+            if (view.From is not null && Number("--turn") is { } turn)
+                for (var left = 12; left >= 0; left--)
+                {
+                    _rig?.Look(view.From == "cab", at.ElementAtOrDefault(0) - (float)(turn * GetProcessDeltaTime() * left), at.ElementAtOrDefault(1), at.Length > 2 ? at[2] : null);
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                }
             GetViewport().GetTexture().GetImage().SavePng($"{directory}/{view.Name}.png");
         }
         GetTree().Quit();

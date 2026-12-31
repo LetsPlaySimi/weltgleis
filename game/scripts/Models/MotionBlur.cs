@@ -7,27 +7,31 @@ namespace Weltgleis.Game.Models;
 /// <summary>
 /// Blurs the picture where it moves. The engine has no such effect, but tells for every pixel where it was in the last picture. That is
 /// used here, so that the cab stays sharp although the camera drives with it. The displays above the picture are drawn later and are not
-/// touched at all. Runs on the thread that draws.
+/// touched at all. How far it blurs is in <see cref="Shutter"/>; what moves because the player looks around counts much less than the ride.
+/// Runs on the thread that draws.
 /// </summary>
 internal partial class MotionBlur : CompositorEffect
 {
-    private const int Steps = 12;
     private const float Jump = 30; // m, a camera that is so far away from the last picture has been put there
 
-    private readonly float _strength;
+    /// <summary>What carries the camera, in the coordinates of the world: the train. Null if only the player moves it.</summary>
+    public static Transform3D? Carrier { get; set; }
+
+    private readonly Shutter _shutter;
     private readonly RenderingDevice? _device;
     private Rid _shader, _pipeline, _sampler;
-    private Transform3D? _before;
+    private (Transform3D Eye, Transform3D? Carrier)? _before;
+    private double _picture = 1 / 60.0; // s since the last one
 
     /// <summary>The effect that the player wants, or null.</summary>
-    public static MotionBlur? Of(GraphicsSettings settings) => settings.MotionBlur > 0 && Graphics.HasForwardPlus ? new(settings.MotionBlur / 100f) : null;
+    public static MotionBlur? Of(GraphicsSettings settings) => settings.MotionBlur > 0 && Graphics.HasForwardPlus ? new(Shutter.Of(settings.MotionBlur)) : null;
 
     // The engine makes an empty one of each class.
-    public MotionBlur() : this(0.5f) { }
+    public MotionBlur() : this(Shutter.Of(50)) { }
 
-    private MotionBlur(float strength)
+    private MotionBlur(Shutter shutter)
     {
-        _strength = strength;
+        _shutter = shutter;
         EffectCallbackType = EffectCallbackTypeEnum.PostTransparent;
         (NeedsMotionVectors, AccessResolvedColor, AccessResolvedDepth) = (true, true, true);
         _device = RenderingServer.GetRenderingDevice();
@@ -37,6 +41,14 @@ internal partial class MotionBlur : CompositorEffect
         if (!_shader.IsValid) return;
         _pipeline = _device.ComputePipelineCreate(_shader);
         _sampler = _device.SamplerCreate(new RDSamplerState { MinFilter = RenderingDevice.SamplerFilter.Linear, MagFilter = RenderingDevice.SamplerFilter.Linear });
+    }
+
+    /// <summary>Tells the effect how much time passes between two pictures. It has to be in the tree.</summary>
+    public Node Clock() => new Watch(this);
+
+    private sealed partial class Watch(MotionBlur blur) : Node
+    {
+        public override void _Process(double delta) => blur._picture = delta;
     }
 
     /// <summary>Gives back what it has on the graphics card. The engine waits until no picture needs it any more.</summary>
@@ -57,10 +69,10 @@ internal partial class MotionBlur : CompositorEffect
         if (size.X == 0 || size.Y == 0) return;
         var scene = data.GetRenderSceneData();
         var (eye, projection) = (scene.GetCamTransform(), scene.GetCamProjection());
-        var before = _before;
-        _before = eye;
+        var (before, carrier) = (_before, Carrier);
+        _before = (eye, carrier);
         // In the first picture, after a jump of the camera and when the world was moved back there is no way that would make sense.
-        if (before is not { } last || last.Origin.DistanceTo(eye.Origin) > Jump) return;
+        if (before is not { } last || last.Eye.Origin.DistanceTo(eye.Origin) > Jump || last.Carrier.HasValue != carrier.HasValue) return;
 
         const string context = "weltgleis", name = "blurred";
         if (!buffers.HasTexture(context, name))
@@ -73,18 +85,25 @@ internal partial class MotionBlur : CompositorEffect
         var (ways, depths) = (buffers.GetTexture(own, "velocity"), buffers.GetTexture(own, "depth"));
         if (!ways.IsValid || !depths.IsValid) return;
 
-        var move = last.AffineInverse() * eye;
-        var (near, far) = (projection.GetZNear(), projection.GetZFar());
+        var move = last.Eye.AffineInverse() * eye;
+        // The same for a train that stands: only what the player has done to the view.
+        var turn = carrier is { } now && last.Carrier is { } then ? (then.AffineInverse() * last.Eye).AffineInverse() * (now.AffineInverse() * eye) : move;
+        var share = (float)_shutter.Share(_picture);
         var device = _device!;
-        void Pass(Rid from, Rid to, float steps)
+        static float[] Rows(Transform3D t) =>
+        [
+            t.Basis.X.X, t.Basis.Y.X, t.Basis.Z.X, t.Origin.X,
+            t.Basis.X.Y, t.Basis.Y.Y, t.Basis.Z.Y, t.Origin.Y,
+            t.Basis.X.Z, t.Basis.Y.Z, t.Basis.Z.Z, t.Origin.Z,
+        ];
+        void Pass(Rid from, Rid to, float turning)
         {
+            // 128 bytes, which is all that every graphics card takes in this way.
             float[] numbers =
             [
-                move.Basis.X.X, move.Basis.Y.X, move.Basis.Z.X, move.Origin.X,
-                move.Basis.X.Y, move.Basis.Y.Y, move.Basis.Z.Y, move.Origin.Y,
-                move.Basis.X.Z, move.Basis.Y.Z, move.Basis.Z.Z, move.Origin.Z,
-                1 / Math.Abs(projection.X.X), 1 / Math.Abs(projection.Y.Y), near, far,
-                1f / size.X, 1f / size.Y, _strength, steps,
+                .. Rows(move), .. Rows(turn),
+                1 / Math.Abs(projection.X.X), 1 / Math.Abs(projection.Y.Y), projection.Z.Z, projection.W.Z,
+                share, (float)_shutter.Longest, (float)_shutter.LongestTurn, turning,
             ];
             var bytes = new byte[numbers.Length * sizeof(float)];
             Buffer.BlockCopy(numbers, 0, bytes, 0, bytes.Length);
@@ -105,7 +124,7 @@ internal partial class MotionBlur : CompositorEffect
             device.ComputeListDispatch(list, (uint)(size.X + 7) / 8, (uint)(size.Y + 7) / 8, 1);
             device.ComputeListEnd();
         }
-        Pass(picture, blurred, Steps);
+        Pass(picture, blurred, (float)Shutter.Turning);
         Pass(blurred, picture, 0);
     }
 }
