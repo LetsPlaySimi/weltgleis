@@ -54,7 +54,7 @@ internal static class Daylight
             // The wide radius darkens below platforms, under trains and between trees, the detail keeps the narrow gaps.
             (environment.SsaoEnabled, environment.SsaoRadius, environment.SsaoIntensity, environment.SsaoPower, environment.SsaoDetail) = (true, 1.4f, 3.6f, 1.5f, 0.6f);
             environment.SsaoLightAffect = 0.3f;
-            (environment.SsilEnabled, environment.SsilRadius, environment.SsilIntensity) = (settings.FineShade == FineShade.Bounce, 5, 1.2f);
+            (environment.SsilEnabled, environment.SsilRadius, environment.SsilIntensity) = (settings.FineShade == FineShade.Bounce && Graphics.HasForwardPlus, 5, 1.2f);
         }
         if (settings.SoftShadows != EffectQuality.Off && settings.Shadows != ShadowQuality.Off)
         {

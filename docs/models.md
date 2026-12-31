@@ -138,7 +138,7 @@ The page "Settings" in the main menu, `GraphicsSettings` in the core. They are s
 taken over when a route is opened; the game does not have to be started again. `--graphics simple` (or low, medium, high, ultra,
 cinematic, or a file) replaces them for one start.
 
-- *Level*: Simple is the look without textures from before these models. Low to Ultra use them with more and more effort.
+- *Level*: Simple is the look without textures from before these models. Low to Ultra use them with more and more effort. Cinematic adds the [newer effects](#newer-effects).
 - *What looks real*: sky and light, ground, trees, track, overhead line, signals, platforms, houses, and dirt on trains ([train-format.md](train-format.md#dirt-and-wear)). Each on its own, so
   Simple with only the trees works as well.
 - *How much effort*: models, textures, view distance, number of trees and bushes, shadows, shade in corners, smooth edges, VSync.
@@ -183,6 +183,43 @@ same as before there were any. *Cinematic* is Ultra with all of them.
 `Materials` puts a `#define` in front of a shader for each effect that needs one. Without any of them the shader is the file as it is, so
 the older levels cannot change by accident. Whoever changes a shader keeps new things inside `#ifdef`.
 
+What they cost, in ms for each picture on an RTX 2060 at 1920 x 1080, each one alone on top of High. Three runs without any of them
+differed by 0.2 ms, by the water by 0.5 ms.
+
+| Setting | Station | Wood | Lake | Cab |
+|---------|---------|------|------|-----|
+| *High as it is* | *11.7* | *13.8* | *7.0 to 7.5* | *12.0* |
+| Relief | 0.1 | 0.1 | 0.3 | 0.1 |
+| Gloss | 0 | 0 | 0 | 0 |
+| Fine shade: fine | 0.7 | 0.8 | 0.6 | 0.7 |
+| Fine shade: with reflected light | 2.0 | 1.8 | 1.0 | 3.2 |
+| Sky: sharper | 0.3 | 0.3 | (1.1) | 0.1 |
+| Soft shadows: low | 1.5 | 1.7 | 0.7 | 0.9 |
+| Soft shadows: high | 3.7 | 6.0 | 2.3 | 3.7 |
+| Reflections: water | 0.7 | 0.4 | 5.3 | 0.5 |
+| Reflections: everything smooth | 1.4 | 1.2 | 5.4 | 1.5 |
+| Light through leaves | 0.8 | 1.1 | 0.9 | 0 |
+| Rays of light: low | 0.4 | 0.5 | 0.2 | 0.4 |
+| Rays of light: high | 1.4 | 1.5 | 1.1 | 1.3 |
+| Motion blur | 2.2 | 2.2 | 2.2 | 1.9 |
+| Colours | 0 | 0.1 | 0 | 0 |
+
+Smoke, dust and sparks cost 0.2 ms (few) to 0.5 ms (many), measured beside a diesel locomotive at full power. The mirror also works while
+houses hide the water, since only the direction and the distance decide.
+
+The levels in ms, and the most video memory at any of these places:
+
+| Level | Station | Wood | Town | Lake | Rhine | Cab | Beside the train | Memory |
+|-------|---------|------|------|------|-------|-----|------------------|--------|
+| High | 11.7 | 13.9 | 14.9 | 7.6 | 5.0 | 12.1 | 12.7 | 1.5 GB |
+| High with the cheaper ones | 13.7 | 16.3 | 14.8 | 9.2 | 6.5 | 13.7 | 14.6 | 1.6 GB |
+| Ultra | 18.4 | 23.1 | 17.2 | 10.5 | 7.3 | 18.7 | 19.9 | 1.8 GB |
+| Cinematic | 34.3 | 41.6 | 35.7 | 24.3 | 17.0 | 32.7 | 36.7 | 2.1 GB |
+
+So Cinematic runs with 24 to 59 frames for each second on this card. It fits in 6 GB easily, but it is meant for faster cards and for
+pictures. "The cheaper ones" are relief, gloss, fine shade, the sharper sky, low soft shadows, light through leaves, many particles and low
+rays of light. With them this card still reaches 60 frames for each second at all of these places.
+
 Why it is done like this:
 
 - **Subsurface scattering** of the engine blurs the light on a surface that lies in the picture, which is made for skin. Leaves are thin, so
@@ -193,7 +230,9 @@ Why it is done like this:
   none, which is why the cab stays sharp without a mask.
 - No model says yet where its exhaust is, so smoke leaves in the middle of the roof. The pantograph is found by its height.
 
-Reflections, rays of light, reflected light and motion blur need the renderer Forward+. Elsewhere the game leaves them out.
+Reflections, rays of light, reflected light and motion blur need the renderer Forward+. Elsewhere the game leaves them out; tried with
+the renderer "Mobile", where Cinematic runs without them. With the renderer "Compatibility" Ultra crashes,
+and did so before there were newer effects; it lacks a function that the leaves use.
 
 To compare two versions pixel by pixel, `--still` stops the wind and the train and throws the same wear every time:
 

@@ -76,6 +76,15 @@ public class GraphicsSettingsTests
         Assert.Equal(settings, GraphicsSettings.FromJson(settings.ToJson()));
     }
 
+    /// <summary>Numbers would change their meaning as soon as another choice is added in between.</summary>
+    [Fact]
+    public void Choices_are_stored_by_name()
+    {
+        var json = GraphicsSettings.Of(GraphicsPreset.Cinematic).ToJson();
+        foreach (var expected in new[] { "\"fineShade\": \"bounce\"", "\"sky\": \"sharp\"", "\"softShadows\": \"high\"", "\"reflections\": \"everything\"", "\"colours\": \"neutral\"" })
+            Assert.Contains(expected, json);
+    }
+
     [Fact]
     public void A_file_from_before_there_was_wear_keeps_its_level()
     {
