@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
 
@@ -23,7 +24,7 @@ public sealed record StockVehicle(VehicleInfo Info, VehicleDefinition Definition
 /// </summary>
 public sealed class TrainStore(string folder, string own)
 {
-    private const string PlanName = "train.json", MarkEnd = ".hash";
+    private const string PlanName = "train.json", ServiceName = "service.json", MarkEnd = ".hash";
 
     /// <summary>The index as it was last seen.</summary>
     public TrainIndex Index
@@ -58,6 +59,23 @@ public sealed class TrainStore(string folder, string own)
             }
         }
         set => Write(Path.Combine(folder, PlanName), JsonSerializer.Serialize(value, PackJson.Indented));
+    }
+
+    /// <summary>What the player wrote on the signs last.</summary>
+    public TrainService Service
+    {
+        get
+        {
+            try
+            {
+                return (JsonSerializer.Deserialize<TrainService>(File.ReadAllText(Path.Combine(folder, ServiceName)), PackJson.Compact) ?? new()).Tidy();
+            }
+            catch (Exception e) when (e is JsonException or IOException)
+            {
+                return new();
+            }
+        }
+        set => Write(Path.Combine(folder, ServiceName), JsonSerializer.Serialize(value.Tidy(), PackJson.Indented));
     }
 
     /// <summary>All vehicles that have at least one livery. Own ones come first and take the place of downloaded ones.</summary>

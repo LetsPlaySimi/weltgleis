@@ -53,6 +53,7 @@ public static partial class TrainChecker
         var model = Read(VehicleFiles.Model) is { } content ? CheckModel(content, physics) : null;
         var hasModel = File.Exists(Path.Combine(folder, VehicleFiles.Model));
         var languages = CheckCab(model);
+        CheckSigns(info.Signs, model);
         Need(physics.TopSpeed is not null, "physics.json does not say how fast the vehicle may run (maxSpeed).");
 
         var liveries = new DirectoryInfo(Path.Combine(folder, VehicleInfo.Liveries));
@@ -103,6 +104,26 @@ public static partial class TrainChecker
                 else foreach (var part in cab.Parts().Where(p => !parts.Any(n => CabDefinition.IsPart(n, p)))) Need(false, $"{VehicleFiles.Model}: there is no {part} in {end}.");
             }
             return cab.Languages.Keys;
+        }
+
+        void CheckSigns(VehicleSign[] signs, ModelOutline? outline)
+        {
+            var wrong = VehicleSign.Problems(signs);
+            foreach (var problem in wrong) Need(false, $"{VehicleInfo.FileName}: {problem}");
+            if (wrong.Count > 0) return;
+            foreach (var sign in signs)
+            {
+                try
+                {
+                    _ = new Sign(sign, WorldVariables.Example());
+                }
+                catch (CabException e)
+                {
+                    Need(false, $"{VehicleInfo.FileName}: the sign {sign.Part}: {e.Message}");
+                }
+                Need(outline is null || outline.Nodes.Any(n => CabDefinition.IsPart(n.Name, sign.Part)), $"{VehicleFiles.Model}: there is no {sign.Part}.");
+            }
+            Need(signs.Length == 0 || File.Exists(Path.Combine(folder, VehicleFiles.Model)), $"Signs are of no use without a {VehicleFiles.Model}.");
         }
 
         long SizeOf(DirectoryInfo place) => place.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);

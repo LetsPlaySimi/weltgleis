@@ -32,6 +32,7 @@ public partial class Drive : Node3D
     private readonly IReadOnlyList<PlatformPiece> _platforms;
     private readonly IReadOnlyList<Carriage> _carriages;
     private readonly VehicleModels _models;
+    private readonly TrainService _service;
     private readonly Actions _actions;
     private readonly VariableRegistry _registry = new();
     private RouteLine _route = null!;
@@ -48,9 +49,10 @@ public partial class Drive : Node3D
     private readonly WorldOrigin _origin;
 
     /// <param name="view">The network to drive on, as it is shown.</param>
-    internal Drive(NetworkView view, IReadOnlyList<Carriage> carriages, VehicleModels models, Actions actions)
+    /// <param name="service">What the signs of the train say.</param>
+    internal Drive(NetworkView view, IReadOnlyList<Carriage> carriages, VehicleModels models, TrainService service, Actions actions)
     {
-        (_graph, _platforms, _carriages, _models, _actions) = (view.World.Graph, view.Platforms, carriages, models, actions);
+        (_graph, _platforms, _carriages, _models, _service, _actions) = (view.World.Graph, view.Platforms, carriages, models, service, actions);
         _origin = new WorldOrigin(view.Frame, view, this);
         // Before everything that looks where the camera is.
         ProcessPriority = -1;
@@ -68,6 +70,7 @@ public partial class Drive : Node3D
 
         TrainVariables.Register(_registry, _train);
         RouteVariables.Register(_registry, _route, _train);
+        _service.Register(_registry, () => _route.StationNear(_route.Destination));
         var rules = Library.LoadSignalRules();
         _signals = new Interlocking(_route, rules);
         SignalVariables.Register(_registry, _signals, _train);

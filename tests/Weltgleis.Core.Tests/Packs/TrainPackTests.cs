@@ -244,6 +244,21 @@ public sealed class TrainPackTests : IDisposable
     }
 
     [Fact]
+    public void SignsHaveToBeInTheModel()
+    {
+        IReadOnlyList<string> Check(string part, string text)
+        {
+            Model(Glb(lever: "sign_side.001"));
+            Write("loco/vehicle.json", $$"""{"format":1,"id":"loco","name":"Loco","kind":"locomotive","authors":["Somebody"],"license":"CC0-1.0","signs":[{"part":"{{part}}","size":[160,20],"dots":true,"texts":[{"at":[2,16],"text":"{{text}}"}]}]}""");
+            return TrainChecker.Check(Path.Combine(Source, "loco"));
+        }
+        Assert.Empty(Check("sign_side", "{train.line} {train.destination}"));
+        Assert.Contains("there is no sign_front", Assert.Single(Check("sign_front", "{train.line}")));
+        Assert.Contains("train.colour", Assert.Single(Check("sign_side", "{train.colour}")));
+        Assert.Contains("are called like", Assert.Single(Check("display", "{train.line}")));
+    }
+
+    [Fact]
     public void VehiclesAndLiveriesSayHowWornTheyAre()
     {
         Assert.Equal(new(0.4, 1), VehicleInfo.FromJson("""{"format":1,"id":"a","name":"A","kind":"wagon","authors":[],"license":""}""").UsualWear);
@@ -320,5 +335,8 @@ public sealed class TrainPackTests : IDisposable
         PlannedVehicle[] plan = [new("loco", "red"), new("coach", "green", Turned: true)];
         store.Plan = plan;
         Assert.Equal(plan, new TrainStore(Path.Combine(_folder, "player"), Path.Combine(_folder, "own")).Plan);
+        Assert.Equal(new(), store.Service);
+        store.Service = new("RE6 ", "Westerland (Sylt)");
+        Assert.Equal(new("RE6", "Westerland (Sylt)"), new TrainStore(Path.Combine(_folder, "player"), Path.Combine(_folder, "own")).Service);
     }
 }

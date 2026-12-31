@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Weltgleis.Core.Cabin;
 using Weltgleis.Core.Looks;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
@@ -44,6 +45,9 @@ public sealed record VehicleInfo
     public string? Source { get; init; }
     /// <summary>How dirty and worn it usually is. A livery can say it differently.</summary>
     public WearRange? Wear { get; init; }
+
+    /// <summary>The signs on the outside that show the line and the destination.</summary>
+    public VehicleSign[] Signs { get; init; } = [];
 
     /// <summary>For vehicles that do not say it. Estimates: freight wagons are hardly ever washed.</summary>
     [JsonIgnore]
