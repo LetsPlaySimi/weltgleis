@@ -9,12 +9,12 @@ uniform vec2 dots = vec2(0.0);
 
 const int STEPS = 5;
 // Radius of a light as a share of the way to the next one, and how much brighter it is than its picture, because of the dark around it.
-const float LIGHT = 0.42, GAIN = 1.5;
+const float LAMP = 0.42, GAIN = 1.5;
 
 vec3 light_at(vec2 uv) {
 	if (dots.x <= 0.0) return textureLod(picture, uv, 0.0).rgb;
 	vec2 cell = uv * dots;
-	float inside = 1.0 - smoothstep(LIGHT - 0.08, LIGHT + 0.08, length(fract(cell) - 0.5));
+	float inside = 1.0 - smoothstep(LAMP - 0.08, LAMP + 0.08, length(fract(cell) - 0.5));
 	return textureLod(picture, (floor(cell) + 0.5) / dots, 0.0).rgb * inside * GAIN;
 }
 
