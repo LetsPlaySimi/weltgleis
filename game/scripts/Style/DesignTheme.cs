@@ -11,7 +11,7 @@ internal static class DesignTheme
     public const string Title = "Title", PageTitle = "PageTitle", Heading = "Heading", Strong = "Strong", Note = "Note";
     public const string Tile = "Tile", PrimaryTile = "PrimaryTile", Row = "Row", OnAccent = "OnAccent";
     public const string Bare = "Bare", Sign = "Sign", Hud = "Hud", Framed = "Framed", Card = "Card", Cap = "Cap", Head = "Head";
-    public const string Item = "Item", ItemOn = "ItemOn", Band = "Band", Chip = "Chip", Warning = "Warning";
+    public const string Item = "Item", ItemOn = "ItemOn", Band = "Band", Chip = "Chip", Warning = "Warning", Marked = "Marked", Go = "Go";
 
     public const int Text = 22, ButtonText = 24, NoteText = 19;
 
@@ -72,6 +72,12 @@ internal static class DesignTheme
         Button(theme, Tool, Design.Bold, NoteText,
             (tool, Colors.White), (Box(new Color(0, 0, 0, 0.75f), Colors.Transparent, 0, 14, 12), Colors.White), (lit, Colors.Black), (tool, new Color(1, 1, 1, 0.4f)), (lit, Colors.Black));
 
+        // As small as the others around it, and the one that is meant.
+        var go = Box(c.Accent, c.Accent, w, 16, 10);
+        theme.SetTypeVariation(Go, "Button");
+        Button(theme, Go, Design.Bold, NoteText + 1,
+            (go, c.OnAccent), (Box(c.Ink, c.Ink, w, 16, 10), c.Paper), (go, c.OnAccent), (go, c.OnAccent), (go, c.OnAccent));
+
         theme.SetTypeVariation(Tile, "Button");
         Button(theme, Tile, Design.Bold, 26, (normal, c.Ink), (inverted, c.Paper), (inverted, c.Paper), (normal, faded), (inverted, c.Paper));
         var frame = Box(c.Accent, c.Ink, w, 24, 20);
@@ -125,6 +131,8 @@ internal static class DesignTheme
         theme.SetStylebox("panel", Chip, Box(c.Paper, c.Ink, 2, 12, 4));
         theme.SetTypeVariation(Warning, "PanelContainer");
         theme.SetStylebox("panel", Warning, Box(Design.Amber, Design.Amber, 0, 16, 8));
+        theme.SetTypeVariation(Marked, "PanelContainer");
+        theme.SetStylebox("panel", Marked, Box(c.Paper, c.Accent, w + 1, 28, 12));
 
         // ---- Fields
         theme.SetStylebox("normal", "LineEdit", Box(c.Paper, c.Ink, w, 20, 18));
@@ -151,6 +159,38 @@ internal static class DesignTheme
         theme.SetColor("font_color", "TooltipLabel", c.Ink);
         theme.SetColor("font_shadow_color", "TooltipLabel", Colors.Transparent);
         theme.SetFontSize("font_size", "TooltipLabel", NoteText);
+
+        theme.SetStylebox("normal", "TextEdit", Box(c.Paper, c.Ink, w, 12, 8));
+        theme.SetStylebox("focus", "TextEdit", Box(Colors.Transparent, c.Accent, w + 2, 12, 8));
+        theme.SetColor("font_color", "TextEdit", c.Ink);
+        theme.SetColor("font_placeholder_color", "TextEdit", new Color(c.Ink, 0.55f));
+        theme.SetColor("caret_color", "TextEdit", c.Ink);
+        theme.SetColor("selection_color", "TextEdit", new Color(c.Accent, 0.4f));
+        foreach (var name in new[] { "up_icon_modulate", "up_hover_icon_modulate", "up_pressed_icon_modulate", "down_icon_modulate", "down_hover_icon_modulate", "down_pressed_icon_modulate" })
+            theme.SetColor(name, "SpinBox", c.Ink);
+        foreach (var state in States) theme.SetStylebox(state, "ColorPickerButton", Box(c.Paper, c.Ink, w, 4, 4));
+
+        // ---- What opens over a page
+        theme.SetStylebox("panel", "PopupPanel", Box(c.Paper, c.Ink, w, 12, 12));
+        theme.SetStylebox("panel", "AcceptDialog", Box(c.Paper, c.Ink, 0, 16, 16));
+        foreach (var name in new[] { "embedded_border", "embedded_unfocused_border" })
+        {
+            var border = Box(c.Ink, c.Ink, w, 4, 4);
+            (border.ExpandMarginTop, border.ExpandMarginBottom, border.ExpandMarginLeft, border.ExpandMarginRight) = (40, w, w, w);
+            theme.SetStylebox(name, "Window", border);
+        }
+        theme.SetColor("title_color", "Window", c.Paper);
+        theme.SetFont("title_font", "Window", Design.Bold);
+        theme.SetConstant("title_height", "Window", 40);
+        foreach (var type in new[] { "Tree", "ItemList" })
+        {
+            theme.SetStylebox("panel", type, Box(c.Paper, c.Ink, w, 8, 8));
+            theme.SetColor("font_color", type, c.Ink);
+            theme.SetColor("font_hovered_color", type, c.Ink);
+            theme.SetColor("font_selected_color", type, c.OnAccent);
+            theme.SetStylebox("selected", type, Box(c.Accent, c.Accent, 0, 4, 2));
+            theme.SetStylebox("selected_focus", type, Box(c.Accent, c.Accent, 0, 4, 2));
+        }
 
         // ---- Switches and boxes to tick
         var empty = Box(Colors.Transparent, Colors.Transparent, 0, 6, 10);
@@ -191,6 +231,17 @@ internal static class DesignTheme
             foreach (var (state, colour) in new[] { ("grabber", c.Ink), ("grabber_highlight", c.Accent), ("grabber_pressed", c.Accent) })
                 theme.SetStylebox(state, type, Box(colour, Colors.Transparent, 0, across, across));
         }
+        return theme;
+    }
+
+    /// <summary>For a panel beside the world, where there are many fields in little room.</summary>
+    public static Theme Compact(Design.Palette c)
+    {
+        var theme = new Theme { DefaultFontSize = NoteText + 1 };
+        var w = c.Border;
+        theme.SetStylebox("normal", "LineEdit", Box(c.Paper, c.Ink, w, 12, 8));
+        theme.SetStylebox("read_only", "LineEdit", Box(c.Paper, new Color(c.Ink, 0.4f), w, 12, 8));
+        theme.SetStylebox("focus", "LineEdit", Box(Colors.Transparent, c.Accent, w + 2, 12, 8));
         return theme;
     }
 
