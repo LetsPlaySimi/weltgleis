@@ -20,6 +20,15 @@ public partial class CameraRig : Node3D
 
     public bool InCab { get; private set; }
 
+    /// <summary>Turns the view to where it is wanted, in degrees. The last number is the angle of view in the cab and the distance outside.</summary>
+    public void Look(bool cab, float yaw, float pitch, float? reach)
+    {
+        if (InCab != cab) Toggle();
+        _camera.Current = true;
+        if (cab) (_look, _cabFov) = (new Vector2(Mathf.DegToRad(yaw), Mathf.DegToRad(pitch)), reach ?? WidestCab);
+        else (_yaw, _pitch, _distance) = (Mathf.DegToRad(yaw), Mathf.DegToRad(pitch), reach ?? 28);
+    }
+
     public void Toggle()
     {
         InCab = !InCab;

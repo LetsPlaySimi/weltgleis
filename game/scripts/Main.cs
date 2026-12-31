@@ -37,6 +37,7 @@ public partial class Main : Node
     {
         var args = OS.GetCmdlineUserArgs();
         Graphics.Apply(GetViewport());
+        if (ViewTour.IsStill) Engine.TimeScale = 0;
         GD.Print("Weltgleis started."); // the export check in CI looks for this line
         if (args.Contains("--bake-trees")) _ = BakeTrees();
         else if (args.Contains("--take-pictures")) _ = TakePictures();

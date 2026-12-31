@@ -40,9 +40,39 @@ public class GraphicsSettingsTests
     }
 
     [Fact]
+    public void Levels_up_to_ultra_have_none_of_the_newer_effects()
+    {
+        foreach (var preset in Presets)
+            Assert.Equal(preset != GraphicsPreset.Cinematic, GraphicsSettings.Of(preset) == GraphicsSettings.Of(preset).WithoutEffects());
+        Assert.Equal(GraphicsPreset.Ultra, GraphicsSettings.Of(GraphicsPreset.Cinematic).WithoutEffects().Preset);
+    }
+
+    // As the version before the newer effects wrote it.
+    private const string OldFile = """
+        {
+          "light": true, "ground": true, "track": true, "catenary": true, "signals": true, "platforms": true, "trees": true, "buildings": true, "wear": true,
+          "modelDetail": "MODEL", "textureSize": "TEXTURE", "viewDistance": DISTANCE, "treeDensity": DENSITY, "shadows": "SHADOWS", "ambientOcclusion": SHADE, "antiAliasing": EDGES,
+          "vSync": true
+        }
+        """;
+
+    [Theory]
+    [InlineData(GraphicsPreset.Low, "low", "quarter", "1000", "50", "low", "false", "0")]
+    [InlineData(GraphicsPreset.Medium, "medium", "half", "1500", "75", "medium", "false", "2")]
+    [InlineData(GraphicsPreset.High, "high", "full", "2500", "100", "medium", "true", "4")]
+    [InlineData(GraphicsPreset.Ultra, "ultra", "full", "4000", "100", "high", "true", "8")]
+    public void A_file_from_before_the_newer_effects_keeps_its_level(GraphicsPreset preset, string model, string texture, string distance, string density, string shadows, string shade, string edges)
+    {
+        var old = OldFile.Replace("MODEL", model).Replace("TEXTURE", texture).Replace("DISTANCE", distance).Replace("DENSITY", density).Replace("SHADOWS", shadows).Replace("SHADE", shade).Replace("EDGES", edges);
+        var read = GraphicsSettings.FromJson(old);
+        Assert.Equal(preset, read.Preset);
+        Assert.Equal(read, read.WithoutEffects());
+    }
+
+    [Fact]
     public void Settings_survive_storage()
     {
-        var settings = GraphicsSettings.Of(GraphicsPreset.High) with { Trees = false, TreeDensity = 40, VSync = false };
+        var settings = GraphicsSettings.Of(GraphicsPreset.High) with { Trees = false, TreeDensity = 40, VSync = false, Sky = SkyPicture.Evening, MotionBlur = 30, Colours = ColourLook.Film };
         Assert.Equal(settings, GraphicsSettings.FromJson(settings.ToJson()));
     }
 
@@ -60,8 +90,9 @@ public class GraphicsSettingsTests
     [Fact]
     public void A_file_from_another_version_or_with_nonsense_is_corrected()
     {
-        var settings = GraphicsSettings.FromJson("""{ "trees": true, "treeDensity": 900, "antiAliasing": 5, "viewDistance": -1, "rayTracing": "yes" }""");
+        var settings = GraphicsSettings.FromJson("""{ "trees": true, "treeDensity": 900, "antiAliasing": 5, "motionBlur": 700, "viewDistance": -1, "rayTracing": "yes" }""");
         Assert.True(settings.Trees);
         Assert.Equal((100, 4, 500), (settings.TreeDensity, settings.AntiAliasing, settings.ViewDistance));
+        Assert.Equal(100, settings.MotionBlur);
     }
 }

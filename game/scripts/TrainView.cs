@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Godot;
 using Weltgleis.Core.Cabin;
 using Weltgleis.Core.Looks;
@@ -18,7 +19,7 @@ namespace Weltgleis.Game;
 /// <summary>The models of the vehicles, or boxes on bogies in their colours, and the cab of the leading vehicle.</summary>
 public partial class TrainView : Node3D
 {
-    private sealed record Unit(Vehicle Vehicle, Node3D Body, Node3D[] Bogies, List<Node3D> Wheelsets, bool HasModel);
+    private sealed record Unit(Vehicle Vehicle, Node3D Body, Node3D[] Bogies, List<Node3D> Wheelsets, bool HasModel, Vector3 Contact);
 
     private readonly TrainSimulation _train;
     private readonly ILine _track;
@@ -56,14 +57,15 @@ public partial class TrainView : Node3D
             if (parts is not null) shell.AddChild(parts.Body);
             else AddShell(shell, length, vehicle.Definition.Cabs, carriage.Vehicle.Info.Kind, carriage.Livery.Info.Paint ?? new() { Body = "#9aa0a5", Roof = "#7d8387" });
             if (parts is null && vehicle.Definition.Drive is { NeedsCatenary: true }) AddPantograph(shell, length, steel);
-            var unit = new Unit(vehicle, body, bogies, wheelsets, parts?.Bogies is not null);
+            var unit = new Unit(vehicle, body, bogies, wheelsets, parts?.Bogies is not null,
+                new Vector3(0, (float)Catenary.ContactHeight, (float)(parts is null ? length / 2 - 4 : parts.Form.Contact ?? 0) * (vehicle.Turned ? -1 : 1)));
             _units.Add(unit);
             if (Graphics.Current.Wear)
             {
                 // Thrown anew for every vehicle, each time a train appears.
                 var range = double.TryParse(Main.Option("--wear"), CultureInfo.InvariantCulture, out var chosen) && chosen is >= 0 and <= 1 ? new WearRange(chosen, chosen) : carriage.Wear;
                 var half = (float)gear.BogieSpacing / 2;
-                var coat = new WearView.Coat(parts?.Form ?? VehicleForm.Usual, VehicleWear.Throw(range, Random.Shared), new((float)vehicle.Definition.Length / 2, half));
+                var coat = new WearView.Coat(parts?.Form ?? VehicleForm.Usual, VehicleWear.Throw(range, ViewTour.IsStill ? new Random(1) : Random.Shared), new((float)vehicle.Definition.Length / 2, half));
                 coats.Add(() =>
                 {
                     foreach (var part in shell.GetChildren()) if (part is Node3D node) WearView.Cover(node, node.Transform, coat);
@@ -121,6 +123,11 @@ public partial class TrainView : Node3D
 
     /// <summary>Whether the cab has a lock for the key. Without one the train is ready from the beginning.</summary>
     public bool HasKey => _cab.HasKey;
+
+    /// <summary>Where each vehicle is, from front to rear, for what it gives off.</summary>
+    /// <remarks>No model says yet where its exhaust is, so the smoke comes out in the middle of the roof.</remarks>
+    internal IEnumerable<TrainParticles.Place> Places() => _units.Select(u =>
+        new TrainParticles.Place(u.Vehicle, u.Body.Transform, u.Bogies[0].Transform, u.Bogies[1].Transform, new Vector3(0, 4.25f, 0), u.Contact));
 
     public void ShowCab(bool inside)
     {

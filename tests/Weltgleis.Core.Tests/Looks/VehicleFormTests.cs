@@ -36,6 +36,16 @@ public sealed class VehicleFormTests
         Assert.InRange(form.SideTop, 3.4, 3.6);
         Assert.Equal(1.4, form.HalfWidth, 3);
         Assert.Equal(1.25, form.Floor, 1);
+        Assert.Null(form.Contact);
+    }
+
+    [Fact]
+    public void ARaisedPantographIsFoundAndALoweredOneIsNot()
+    {
+        // One lies on the roof at the front, the other touches the wire 6 m behind the middle.
+        var form = VehicleForm.Of([.. Coach(), .. Plate(new(-0.8f, 4.4f, -7), new(0, 0, 0.3f), new(1.6f, 0, 0), Vector3.UnitY), .. Plate(new(-0.8f, 5.48f, 5.9f), new(0, 0, 0.2f), new(1.6f, 0, 0), Vector3.UnitY)]);
+        Assert.NotNull(form.Contact);
+        Assert.Equal(6, form.Contact.Value, 1);
     }
 
     [Fact]

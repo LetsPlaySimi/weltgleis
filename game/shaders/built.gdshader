@@ -1,3 +1,6 @@
+#ifdef RELIEF
+		vec2 joints = vec2(0.0);
+#endif
 // Houses, roads, walls and bridges: plain faces with a colour, and here what they are made of. See Skins.cs.
 shader_type spatial;
 render_mode cull_disabled;
@@ -19,6 +22,9 @@ varying vec2 v_ground;
 varying flat vec2 v_size; // length and height of the wall of a house, or 0
 varying float v_up;
 varying float v_away;
+#ifdef MIRRORED
+varying float v_height;
+#endif
 
 void vertex() {
 	vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -37,6 +43,9 @@ void vertex() {
 	}
 	if (abs(n.y) > 0.9) v_uv = v_ground;
 	v_away = lod_distance(world);
+#ifdef MIRRORED
+	v_height = world.y;
+#endif
 }
 
 float hash(vec2 p) {
@@ -48,7 +57,18 @@ float inside(float x, float half_width, float pixel) {
 	return clamp((half_width - abs(x)) / pixel + 0.5, 0.0, 1.0);
 }
 
+#if defined(RELIEF) || defined(GLOSS)
+// The way down into a joint: which side of the stone falls off how steeply. AT is the place on the stone from -0.5 to 0.5, SIZE its metres.
+vec2 joint_slope(vec2 at, vec2 size, float bevel) {
+	vec2 gap = (0.5 - abs(at)) * size;
+	return sign(at) * (1.0 - smoothstep(vec2(0.0), vec2(bevel), gap));
+}
+#endif
+
 void fragment() {
+#ifdef MIRRORED
+	if (under_mirror(v_height, CAMERA_VISIBLE_LAYERS)) discard;
+#endif
 	vec2 uv = v_uv;
 	vec2 pixel = max(fwidth(uv), vec2(0.0001));
 	float coarse = max(pixel.x, pixel.y);
@@ -77,10 +97,16 @@ void fragment() {
 			float stone = inside(at.x, 0.485, pixel.x / 0.64) * inside(at.y, 0.47, pixel.y / 0.32);
 			float seen = 1.0 - smoothstep(0.05, 0.25, coarse);
 			colour *= mix(1.0, (0.8 + 0.4 * hash(floor(cell))) * mix(0.55, 1.03, stone), seen);
+#ifdef RELIEF
+			slope += (joint_slope(at, vec2(0.64, 0.32), 0.035) * 0.9 + (vec2(hash(floor(cell) + 3.0), hash(floor(cell) + 7.0)) - 0.5) * 0.12 + (patches.rg - 0.5) * 0.5) * (1.0 - smoothstep(0.01, 0.035, coarse));
+#endif
 		}
 		colour = mix(colour, SOOT * 2.5, 0.55 * streaks * (0.4 + 0.6 * clouds.g));
 		colour = mix(colour, MOSS, 0.45 * smoothstep(0.62, 0.85, 0.65 * texture(noise, uv / 12.8 + 0.37).r + 0.35 * patches.r));
 	} else if (v_skin == S_PLASTER || v_skin == S_BRICK) {
+#ifdef RELIEF
+		vec2 joints = vec2(0.0);
+#endif
 		if (v_skin == S_BRICK) {
 			// The German normal format: 24 cm x 7.1 cm with joints of 1 cm.
 			float row = floor(uv.y / 0.0833);
@@ -90,9 +116,20 @@ void fragment() {
 			float seen = 1.0 - smoothstep(0.02, 0.08, coarse);
 			colour *= mix(1.0, (0.72 + 0.56 * hash(floor(cell))), seen);
 			colour = mix(colour, vec3(0.33, 0.31, 0.28), (1.0 - brick) * 0.7 * seen + 0.09 * (1.0 - seen));
+#ifdef RELIEF
+			joints = (joint_slope(at, vec2(0.25, 0.0833), 0.016) * 0.85 + (vec2(hash(floor(cell) + 3.0), hash(floor(cell) + 7.0)) - 0.5) * 0.14) * (1.0 - smoothstep(0.004, 0.014, coarse));
+#endif
+#ifdef GLOSS
+			// Some bricks were burnt harder and shine a little. Mortar never does.
+			roughness = mix(0.9, mix(1.0, 0.62 + 0.3 * hash(floor(cell) + 5.0), brick), seen);
+#endif
 		}
 		colour *= (0.88 + 0.24 * clouds.r) * (0.95 + 0.1 * fine.r);
+#ifdef RELIEF
+		slope = joints + (fine.rg - 0.5) * (v_skin == S_PLASTER ? 0.5 : 0.35) + (patches.rg - 0.5) * 0.12;
+#else
 		slope = (fine.rg - 0.5) * 0.15;
+#endif
 		colour = mix(colour, colour * vec3(0.55, 0.52, 0.48), 0.6 * streaks * clouds.g + 0.5 * exp(-max(uv.y, 0.0) / 0.35));
 
 		// ---- Windows, in rows and columns that fit the wall
@@ -121,6 +158,15 @@ void fragment() {
 				colour = mix(colour, behind, pane);
 				roughness = mix(roughness, mix(0.06, 0.7, shutter), pane);
 				slope *= 1.0 - frame;
+#ifdef RELIEF
+				// The window lies back in the wall, and the frame stands out from the pane.
+				vec2 edge = half_size - abs(at), rim = edge - 0.07;
+				slope += sign(at) * (-1.1 * (1.0 - smoothstep(vec2(0.0), vec2(0.02) + pixel, abs(edge))) + 0.7 * (1.0 - smoothstep(vec2(0.0), vec2(0.012) + pixel, abs(rim)))) * frame * (1.0 - smoothstep(0.02, 0.1, coarse));
+#endif
+#ifdef GLOSS
+				// Old panes are never quite even, so each mirrors something else.
+				slope += (vec2(hash(cell + own), hash(cell + own + 4.0)) - 0.5) * 0.025 * pane * (1.0 - shutter);
+#endif
 			}
 		}
 	} else if (v_skin == S_TILES) {
@@ -133,6 +179,12 @@ void fragment() {
 		colour = mix(colour, MOSS * 1.4, 0.55 * smoothstep(0.68, 1.0, 0.6 * patches.r + 0.5 * clouds.g));
 		slope = vec2(cos(at.x * TAU) * 0.7, 0.3) * seen;
 		roughness = 0.8;
+#ifdef RELIEF
+		slope = vec2(cos(at.x * TAU) * 1.0, 0.35 - 1.3 * smoothstep(0.88, 1.0, 1.0 - at.y)) * seen + (fine.rg - 0.5) * 0.2;
+#endif
+#ifdef GLOSS
+		roughness = mix(0.8, mix(0.48, 0.95, clamp(0.7 * patches.r + 0.4 * hash(floor(cell) + 2.0), 0.0, 1.0)), seen);
+#endif
 	} else if (v_skin == S_ASPHALT || v_skin == S_TAR) {
 		Surface s = take_varied(ASPHALT, uv / 2.0, patches.g);
 		colour *= s.colour / 0.175 * (0.8 + 0.4 * clouds.r);
@@ -145,6 +197,12 @@ void fragment() {
 		Surface s = take_varied(BALLAST, uv / 0.64, patches.g);
 		colour *= mix(vec3(1.0), vec3(dot(s.colour, vec3(0.333))) / 0.118, 0.65) * (0.8 + 0.4 * clouds.r);
 		slope = s.slope * 0.7;
+#ifdef GLOSS
+		roughness = clamp(0.35 + 0.9 * s.roughness, 0.5, 1.0);
+#endif
+#ifdef RELIEF
+		slope = s.slope * 1.4;
+#endif
 	} else if (v_skin == S_SHEET) {
 		// Steel sheet with folds from top to bottom.
 		float seen = 1.0 - smoothstep(0.05, 0.12, pixel.x);
@@ -154,10 +212,17 @@ void fragment() {
 		colour = mix(colour, vec3(0.16, 0.08, 0.04), 0.35 * streaks * clouds.g);
 		roughness = 0.55;
 		metallic = 0.2;
+#ifdef GLOSS
+		roughness = mix(0.35, 0.75, clamp(0.6 * clouds.r + 0.5 * streaks, 0.0, 1.0));
+		metallic = 0.45;
+#endif
 	} else if (v_skin == S_WOOD) {
 		Surface s = take(WOOD, uv.yx);
 		colour *= s.colour / 0.133 * (0.8 + 0.4 * clouds.r);
 		slope = s.slope;
+#ifdef GLOSS
+		roughness = 0.35 + 0.7 * s.roughness;
+#endif
 	} else {
 		Surface s = take(PAINT, uv / 0.64);
 		colour *= s.colour / 0.726 * (0.9 + 0.2 * clouds.r);
@@ -169,5 +234,9 @@ void fragment() {
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
 	SPECULAR = 0.35;
+#ifdef RELIEF
+	NORMAL = bend(NORMAL, VERTEX, v_uv, slope * (1.0 - smoothstep(80.0, 260.0, v_away)));
+#else
 	NORMAL = bend(NORMAL, VERTEX, v_uv, slope * (1.0 - smoothstep(25.0, 80.0, v_away)));
+#endif
 }

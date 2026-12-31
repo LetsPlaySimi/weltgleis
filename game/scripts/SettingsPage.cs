@@ -9,7 +9,7 @@ namespace Weltgleis.Game;
 /// <summary>What the player can choose about the graphics: a level for everything, or each thing on its own.</summary>
 public partial class SettingsPage(Library library, Action back) : Page(library, "Settings")
 {
-    private static readonly string[] Levels = ["Simple: plain colours, no textures", "Low", "Medium", "High", "Ultra"];
+    private static readonly string[] Levels = ["Simple: plain colours, no textures", "Low", "Medium", "High", "Ultra", "Cinematic: Ultra with all newer effects"];
     private const string Own = "Own choice";
 
     // Each brings a control up to date after the settings have changed.
@@ -53,6 +53,33 @@ public partial class SettingsPage(Library library, Action back) : Page(library, 
         Choice(list, "Smooth edges", [0, 2, 4, 8], n => n == 0 ? "Off" : $"{n}x", s => s.AntiAliasing, (s, v) => s with { AntiAliasing = v });
         Switch(list, "Wait for the screen (VSync)", s => s.VSync, (s, on) => s with { VSync = on });
 
+        list.AddChild(new HSeparator());
+        list.AddChild(new Label { Text = "Newer effects" });
+        list.AddChild(Small("They come on top of everything above and are off in the levels up to Ultra. Costs are for a graphics card of the middle class at 1920 x 1080, where a picture at 60 per second may take 16.7 ms."));
+        Switch(list, "Relief (normal maps)", s => s.Relief, (s, on) => s with { Relief = on });
+        list.AddChild(Small("Joints of bricks, tiles, stones and grass stand out, also further away."));
+        Switch(list, "Gloss (roughness maps)", s => s.Gloss, (s, on) => s with { Gloss = on });
+        list.AddChild(Small("Clean and polished places shine, dusty ones do not."));
+        Choice(list, "Fine shade in corners (ambient occlusion)", Enum.GetValues<FineShade>(), v => v switch { FineShade.Fine => "Fine", FineShade.Bounce => "With reflected light", _ => "Off" }, s => s.FineShade, (s, v) => s with { FineShade = v });
+        list.AddChild(Small("Darker below platforms, trains and trees. With reflected light, bright surfaces also light up what is beside them."));
+        Choice(list, "Sky", Enum.GetValues<SkyPicture>(), v => v switch { SkyPicture.Sharp => "The same, sharper", SkyPicture.Clear => "Clear", SkyPicture.Evening => "Evening", SkyPicture.Overcast => "Overcast", _ => "Fair weather" }, s => s.Sky, (s, v) => s with { Sky = v });
+        list.AddChild(Small("Photographed skies with a sun to match. Needs \"Sky and light\". Costs only memory."));
+        Choice(list, "Soft shadows", Enum.GetValues<EffectQuality>(), v => v.ToString(), s => s.SoftShadows, (s, v) => s with { SoftShadows = v });
+        list.AddChild(Small("Sharp at the foot of a mast, softer the further the shadow falls. Needs \"Shadows\"."));
+        Choice(list, "Reflections", Enum.GetValues<Reflections>(), v => v switch { Reflections.Water => "On water", Reflections.Everything => "On everything smooth", _ => "Sky only" }, s => s.Reflections, (s, v) => s with { Reflections = v });
+        list.AddChild(Small("Rivers and lakes mirror what stands around them. Costs only where water is in sight."));
+        Switch(list, "Light through leaves and grass", s => s.Translucency, (s, on) => s with { Translucency = on });
+        list.AddChild(Small("Trees and meadows glow when the sun is behind them."));
+        Choice(list, "Smoke, dust and sparks", Enum.GetValues<EffectQuality>(), v => v switch { EffectQuality.Low => "Few", EffectQuality.High => "Many", _ => "Off" }, s => s.Particles, (s, v) => s with { Particles = v });
+        list.AddChild(Small("Exhaust of diesel engines, brake dust, sparks at wheels and wire, leaves in the wake of the train."));
+        Choice(list, "Rays of light and haze", Enum.GetValues<EffectQuality>(), v => v.ToString(), s => s.VolumetricLight, (s, v) => s with { VolumetricLight = v });
+        list.AddChild(Small("The sun draws rays between trees and under roofs."));
+        Choice(list, "Motion blur", [0, 25, 50, 75, 100], p => p == 0 ? "Off" : $"{p} %", s => s.MotionBlur, (s, v) => s with { MotionBlur = v });
+        list.AddChild(Small("What passes by quickly is blurred. The cab and the displays stay sharp."));
+        Choice(list, "Colours", Enum.GetValues<ColourLook>(), v => v.ToString(), s => s.Colours, (s, v) => s with { Colours = v });
+        list.AddChild(Small("Neutral is the picture as it always was. Costs nothing that could be measured."));
+        if (!Graphics.HasForwardPlus) list.AddChild(Small("This device cannot show reflections, rays of light, motion blur and reflected light. The game leaves them out."));
+
         Column.AddChild(_effect = Text());
         Column.AddChild(Button("Back", back));
     }
@@ -81,7 +108,8 @@ public partial class SettingsPage(Library library, Action back) : Page(library, 
                 GraphicsPreset.Low => "For computers without a graphics card of their own.",
                 GraphicsPreset.Medium => "For older graphics cards.",
                 GraphicsPreset.High => "For graphics cards of the middle class.",
-                _ => "For fast graphics cards.",
+                GraphicsPreset.Ultra => "For fast graphics cards.",
+                _ => "For the fastest graphics cards, and for pictures.",
             } : "";
     }
 
@@ -106,6 +134,14 @@ public partial class SettingsPage(Library library, Action back) : Page(library, 
         // A number from a changed file that is not in the list is shown as nothing.
         _update.Add(s => options.Selected = Array.IndexOf(values, get(s)));
         list.AddChild(Line(text, options));
+    }
+
+    /// <summary>What an effect does and costs, below its control.</summary>
+    private static Label Small(string text)
+    {
+        var label = new Label { Text = text, AutowrapMode = TextServer.AutowrapMode.WordSmart, Modulate = new Color(1, 1, 1, 0.6f) };
+        label.AddThemeFontSizeOverride("font_size", 12);
+        return label;
     }
 
     private static HBoxContainer Line(string text, OptionButton options)

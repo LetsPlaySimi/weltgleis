@@ -44,9 +44,19 @@ void fragment() {
 	s.colour = mix(s.colour, vec3(0.07, 0.095, 0.022) * (0.5 + grain), 0.8 * moss);
 
 	ALBEDO = s.colour;
+#ifdef GLOSS
+	// Broken stone glitters where it is clean, dust and moss are dull.
+	ROUGHNESS = clamp(mix(0.35 + 0.9 * s.roughness, 1.0, max(max(clamp(dust, 0.0, 1.0), filled), moss)), 0.45, 1.0);
+	SPECULAR = 0.4;
+#else
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.25;
+#endif
+#ifdef RELIEF
+	NORMAL = bend(NORMAL, VERTEX, UV, s.slope * 1.9 * (1.0 - smoothstep(70.0, 260.0, v_away)));
+#else
 	NORMAL = bend(NORMAL, VERTEX, UV, s.slope * 1.25 * (1.0 - smoothstep(30.0, 110.0, v_away)));
+#endif
 	// The gaps between the stones are dark.
 	AO = mix(1.0, clamp(0.35 + 2.6 * dot(s.colour, vec3(1.0)), 0.3, 1.0), 0.5);
 	AO_LIGHT_AFFECT = 0.4;

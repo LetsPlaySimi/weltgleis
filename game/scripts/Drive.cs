@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Api;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Terrain;
@@ -45,6 +46,7 @@ public partial class Drive : Node3D
     private Hud _hud = null!;
     private Controls _controls = null!;
     private ApiServer? _api;
+    private TrainParticles? _particles;
     private readonly WorldOrigin _origin;
 
     /// <param name="view">The network to drive on, as it is shown.</param>
@@ -63,7 +65,7 @@ public partial class Drive : Node3D
 
         var length = _carriages.Sum(c => c.Definition.Length);
         // Centred at the start station.
-        _train = new TrainSimulation(_carriages.Select(c => c.Coupled), _route, Math.Max(_route.Origin + length / 2, length + 10));
+        _train = new TrainSimulation(_carriages.Select(c => c.Coupled), _route, ViewTour.Ride.At is { } at ? _route.Origin + at : Math.Max(_route.Origin + length / 2, length + 10));
         _train.Controls.Reverser = 1;
 
         TrainVariables.Register(_registry, _train);
@@ -86,6 +88,7 @@ public partial class Drive : Node3D
             _train.Controls.Key = DriverKey.Out;
             _train.Controls.ParkingBrake = true;
         }
+        if (Graphics.Current.Particles != EffectQuality.Off) AddChild(_particles = new TrainParticles(_train, _route, _trainView.Places, Graphics.Current.Particles));
         AddChild(_cameras = new CameraRig(_trainView));
         AddChild(_hud = new Hud(_registry, _train, _route, _signals));
         _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals));
@@ -126,7 +129,7 @@ public partial class Drive : Node3D
         }
 
         if (Main.Option("--screenshots") is { } directory) _ = TakeScreenshots(directory);
-        if (ViewTour.FromCommandLine(s => Draw.ToTransform(_route.PoseAt(_route.Origin + s))) is { } tour)
+        if (ViewTour.FromCommandLine(s => Draw.ToTransform(_route.PoseAt(_route.Origin + s)), _cameras) is { } tour)
         {
             _hud.Visible = false;
             AddChild(tour);
@@ -175,6 +178,7 @@ public partial class Drive : Node3D
             _controls.Update(delta);
             // A stalled frame must not make the train jump.
             var step = Math.Min(delta, 0.1);
+            if (ViewTour.Ride.Speed is { } speed) _train.SetSpeed(speed);
             _train.Advance(step);
             _crossings.Update(_train.Position, _train.Length, _train.Speed, step);
         }
@@ -182,6 +186,7 @@ public partial class Drive : Node3D
         UpdateSignals();
         _api?.Pump();
         _trainView.Update(delta);
+        _particles?.Update();
         _origin.Follow(_trainView.LeadBody.Position);
         _cameras.Update(delta);
         _hud.Update();
