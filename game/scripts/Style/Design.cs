@@ -22,7 +22,7 @@ internal static class Design
     private static readonly Palette Light = new(Colors.White, Colors.Black, new("d60000"), Colors.White, Colors.Black, Colors.White, 3);
     private static readonly Palette Dark = new(Colors.Black, Colors.White, new("ffd100"), Colors.Black, new("ffd100"), Colors.Black, 2);
 
-    public static readonly Color Green = new("007d32"), Amber = new("f07800"), Red = new("d20a0a");
+    public static readonly Color Green = new("007d32"), Amber = new("f07800"), Red = new("d20a0a"), Diesel = new("9a5b20");
     /// <summary>Plates and buttons over the game.</summary>
     public static readonly Color Plate = new(0, 0, 0, 0.6f), Tool = new(0, 0, 0, 0.5f);
 

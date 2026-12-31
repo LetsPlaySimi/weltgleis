@@ -9,7 +9,7 @@ using Weltgleis.Geo.Packs;
 namespace Weltgleis.Game;
 
 /// <summary>Makes routes over the downloaded sections: the stations in the order in which the train passes them.</summary>
-public partial class CreatorPage(Library library, Action back, Action<string, string> drive) : Page(library, "Route Creator")
+public partial class CreatorPage(Library library, Action back, Action<string, string> drive) : Page(library, "Route Creator", back)
 {
     private readonly List<NetworkStation> _stops = [];
     private readonly JobBar _job = new();
@@ -21,7 +21,7 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
     private LineEdit _search = null!;
     private Button _create = null!, _drive = null!;
 
-    protected override RailMap CreateMap() => new(Library.Tiles, PanelWidth) { PicksStations = true };
+    protected override RailMap CreateMap() => new(Library.Tiles) { PicksStations = true };
 
     protected override void Fill()
     {
@@ -33,8 +33,6 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
         _search.TextChanged += _ => ListStations();
         foreach (var control in new Control[] { _hint, _chosen, _create, _job, _drive, new HSeparator(), _search }) Column.AddChild(control);
         _found = AddList();
-        Column.AddChild(new HSeparator());
-        Column.AddChild(Button("Back", back));
 
         _job.Finished += _ => Update();
         Map.StationClicked += Add;

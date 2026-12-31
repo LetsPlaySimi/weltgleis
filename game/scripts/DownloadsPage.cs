@@ -8,11 +8,11 @@ using Weltgleis.Geo;
 namespace Weltgleis.Game;
 
 /// <summary>The railway network, of which sections can be downloaded and deleted.</summary>
-public partial class DownloadsPage(Library library, Action back, Action create, Action reload) : Page(library, "Downloads")
+public partial class DownloadsPage(Library library, Action back, Action create, Action scenery, Action reload) : Page(library, "Route Downloads", back)
 {
     private const double LargestArea = 1.6; // degrees from north to south that can be asked for at once
 
-    private static readonly Color Unfinished = new(0.85f, 0.65f, 0);
+    private static readonly Color Unfinished = Style.Design.Amber;
 
     private readonly HashSet<string> _chosen = [];
     private readonly JobBar _job = new();
@@ -56,8 +56,8 @@ public partial class DownloadsPage(Library library, Action back, Action create, 
         foreach (var control in new Control[] { _hint, _between, _selection, _download, _delete, _clear, _job, _continue, new HSeparator(),
             new Label { Text = "On this computer" } }) Column.AddChild(control);
         _list = AddList();
-        foreach (var control in new Control[] { _storage, new HSeparator(), _area, Button("Route Creator", create), Button("Back", back) })
-            Column.AddChild(control);
+        foreach (var control in new Control[] { _storage, new HSeparator(), _area, Button("Route Creator", create) }) Column.AddChild(control);
+        Corner.AddChild(Button(Style.Glyph.Tree, "Scenery from others", scenery));
 
         _job.Finished += _ =>
         {

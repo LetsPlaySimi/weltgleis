@@ -34,12 +34,12 @@ public partial class TouchTest(string directory) : Node
 
     private async Task Run()
     {
-        await Until("the main menu is there", () => FindButton("Vehicles") is not null);
+        await Until("the main menu is there", () => FindButton("Play") is not null);
         await Seconds(1);
         await Save("01-menu");
 
-        await Tap("Vehicles");
-        await Until("the list of vehicles is there", () => !Job.IsBusy && FindButton("Back") is not null, 180);
+        await Tap("Train Downloads");
+        await Until("the list of vehicles is there", () => !Job.IsBusy && FindButton("Menu") is not null, 180);
         if (FindButton("Download") is { } download)
         {
             // The list has a picture of each. The first locomotive with a cab stands at the top.
@@ -55,10 +55,15 @@ public partial class TouchTest(string directory) : Node
         var inList = Nodes<Button>().First(b => b.IsVisibleInTree() && list.IsAncestorOf(b));
         var said = inList.Text;
         Check("a finger scrolls the list from a button, and does not press it", await Scrolls(list, inList) && IsInstanceValid(inList) && inList.Text == said);
-        await Tap("Back");
+        await Tap("Menu");
 
+        await Tap("Play");
+        await Seconds(0.5);
         var route = Nodes<Button>().First(b => b.IsVisibleInTree() && b.Text.Contains(" km"));
         await Tap(Centre(route));
+        // The buttons below the map are new for the chosen route; a moment later they are in their place.
+        await Seconds(0.3);
+        await Tap("Choose your train");
         await Until("the page of the train is there", () => FindButton("Empty the track") is not null);
         await Seconds(1);
         await Tap("Empty the track");
@@ -172,7 +177,7 @@ public partial class TouchTest(string directory) : Node
         await Seconds(0.3);
         await Save("11-pause");
         await Tap("Main menu");
-        await Until("the main menu is back", () => FindButton("Vehicles") is not null, 30);
+        await Until("the main menu is back", () => FindButton("Play") is not null, 30);
     }
 
     // ---- Checking

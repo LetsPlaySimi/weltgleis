@@ -8,7 +8,8 @@ using Weltgleis.Geo.Trains;
 namespace Weltgleis.Game.Trains;
 
 /// <summary>The downloads of vehicles: what there is on GitHub, livery by livery, and what is on this computer.</summary>
-public partial class VehiclesPage(Library library, Action back) : Page(library, "Vehicles", wide: true)
+public partial class VehiclesPage(Library library, Action back, bool fleet, Action other, Action<Carriage> drive)
+    : Page(library, fleet ? "My Fleet" : "Train Downloads", back, PageLayout.Wide)
 {
     private const float PictureScale = 7.5f; // pixels per metre
 
@@ -26,7 +27,7 @@ public partial class VehiclesPage(Library library, Action back) : Page(library, 
         _list = AddList();
         Column.AddChild(new HSeparator());
         var end = new HBoxContainer();
-        end.AddChild(Button("Back", back));
+        end.AddChild(Button(fleet ? "Get more trains" : "My Fleet", other));
         end.AddChild(Button("Look for new ones", Look));
         end.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         end.AddChild(_all = Button("", () => Download(Missing())));

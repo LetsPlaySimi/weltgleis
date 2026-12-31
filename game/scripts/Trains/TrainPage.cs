@@ -14,7 +14,7 @@ namespace Weltgleis.Game.Trains;
 /// <summary>Puts a train together before a drive: the vehicles on this computer above, the train on its track below.</summary>
 /// <param name="drive">Called with the finished train.</param>
 /// <param name="more">Leads to the downloads, or null where that is not possible.</param>
-public partial class TrainPage(Library library, Action back, Action<IReadOnlyList<Carriage>> drive, Action? more) : Page(library, "Your train", wide: true)
+public partial class TrainPage(Library library, Action back, Action<IReadOnlyList<Carriage>> drive, Action? more) : Page(library, "Your train", back, PageLayout.Wide)
 {
     private const float CardScale = 7.5f; // pixels per metre
 
@@ -29,7 +29,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
     private VehicleKind? _kind;
     private bool? _catenary;
     private int _visit, _lost;
-    private bool _taking;
+    private Carriage? _put;
 
     protected override void Fill()
     {
@@ -89,7 +89,7 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         _problem.AddThemeColorOverride("font_color", new Color(1, 0.7f, 0.25f));
         Column.AddChild(_problem);
         var end = new HBoxContainer();
-        end.AddChild(Button("Back", back));
+        BackText = "Back";
         end.AddChild(Button("Empty the track", () => _strip.Show([])));
         end.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _drive = Button("Drive", () =>
@@ -132,31 +132,25 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         var plan = _strip.Train.Count > 0 ? _strip.Train.Select(c => c.Planned).ToArray() : Library.Trains.Plan;
         var train = Library.Find(plan);
         _lost = plan.Count - train.Count;
-        _strip.Show(train);
+        _strip.Show(_put is null ? train : With(train, _put));
+        _put = null;
         (_line.Text, _destination.Text) = Library.Trains.Service;
-        TakePictures();
+        TakePictures(() =>
+        {
+            ShowStock();
+            _strip.QueueRedraw();
+        });
     }
 
-    /// <summary>Own vehicles have no pictures until somebody takes them.</summary>
-    private async void TakePictures()
+    /// <summary>Puts a vehicle on the track the next time the page appears.</summary>
+    public void Put(Carriage? carriage) => _put = carriage;
+
+    /// <summary>A locomotive takes the place of the one in front; anything else is coupled at the end.</summary>
+    private static IReadOnlyList<Carriage> With(IReadOnlyList<Carriage> train, Carriage carriage)
     {
-        if (_taking) return;
-        _taking = true;
-        try
-        {
-            foreach (var carriage in SidePictures.Missing(Library.Stock()))
-            {
-                await SidePictures.Take(this, carriage);
-                if (!IsInstanceValid(this)) return;
-                ShowStock();
-                _strip.QueueRedraw();
-            }
-        }
-        catch (Exception e)
-        {
-            GD.PushWarning($"Pictures of vehicles: {e.Message}");
-        }
-        _taking = false;
+        if (carriage.Vehicle.Info.Kind != VehicleKind.Locomotive) return [.. train, carriage];
+        var rest = train.Count > 0 && train[0].Vehicle.Info.Kind == VehicleKind.Locomotive ? train.Skip(1) : train;
+        return [carriage, .. rest];
     }
 
     private void ShowStock()

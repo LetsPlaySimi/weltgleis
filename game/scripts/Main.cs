@@ -52,7 +52,7 @@ public partial class Main : Node
             var last = _library.Find(_library.Trains.Plan);
             var test = new[] { "--coaches", "--diesel", "--electric" }.Any(args.Contains);
             if (!test && new Consist(last.Select(c => c.Coupled).ToArray()).Problem is null) _train = last;
-            if (_library.Contains(route)) _ = Open(route, route, args.Contains("--edit"));
+            if (_library.Contains(route)) _ = Open(route, route, args.Contains("--edit") ? Start(route) : null);
             else ShowMenu($"There is no route {route}.");
         }
         else ShowMenu("");
@@ -104,7 +104,7 @@ public partial class Main : Node
         {
             _train = train;
             _ = Open(id, name);
-        }, (id, name) => _ = Open(id, name, edit: true), message,
+        }, (id, name, along) => _ = Open(id, name, along), message,
             // Not in the middle of the click, because the menu that it came from goes away.
             () => Callable.From(() => ShowMenu("", settings: true)).CallDeferred(), settings));
     }
@@ -117,14 +117,15 @@ public partial class Main : Node
     }
 
     /// <summary>Opens a route and starts to drive or to edit.</summary>
-    private async Task Open(string id, string name, bool edit = false)
+    /// <param name="editAt">The place on the line to edit at, or null to drive.</param>
+    private async Task Open(string id, string name, double? editAt = null)
     {
         if (_opening) return;
         _opening = true;
         // Not in the middle of the click that led here, because the menu goes away.
         await NextFrame();
         CloseRoute();
-        var screen = new LoadingScreen(name);
+        var screen = new LoadingScreen(name, _train is { Count: > 0 } ? _library.Pictures.Of(_train[0]) : null);
         Show(screen);
         // The old route is gone only at the end of the frame, and must not share the video memory with the new one.
         await NextFrame();
@@ -133,13 +134,14 @@ public partial class Main : Node
         try
         {
             var network = await Task.Run(() => _library.LoadNetwork(id));
+            screen.Stops = network.Stops;
             await FetchPacks(network, screen);
             var plan = await Task.Run(() =>
             {
                 var world = _library.Read(id, network, p => screen.Report(0.05 + 0.35 * p));
                 screen.Report(0.4);
                 var line = RouteLine.Between(world.Graph);
-                var start = line.PoseAt(line.Origin);
+                var start = line.PoseAt(editAt ?? line.Origin);
                 return NetworkView.Prepare(world, new Point(start.X, start.Z), p => screen.Report(0.4 + 0.3 * p));
             });
             AddChild(view);
@@ -153,7 +155,7 @@ public partial class Main : Node
             }
             (_view, _name) = (view, name);
             await NextFrame();
-            if (edit) StartEditor(null);
+            if (editAt is not null) StartEditor(null, editAt);
             else await StartDrive();
             if (OS.GetCmdlineUserArgs().Contains("--check"))
             {
@@ -173,6 +175,8 @@ public partial class Main : Node
             _opening = false;
         }
     }
+
+    private double Start(string id) => RouteLine.Between(new TrackGraph(_library.LoadNetwork(id))).Origin;
 
     /// <summary>Downloads what others have built along the route. Whatever goes wrong, the route opens without it.</summary>
     private async Task FetchPacks(NetworkData network, LoadingScreen screen)
@@ -201,14 +205,15 @@ public partial class Main : Node
         public void Report(BuildProgress value) => report(value);
     }
 
-    /// <param name="at">Where the camera starts, or null for the first station.</param>
-    private void StartEditor(Transform3D? at)
+    /// <param name="at">Where the camera starts, or null to start at a place on the line.</param>
+    /// <param name="along">That place, or null for the first station.</param>
+    private void StartEditor(Transform3D? at, double? along = null)
     {
         var view = _view!;
         if (at is null)
         {
             var line = RouteLine.Between(view.World.Graph);
-            var pose = Draw.ToTransform(line.PoseAt(line.Origin));
+            var pose = Draw.ToTransform(line.PoseAt(along ?? line.Origin));
             at = pose.TranslatedLocal(new Vector3(18, 14, 35));
         }
         Show(new Editor(view, _library, at.Value.Origin, at.Value.Basis.GetEuler().Y, new Editor.Actions(
@@ -227,7 +232,7 @@ public partial class Main : Node
             int.TryParse(Option("--coaches"), out var coaches) ? Math.Clamp(coaches, 0, 8) : 0);
         if (!_library.Models.Has(train))
         {
-            var screen = new LoadingScreen(_name);
+            var screen = new LoadingScreen(_name, _library.Pictures.Of(train[0])) { Stops = graph.Data.Stops };
             Show(screen);
             screen.Say("Getting the train ready", canSkip: false);
             await Task.Run(() => _library.Models.Prepare(train));
@@ -251,8 +256,11 @@ public partial class Main : Node
             Drive();
         }, more: null);
         var layer = new CanvasLayer();
+        var backdrop = new Backdrop();
+        layer.AddChild(backdrop);
         layer.AddChild(page);
         Show(layer);
+        backdrop.Dim(page: true);
         page.Open();
         page.SetRoute(_name, () => RouteLine.Between(graph).HasCatenary());
     }

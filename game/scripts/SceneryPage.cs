@@ -7,7 +7,7 @@ using Weltgleis.Geo.Packs;
 namespace Weltgleis.Game;
 
 /// <summary>The scenery packs: what is on this computer, what there is, and which of them are wanted.</summary>
-public partial class SceneryPage(Library library, Action back) : Page(library, "Scenery")
+public partial class SceneryPage(Library library, Action back) : Page(library, "Scenery", back)
 {
     private readonly JobBar _job = new();
     private VBoxContainer _list = null!;
@@ -17,7 +17,7 @@ public partial class SceneryPage(Library library, Action back) : Page(library, "
     protected override void Fill()
     {
         Column.AddChild(Text("Packs with stations and landscape that others have built by hand. The game downloads them for the lines that you use. "
-            + "To build something yourself, press \"Edit\" beside a route in the main menu."));
+            + "To build something yourself, open \"Scenery Editor\" in the main menu."));
         _automatic = new CheckBox { Text = "Download scenery automatically", FocusMode = FocusModeEnum.None };
         _automatic.Toggled += on => Library.Packs.Settings = Library.Packs.Settings with { Automatic = on };
         _search = new LineEdit { PlaceholderText = "Find a place", ClearButtonEnabled = true };
@@ -26,7 +26,7 @@ public partial class SceneryPage(Library library, Action back) : Page(library, "
         _list = AddList();
         Column.AddChild(new HSeparator());
         Column.AddChild(Button("Look for new ones", Look));
-        Column.AddChild(Button("Back", back));
+        BackText = "Route Downloads";
         _job.Finished += _ => Refresh();
     }
 

@@ -9,7 +9,7 @@ using Weltgleis.Game.Style;
 namespace Weltgleis.Game;
 
 /// <summary>What the player can choose about the graphics: a level for everything, or each thing on its own.</summary>
-public partial class SettingsPage(Library library, Action back, Action restyle) : Page(library, "Settings")
+public partial class SettingsPage(Library library, Action back, Action restyle) : Page(library, "Settings", back)
 {
     private static readonly string[] Levels = ["Simple: plain colours, no textures", "Low", "Medium", "High", "Ultra", "Cinematic: Ultra with all newer effects"];
     private const string Own = "Own choice";
@@ -100,7 +100,6 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         if (!Graphics.HasForwardPlus) list.AddChild(Small("This device cannot show reflections, rays of light, motion blur and reflected light. The game leaves them out."));
 
         Column.AddChild(_effect = Text());
-        Column.AddChild(Button("Back", back));
     }
 
     public override void Open()

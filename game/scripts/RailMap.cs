@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Godot;
+using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 using Weltgleis.Geo;
 
@@ -39,8 +40,13 @@ public partial class RailMap : Control
     /// <summary>A section with its course in web map coordinates.</summary>
     private sealed record Line(NetworkSection Section, (double X, double Y)[] Points, double Left, double Top, double Right, double Bottom);
 
+    private const float Sign = 8;
+
     private readonly MapTiles _tiles;
-    private readonly float _panel;
+    // The pictures of the map lie on a layer of their own, which drains their colours.
+    private readonly Control _ground = new() { ShowBehindParent = true, MouseFilter = MouseFilterEnum.Ignore };
+    // What LookAt asked for, until the player moves the map himself.
+    private List<(double X, double Y)> _frame = [];
     private readonly CancellationTokenSource _closed = new();
     private readonly Dictionary<(int Zoom, int X, int Y), Tile> _pictures = [];
     private readonly ConcurrentQueue<((int, int, int) Key, byte[] Png)> _arrived = new();
@@ -54,10 +60,9 @@ public partial class RailMap : Control
     private double _sinceDrawn;
 
     /// <param name="tiles">Shared by all maps; the map does not dispose it.</param>
-    /// <param name="panel">Width of the panel that covers the left side.</param>
-    public RailMap(MapTiles tiles, float panel)
+    public RailMap(MapTiles tiles)
     {
-        (_tiles, _panel) = (tiles, panel);
+        _tiles = tiles;
         MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
         _gesture = new Gesture(Move, (factor, at) => Zoom(Math.Log2(factor), at), at =>
@@ -78,6 +83,10 @@ public partial class RailMap : Control
     public event Action<NetworkStation>? StationClicked;
     /// <summary>What the mouse points at.</summary>
     public NetworkSection? Pointed { get; private set; }
+    /// <summary>A course that stands out above everything, as that of the chosen route.</summary>
+    public IReadOnlyList<GeoPoint> Way { get; set; } = [];
+    /// <summary>Places to mark with their names.</summary>
+    public IReadOnlyList<(string Name, GeoPoint At)> Signs { get; set; } = [];
 
     public static double ZoomLevel => _zoom;
 
@@ -97,19 +106,38 @@ public partial class RailMap : Control
     /// <summary>Moves so that all these places are in view.</summary>
     public void LookAt(IEnumerable<GeoPoint> places)
     {
-        var points = places.Select(WebMercator.FromGeo).ToList();
+        _frame = places.Select(WebMercator.FromGeo).ToList();
+        Frame();
+    }
+
+    private void Frame()
+    {
+        var points = _frame;
         if (points.Count == 0) return;
         var (left, right, top, bottom) = (points.Min(p => p.X), points.Max(p => p.X), points.Min(p => p.Y), points.Max(p => p.Y));
         _centre = ((left + right) / 2, (top + bottom) / 2);
-        var (width, height) = (Math.Max(200, Size.X - _panel) * 0.8, Math.Max(200, Size.Y) * 0.8);
+        var (width, height) = (Math.Max(200, Size.X) * 0.8, Math.Max(200, Size.Y) * 0.8);
         _zoom = Math.Clamp(Math.Log2(Math.Min(width / Math.Max(right - left, 1e-9), height / Math.Max(bottom - top, 1e-9)) / MapTiles.Size), 3, 13);
+        Redraw();
+    }
+
+    private void Redraw()
+    {
+        _ground.QueueRedraw();
         QueueRedraw();
+    }
+
+    public override void _Notification(int what)
+    {
+        // The size is known only after the page has been laid out.
+        if (what == NotificationResized && IsVisibleInTree()) Frame();
+        if (what == NotificationResized) _ground.QueueRedraw();
     }
 
     /// <summary>The part of the world in view.</summary>
     public GeoBox View()
     {
-        var (left, top) = ToWorld(new Vector2(_panel, 0));
+        var (left, top) = ToWorld(Vector2.Zero);
         var (right, bottom) = ToWorld(Size);
         var (a, b) = (WebMercator.ToGeo(Math.Max(0, left), Math.Min(1, bottom)), WebMercator.ToGeo(Math.Min(1, right), Math.Max(0, top)));
         return new GeoBox(a.Latitude, a.Longitude, b.Latitude, b.Longitude);
@@ -119,6 +147,12 @@ public partial class RailMap : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(_fingers);
+        var drain = new ShaderMaterial { Shader = new Shader { Code = Drain } };
+        drain.SetShaderParameter("night", Design.Colour.Paper == Colors.Black);
+        _ground.Material = drain;
+        _ground.Draw += DrawGround;
+        AddChild(_ground);
+        _ground.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         // Must stay visible on the map, see the tile usage policy.
         var credit = new LinkButton { Text = MapTiles.Attribution, Uri = MapTiles.AttributionLink, FocusMode = FocusModeEnum.None };
         credit.AddThemeColorOverride("font_color", Colors.Black);
@@ -146,15 +180,15 @@ public partial class RailMap : Control
             var image = new Image();
             if (image.LoadPngFromBuffer(tile.Png) == Error.Ok && _pictures.TryGetValue(tile.Key, out var entry))
                 entry.Picture = ImageTexture.CreateFromImage(image);
-            QueueRedraw();
+            Redraw();
         }
         // Drawing again now and then asks for pictures that did not come.
-        if ((_sinceDrawn += delta) > 1) QueueRedraw();
+        if ((_sinceDrawn += delta) > 1) Redraw();
     }
 
     private double WorldSize => MapTiles.Size * Math.Pow(2, _zoom);
 
-    private Vector2 Middle => new((Size.X + _panel) / 2, Size.Y / 2);
+    private Vector2 Middle => Size / 2;
 
     private Vector2 ToScreen(double x, double y) =>
         Middle + new Vector2((float)((x - _centre.X) * WorldSize), (float)((y - _centre.Y) * WorldSize));
@@ -162,24 +196,65 @@ public partial class RailMap : Control
     private (double X, double Y) ToWorld(Vector2 screen) =>
         (_centre.X + (screen.X - Middle.X) / WorldSize, _centre.Y + (screen.Y - Middle.Y) / WorldSize);
 
-    public override void _Draw()
+    private void DrawGround()
     {
         _sinceDrawn = 0;
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.66f, 0.83f, 0.87f));
+        _ground.DrawRect(new Rect2(Vector2.Zero, Size), new Color(0.66f, 0.83f, 0.87f));
         DrawTiles();
-        // A light veil, so that the network stands out.
-        DrawRect(new Rect2(Vector2.Zero, Size), new Color(1, 1, 1, 0.35f));
+    }
+
+    public override void _Draw()
+    {
 
         // Wide lines are the important ones and come last.
         foreach (var (line, look) in InView().Select(l => (Line: l, Look: Style(l.Section))).Where(p => p.Look is not null)
             .OrderBy(p => p.Look!.Value.Width))
         {
             var width = look!.Value.Width * (_zoom < 7.5 ? 0.6f : 1);
-            if (OnScreen(line) is not { Length: > 1 } points) continue;
-            if (line.Section == Pointed) DrawPolyline(points, new Color(1, 1, 1, 0.9f), width + 5, antialiased: true);
+            if (OnScreen(line.Points) is not { Length: > 1 } points) continue;
+            if (line.Section == Pointed) DrawPolyline(points, Design.Colour.Ink, width + 8, antialiased: true);
+            else if (width >= 6) DrawPolyline(points, Colors.Black, width + 4, antialiased: true);
             DrawPolyline(points, look.Value.Colour, width, antialiased: true);
         }
+        DrawWay();
         DrawStations();
+        DrawSigns();
+    }
+
+    private void DrawWay()
+    {
+        if (Way.Count < 2) return;
+        var points = OnScreen(Way.Select(WebMercator.FromGeo).ToList());
+        if (points.Length < 2) return;
+        DrawPolyline(points, Colors.Black, 14, antialiased: true);
+        DrawPolyline(points, Design.Colour.Accent, 8, antialiased: true);
+    }
+
+    private void DrawSigns()
+    {
+        var font = Design.Bold;
+        var taken = new List<Rect2>();
+        foreach (var (name, place) in Signs)
+        {
+            var (x, y) = WebMercator.FromGeo(place);
+            var at = ToScreen(x, y);
+            DrawRect(new Rect2(at - Vector2.One * (Sign + 3), Vector2.One * 2 * (Sign + 3)), Design.Colour.Paper);
+            DrawRect(new Rect2(at - Vector2.One * Sign, Vector2.One * 2 * Sign), Design.Colour.Ink);
+            var size = font.GetStringSize(name, fontSize: DesignTheme.NoteText) + new Vector2(28, 14);
+            var box = new Rect2(at - new Vector2(size.X / 2, size.Y + Sign + 10), size);
+            box.Position = box.Position.Clamp(Vector2.One * 6, (Size - size - Vector2.One * 6).Max(Vector2.One * 6));
+            if (taken.Any(t => t.Intersects(box))) box.Position = box.Position with { Y = at.Y + Sign + 10 };
+            taken.Add(box);
+            Plate(box, name, font, DesignTheme.NoteText);
+        }
+    }
+
+    private void Plate(Rect2 box, string text, Font font, int size)
+    {
+        DrawRect(box, Design.Colour.Ink);
+        DrawRect(box.Grow(-Design.Colour.Border), Design.Colour.Paper);
+        var middle = box.Position.Y + (box.Size.Y + font.GetAscent(size) - font.GetDescent(size)) / 2;
+        DrawString(font, new Vector2(box.Position.X + (box.Size.X - font.GetStringSize(text, fontSize: size).X) / 2, middle), text, fontSize: size, modulate: Design.Colour.Ink);
     }
 
     private IEnumerable<Line> InView()
@@ -190,40 +265,41 @@ public partial class RailMap : Control
     }
 
     /// <summary>The course in pixels, without steps too small to see.</summary>
-    private Vector2[] OnScreen(Line line)
+    private Vector2[] OnScreen(IReadOnlyList<(double X, double Y)> course)
     {
-        var points = new List<Vector2>(line.Points.Length);
-        for (var i = 0; i < line.Points.Length; i++)
+        var points = new List<Vector2>(course.Count);
+        for (var i = 0; i < course.Count; i++)
         {
-            var point = ToScreen(line.Points[i].X, line.Points[i].Y);
+            var point = ToScreen(course[i].X, course[i].Y);
             if (points.Count == 0 || points[^1].DistanceTo(point) > 2) points.Add(point);
-            else if (i == line.Points.Length - 1 && points.Count > 1) points[^1] = point;
+            else if (i == course.Count - 1 && points.Count > 1) points[^1] = point;
         }
         return [.. points];
     }
 
     private void DrawStations()
     {
-        var font = ThemeDB.FallbackFont;
+        var font = Design.SemiBold;
         var taken = new List<Rect2>();
+        var (ink, paper) = (Design.Colour.Ink, Design.Colour.Paper);
         void Name(string text, Vector2 at, int size)
         {
             var box = new Rect2(at + new Vector2(8, -size), font.GetStringSize(text, fontSize: size) + new Vector2(6, 4));
             if (taken.Any(t => t.Intersects(box))) return;
             taken.Add(box);
-            DrawStringOutline(font, at + new Vector2(8, 5), text, fontSize: size, size: 6, modulate: new Color(1, 1, 1, 0.9f));
-            DrawString(font, at + new Vector2(8, 5), text, fontSize: size, modulate: new Color(0.1f, 0.1f, 0.15f));
+            DrawStringOutline(font, at + new Vector2(8, 5), text, fontSize: size, size: 8, modulate: paper);
+            DrawString(font, at + new Vector2(8, 5), text, fontSize: size, modulate: ink);
         }
 
         for (var i = 0; i < Numbered.Count; i++)
         {
             var (x, y) = WebMercator.FromGeo(Numbered[i].At);
             var at = ToScreen(x, y);
-            DrawCircle(at, 13, Colors.White, antialiased: true);
-            DrawCircle(at, 11, new Color(0.8f, 0.15f, 0.1f), antialiased: true);
+            DrawRect(new Rect2(at - Vector2.One * 22, Vector2.One * 44), Colors.Black);
+            DrawRect(new Rect2(at - Vector2.One * 18, Vector2.One * 36), Design.Colour.Accent);
             var number = (i + 1).ToString();
-            DrawString(font, at + new Vector2(-font.GetStringSize(number, fontSize: 15).X / 2, 5), number, fontSize: 15);
-            Name(Numbered[i].Name, at + new Vector2(8, 0), 17);
+            DrawString(Design.Bold, at + new Vector2(-Design.Bold.GetStringSize(number, fontSize: 24).X / 2, 9), number, fontSize: 24, modulate: Design.Colour.OnAccent);
+            Name(Numbered[i].Name, at + new Vector2(18, 0), 20);
         }
         var zoom = _zoom + (PicksStations ? 1.5 : 0);
         if (zoom < Junctions) return;
@@ -231,10 +307,11 @@ public partial class RailMap : Control
         {
             if (!junction && zoom < AllStations || Numbered.Contains(station)) continue;
             var at = ToScreen(place.X, place.Y);
-            if (at.X < _panel || at.Y < 0 || at.X > Size.X || at.Y > Size.Y) continue;
-            DrawCircle(at, junction ? 5 : 4, Colors.White, antialiased: true);
-            DrawCircle(at, junction ? 3.5f : 2.5f, new Color(0.1f, 0.1f, 0.15f), antialiased: true);
-            Name(station.Name, at, junction ? 14 : 12);
+            if (at.X < 0 || at.Y < 0 || at.X > Size.X || at.Y > Size.Y) continue;
+            var half = junction ? 6 : 4.5f;
+            DrawRect(new Rect2(at - Vector2.One * half, Vector2.One * 2 * half), ink);
+            DrawRect(new Rect2(at - Vector2.One * (half - 2), Vector2.One * 2 * (half - 2)), paper);
+            Name(station.Name, at, junction ? 18 : 16);
         }
     }
 
@@ -265,7 +342,7 @@ public partial class RailMap : Control
 
             var corner = ToScreen((double)key.X / count, (double)key.Y / count);
             var place = new Rect2(corner, ToScreen((key.X + 1.0) / count, (key.Y + 1.0) / count) - corner);
-            if (tile.Picture is not null) DrawTextureRect(tile.Picture, place, false);
+            if (tile.Picture is not null) _ground.DrawTextureRect(tile.Picture, place, false);
             else DrawPart(key, place, frame);
         }
 
@@ -284,7 +361,7 @@ public partial class RailMap : Control
             tile.Used = frame;
             var size = (float)MapTiles.Size / (1 << up);
             var (x, y) = (key.X & ((1 << up) - 1), key.Y & ((1 << up) - 1));
-            DrawTextureRectRegion(tile.Picture, place, new Rect2(x * size, y * size, size, size));
+            _ground.DrawTextureRectRegion(tile.Picture, place, new Rect2(x * size, y * size, size, size));
             return;
         }
     }
@@ -352,7 +429,7 @@ public partial class RailMap : Control
         foreach (var line in InView())
         {
             if (Style(line.Section) is null) continue;
-            var points = OnScreen(line);
+            var points = OnScreen(line.Points);
             for (var i = 1; i < points.Length; i++)
             {
                 var distance = Geometry2D.GetClosestPointToSegment(place, points[i - 1], points[i]).DistanceTo(place);
@@ -365,7 +442,8 @@ public partial class RailMap : Control
     private void Move(Vector2 pixels)
     {
         _centre = (Math.Clamp(_centre.X - pixels.X / WorldSize, 0, 1), Math.Clamp(_centre.Y - pixels.Y / WorldSize, 0, 1));
-        QueueRedraw();
+        _frame = [];
+        Redraw();
     }
 
     private void Zoom(double steps, Vector2 at)
@@ -375,6 +453,16 @@ public partial class RailMap : Control
         var moved = ToWorld(at);
         _centre = (Math.Clamp(_centre.X + fixedPoint.X - moved.X, 0, 1), Math.Clamp(_centre.Y + fixedPoint.Y - moved.Y, 0, 1));
         Point(SectionAt(at));
-        QueueRedraw();
+        _frame = [];
+        Redraw();
     }
+
+    private const string Drain = """
+        shader_type canvas_item;
+        uniform bool night;
+        void fragment() {
+            float grey = dot(COLOR.rgb, vec3(0.299, 0.587, 0.114));
+            COLOR.rgb = night ? vec3(pow(1.0 - grey, 0.9) * 0.65) : mix(vec3(grey), vec3(1.0), 0.3);
+        }
+        """;
 }

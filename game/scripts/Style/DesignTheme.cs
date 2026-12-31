@@ -8,8 +8,9 @@ internal static class DesignTheme
 {
     // Kinds of controls that a control can ask for with ThemeTypeVariation.
     public const string Primary = "Primary", Danger = "Danger", Quiet = "Quiet", Line = "Line", Small = "Small", Tool = "Tool";
-    public const string Title = "Title", Heading = "Heading", Strong = "Strong", Note = "Note";
-    public const string Bare = "Bare", Sign = "Sign", Hud = "Hud", Framed = "Framed", Card = "Card", Cap = "Cap";
+    public const string Title = "Title", PageTitle = "PageTitle", Heading = "Heading", Strong = "Strong", Note = "Note";
+    public const string Tile = "Tile", PrimaryTile = "PrimaryTile", Row = "Row", OnAccent = "OnAccent";
+    public const string Bare = "Bare", Sign = "Sign", Hud = "Hud", Framed = "Framed", Card = "Card", Cap = "Cap", Head = "Head";
 
     public const int Text = 22, ButtonText = 24, NoteText = 19;
 
@@ -66,12 +67,29 @@ internal static class DesignTheme
         Button(theme, Tool, Design.Bold, NoteText,
             (tool, Colors.White), (Box(new Color(0, 0, 0, 0.75f), Colors.Transparent, 0, 14, 12), Colors.White), (lit, Colors.Black), (tool, new Color(1, 1, 1, 0.4f)), (lit, Colors.Black));
 
+        theme.SetTypeVariation(Tile, "Button");
+        Button(theme, Tile, Design.Bold, 26, (normal, c.Ink), (inverted, c.Paper), (inverted, c.Paper), (normal, faded), (inverted, c.Paper));
+        var frame = Box(c.Accent, c.Ink, w, 24, 20);
+        theme.SetTypeVariation(PrimaryTile, "Button");
+        Button(theme, PrimaryTile, Design.Bold, 58, (accent, c.OnAccent), (frame, c.OnAccent), (frame, c.OnAccent), (accent, c.OnAccent), (frame, c.OnAccent));
+
+        // A line of a list that stays chosen: the mark at its side is drawn by the row itself.
+        var row = Under(c.Paper, c.Ink, 24, 14);
+        theme.SetTypeVariation(Row, "Button");
+        Button(theme, Row, Design.SemiBold, Text, (row, c.Ink), (row, c.Ink), (row, c.Ink), (row, faded), (row, c.Ink));
+
+        var onAccent = Box(Colors.Transparent, Colors.Transparent, w, 8, 4);
+        var onAccentUnder = Box(Colors.Transparent, c.OnAccent, w, 8, 4);
+        theme.SetTypeVariation(OnAccent, "Button");
+        Button(theme, OnAccent, Design.SemiBold, NoteText, (onAccent, c.OnAccent), (onAccentUnder, c.OnAccent), (onAccentUnder, c.OnAccent), (onAccent, c.OnAccent), (onAccentUnder, c.OnAccent));
+
         // ---- Labels
         theme.SetColor("font_color", "Label", c.Ink);
         theme.SetConstant("line_spacing", "Label", 2);
         Label(theme, Title, Design.Bold, 52, c.Ink);
         Label(theme, Heading, Design.Bold, 30, c.Ink);
         Label(theme, Strong, Design.Bold, 24, c.Ink);
+        Label(theme, PageTitle, Design.Bold, 40, c.Ink);
         Label(theme, Note, Design.Regular, NoteText, c.Ink);
 
         // ---- Panels
@@ -88,6 +106,10 @@ internal static class DesignTheme
         theme.SetStylebox("panel", Card, Box(c.Paper, c.Ink, w, 32, 26));
         theme.SetTypeVariation(Cap, "PanelContainer");
         theme.SetStylebox("panel", Cap, Box(c.Paper, c.Ink, w, 10, 4));
+        var head = Box(c.Paper, c.Ink, 0, 32, 4);
+        head.BorderWidthBottom = w;
+        theme.SetTypeVariation(Head, "PanelContainer");
+        theme.SetStylebox("panel", Head, head);
 
         // ---- Fields
         theme.SetStylebox("normal", "LineEdit", Box(c.Paper, c.Ink, w, 20, 18));
