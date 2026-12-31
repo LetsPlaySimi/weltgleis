@@ -184,7 +184,7 @@ same as before there were any. *Cinematic* is Ultra with all of them.
 the older levels cannot change by accident. Whoever changes a shader keeps new things inside `#ifdef`.
 
 What they cost, in ms for each picture on an RTX 2060 at 1920 x 1080, each one alone on top of High. Three runs without any of them
-differed by 0.2 ms, by the water by 0.5 ms.
+differed by 0.2 ms, by the lake by 0.5 ms. The number in brackets is most likely such noise.
 
 | Setting | Station | Wood | Lake | Cab |
 |---------|---------|------|------|-----|
@@ -211,10 +211,12 @@ The levels in ms, and the most video memory at any of these places:
 
 | Level | Station | Wood | Town | Lake | Rhine | Cab | Beside the train | Memory |
 |-------|---------|------|------|------|-------|-----|------------------|--------|
-| High | 11.7 | 13.9 | 14.9 | 7.6 | 5.0 | 12.1 | 12.7 | 1.5 GB |
+| High | 11.7 | 13.9 | 12.0 | 7.6 | 5.0 | 12.1 | 12.7 | 1.5 GB |
 | High with the cheaper ones | 13.7 | 16.3 | 14.8 | 9.2 | 6.5 | 13.7 | 14.6 | 1.6 GB |
 | Ultra | 18.4 | 23.1 | 17.2 | 10.5 | 7.3 | 18.7 | 19.9 | 1.8 GB |
 | Cinematic | 34.3 | 41.6 | 35.7 | 24.3 | 17.0 | 32.7 | 36.7 | 2.1 GB |
+
+The numbers in the town depend on the processor and grow by a few ms as soon as other programs work.
 
 So Cinematic runs with 24 to 59 frames for each second on this card. It fits in 6 GB easily, but it is meant for faster cards and for
 pictures. "The cheaper ones" are relief, gloss, fine shade, the sharper sky, low soft shadows, light through leaves, many particles and low
@@ -225,7 +227,7 @@ Why it is done like this:
 - **Subsurface scattering** of the engine blurs the light on a surface that lies in the picture, which is made for skin. Leaves are thin, so
   here the light that falls on the back comes through, coloured by the leaf, and most of it goes on in the direction of the sun.
 - **Reflections**: the engine has no planar reflection. Screen space reflections only know what is in the picture already, and on a river
-  the bank and the bridge above it often are not. The second camera draws no shadows, and nothing at all while no water is in sight.
+  the bank and the bridge above it often are not. The second camera draws no shadows, and nothing at all while no water lies in the view.
 - **Motion blur** needs a way for each pixel. The engine tells it, also for things that move by themselves. What moves with the camera has
   none, which is why the cab stays sharp without a mask.
 - No model says yet where its exhaust is, so smoke leaves in the middle of the roof. The pantograph is found by its height.
