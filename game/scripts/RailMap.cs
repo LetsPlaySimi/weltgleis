@@ -47,7 +47,7 @@ public partial class RailMap : Control
     private readonly Control _ground = new() { ShowBehindParent = true, MouseFilter = MouseFilterEnum.Ignore };
     // What LookAt asked for, until the player moves the map himself.
     private List<(double X, double Y)> _frame = [];
-    private readonly CancellationTokenSource _closed = new();
+    private CancellationTokenSource _closed = new();
     private readonly Dictionary<(int Zoom, int X, int Y), Tile> _pictures = [];
     private readonly ConcurrentQueue<((int, int, int) Key, byte[] Png)> _arrived = new();
     private volatile HashSet<(int, int, int)> _inView = [];
@@ -172,6 +172,12 @@ public partial class RailMap : Control
     }
 
     public override void _ExitTree() => _closed.Cancel();
+
+    // A page may move its map to another place, which takes it out of the tree for a moment.
+    public override void _EnterTree()
+    {
+        if (_closed.IsCancellationRequested) _closed = new();
+    }
 
     public override void _Process(double delta)
     {

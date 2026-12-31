@@ -92,7 +92,7 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
         _way = way?.ToHashSet() ?? [];
         _create.Visible = _stops.Count > 1 && way is not null;
         _create.Text = $"Create the route (at most {length / 1000:0} km)";
-        _hint.Text = _network.Sections.Length == 0 ? "Nothing is downloaded yet. Choose some sections under Downloads first."
+        _hint.Text = _network.Sections.Length == 0 ? "Nothing is downloaded yet. Choose some sections under Route Downloads first."
             : way is null && direct is not null ? "The train would have to change direction on this way, which is not possible yet."
             : way is null ? "These stations are not connected by what you have downloaded. Download the missing sections first."
             : _stops.Count < 2 ? $"{TouchMode.Click} the stations in the order in which you want to pass them: start, anything on the way, destination."

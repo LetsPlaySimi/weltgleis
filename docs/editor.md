@@ -5,7 +5,7 @@ itself. The changes form a **pack**, which others can download. The format is in
 
 ## Opening it
 
-- In the main menu, **Edit** beside a route.
+- In the main menu, **Scenery Editor**: choose a route and a station, then **Build here**. No train is needed.
 - While driving, Esc and then **Edit the surroundings**. **Drive** leads back to the start of the route.
 
 First choose a pack: start a new one, go on with one of yours, or improve one that somebody else has shared. One pack

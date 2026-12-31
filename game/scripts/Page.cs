@@ -45,7 +45,8 @@ public abstract partial class Page : Control
     /// <summary>How wide the column beside the map is, and what is left around its content.</summary>
     protected virtual float ColumnWidth => 640;
     protected virtual int ColumnPadding => 24;
-    protected VBoxContainer Column { get; private set; } = new();
+    /// <summary>The column of the first box, on pages that are not <see cref="PageLayout.Free"/>.</summary>
+    protected VBoxContainer Column { get; private set; } = null!;
     /// <summary>The boxes of the page, side by side.</summary>
     protected HBoxContainer Body { get; } = new();
     /// <summary>The place at the top right.</summary>
