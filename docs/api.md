@@ -27,8 +27,8 @@ Switches are 0 or 1. The kind `text` has a string as its value and cannot be wri
 `world.rail_condition`: 0 dry, 1 wet, 2 leaves.
 `loco.traction_lock`: why the motors would not pull, 0 nothing, 1 direction neutral, 2 no overhead line, 3 parking brake,
 4 train brake applied, 5 no vehicle with a drive, 6 key not turned.
-`cab.key`: 0 out, 1 inserted, 2 turned. Only a turned key lets `cab.reverser` leave neutral, and it can only be moved at standstill
-in neutral.
+`cab.key`: 0 out, 1 inserted, 2 turned. Only a turned key lets `cab.reverser` leave neutral, and it can only be moved in
+neutral. Both can only be moved up to 5 km/h.
 
 `loco.*` is the first vehicle with a drive, except for the brake pressures, which are those in the cab. `train.traction_force`
 and `train.dynamic_brake_force` are the sums over all locomotives.

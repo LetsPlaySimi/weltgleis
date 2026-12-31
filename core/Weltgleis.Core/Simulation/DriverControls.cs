@@ -8,6 +8,12 @@ public enum DriverKey { Out = 0, Inserted = 1, On = 2 }
 /// <summary>Everything the driver can operate. Every property must also be registered as a variable.</summary>
 public sealed class DriverControls
 {
+    /// <summary>
+    /// Up to this speed in m/s the key and the direction can be moved. An estimate: slow enough to be harmless, but a train that rolls
+    /// on a slope without brakes, hardly to be seen, is not a reason to refuse.
+    /// </summary>
+    public const double LockSpeed = 5 / 3.6;
+
     /// <summary>+1 full traction, 0 off, -1 full electric brake.</summary>
     public double CombinedLever { get; set; }
     /// <summary>Target of the automatic drive and brake control in m/s, 0 = off.</summary>

@@ -57,6 +57,37 @@ public class VariableTests
         Assert.Equal(1, train.Controls.Reverser);
     }
 
+    /// <summary>Without brakes a train rolls on the slightest slope, too slowly to be seen.</summary>
+    [Fact]
+    public void ADirectionCanBeChosenWhileTheTrainRollsSlowly()
+    {
+        var train = TestTrains.Passenger(3, new UniformTrack(-0.004));
+        var registry = new VariableRegistry();
+        TrainVariables.Register(registry, train);
+        train.Controls.Key = DriverKey.Inserted;
+        train.Advance(8);
+        Assert.InRange(registry["loco.speed_kmh"].Value, 0.05, 2);
+        Assert.True(registry["cab.key"].TryWrite((double)DriverKey.On));
+        Assert.True(registry["cab.reverser"].TryWrite(1));
+        Assert.Equal(1, train.Controls.Reverser);
+    }
+
+    [Fact]
+    public void WhatIsLockedSaysThatItWasTried()
+    {
+        var (train, registry) = Setup();
+        var refused = new List<string>();
+        registry.Refused += v => refused.Add(v.Name);
+        train.SetSpeed(10);
+        registry["cab.reverser"].TryWrite(1);
+        registry["cab.sander"].TryWrite(1);
+        registry["loco.speed_kmh"].TryWrite(1); // can never be written
+        train.SetSpeed(0);
+        train.Controls.Key = DriverKey.Out;
+        registry["cab.reverser"].TryWrite(1);
+        Assert.Equal(["cab.reverser", "cab.reverser"], refused);
+    }
+
     [Fact]
     public void TheKeyIsHeldWhileADirectionIsChosenOrTheTrainMoves()
     {

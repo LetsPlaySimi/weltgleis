@@ -7,10 +7,14 @@ public sealed class VariableRegistry
 
     public IEnumerable<Variable> All => _variables.Values;
 
+    /// <summary>Somebody wanted to write a variable while it was locked. A display can say why nothing happens.</summary>
+    public event Action<Variable>? Refused;
+
     public void Add(Variable variable)
     {
         if (!_variables.TryAdd(variable.Name, variable))
             throw new ArgumentException($"A variable named '{variable.Name}' already exists.");
+        variable.Refused += () => Refused?.Invoke(variable);
     }
 
     public Variable this[string name] => _variables[name];
