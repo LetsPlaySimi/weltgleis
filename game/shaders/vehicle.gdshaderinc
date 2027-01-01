@@ -70,7 +70,7 @@ void fragment() {
 	// Two layers of clear varnish over the colour. Dirt lies on top of it and takes the shine away. An estimate.
 	rough *= 0.3;
 	// Light goes through the colour more than once before it leaves the varnish, which makes the colour deeper.
-	colour.rgb = 0.8 * pow(colour.rgb, vec3(1.35));
+	colour.rgb = 0.85 * pow(colour.rgb, vec3(1.3));
 #endif
 	float alpha = colour.a;
 #ifdef SEEN_THROUGH

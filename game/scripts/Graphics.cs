@@ -30,7 +30,7 @@ internal static class Graphics
     public static bool HasForwardPlus => RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
 
     /// <summary>Whether water shows a mirrored picture of what stands around it.</summary>
-    public static bool MirrorsWater => Current.Reflections != Reflections.Off && HasForwardPlus;
+    public static bool MirrorsWater => Current.ReflectionsShown != Reflections.Off && HasForwardPlus;
 
     private static GraphicsSettings Load()
     {
@@ -111,7 +111,7 @@ internal static class Graphics
         }
         else RenderingServer.EnvironmentSetSsaoQuality(fine ? RenderingServer.EnvironmentSsaoQuality.Medium : RenderingServer.EnvironmentSsaoQuality.Low, true, 0.5f, fine ? 2 : 1, 60, 200);
         // Without the newer effects these are the values with which the engine starts.
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(settings.SoftShadows switch
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(settings.SoftShadowsShown switch
         {
             EffectQuality.High => RenderingServer.ShadowQuality.SoftUltra,
             EffectQuality.Low => RenderingServer.ShadowQuality.SoftMedium,

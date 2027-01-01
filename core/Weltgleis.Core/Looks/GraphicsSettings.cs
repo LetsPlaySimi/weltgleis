@@ -71,6 +71,12 @@ public sealed record GraphicsSettings
     public bool HasTranslucency => Translucency || Realism >= Realism.Medium;
     [JsonIgnore]
     public FineShade ShadeInCorners => Realism >= Realism.Medium && FineShade == FineShade.Off ? FineShade.Fine : FineShade;
+    [JsonIgnore]
+    public Reflections ReflectionsShown => Realism == Realism.Extreme ? Reflections.Everything : Reflections;
+    [JsonIgnore]
+    public EffectQuality SoftShadowsShown => Realism == Realism.Extreme ? EffectQuality.High : SoftShadows;
+    [JsonIgnore]
+    public EffectQuality VolumetricLightShown => Realism == Realism.Extreme && VolumetricLight == EffectQuality.Off ? EffectQuality.Low : VolumetricLight;
     /// <summary>Clean paint of a vehicle mirrors the sky.</summary>
     [JsonIgnore]
     public bool HasShinyPaint => Realism >= Realism.Medium;

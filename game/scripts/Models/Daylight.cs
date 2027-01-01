@@ -72,15 +72,15 @@ internal static class Daylight
             environment.SsaoLightAffect = 0.3f;
             (environment.SsilEnabled, environment.SsilRadius, environment.SsilIntensity) = (settings.ShadeInCorners == FineShade.Bounce && Graphics.HasForwardPlus, 5, 1.2f);
         }
-        if (settings.SoftShadows != EffectQuality.Off && settings.Shadows != ShadowQuality.Off)
+        if (settings.SoftShadowsShown != EffectQuality.Off && settings.Shadows != ShadowQuality.Off)
         {
             // The real sun covers half a degree. Seen through a little haze it is wider, and only then the eye notices the difference.
             sun.LightAngularDistance = Math.Max(sun.LightAngularDistance, 1.8f);
             sun.ShadowBlur = 1.2f;
         }
-        if (settings.VolumetricLight != EffectQuality.Off && Graphics.HasForwardPlus)
+        if (settings.VolumetricLightShown != EffectQuality.Off && Graphics.HasForwardPlus)
         {
-            var high = settings.VolumetricLight == EffectQuality.High;
+            var high = settings.VolumetricLightShown == EffectQuality.High;
             environment.VolumetricFogEnabled = true;
             environment.VolumetricFogDensity = high ? 0.00045f : 0.0004f;
             environment.VolumetricFogAlbedo = new Color(0.95f, 0.97f, 1);
@@ -93,7 +93,7 @@ internal static class Daylight
             // A strong sun makes the haze so bright that it hides everything.
             sun.LightVolumetricFogEnergy = settings.HasStrongLight ? 1.2f : 4;
         }
-        if (settings.Reflections == Reflections.Everything && Graphics.HasForwardPlus)
+        if (settings.ReflectionsShown == Reflections.Everything && Graphics.HasForwardPlus)
             (environment.SsrEnabled, environment.SsrMaxSteps, environment.SsrFadeIn, environment.SsrFadeOut, environment.SsrDepthTolerance) = (true, 64, 0.15f, 2, 0.3f);
         if (settings.Colours != ColourLook.Neutral)
             (environment.AdjustmentEnabled, environment.AdjustmentColorCorrection) = (true, Cube(settings.Colours));
@@ -142,7 +142,7 @@ internal static class Daylight
 
     /// <summary>How bright grass and ballast are in this light. Darker than they really are (a seventh of it
     /// would be right), because that leaves paint its colour and shows the horizon in it.</summary>
-    private static Vector3 GroundUnder(Photo photo) => new Vector3(0.05f, 0.048f, 0.032f) * (photo.SunEnergy * 0.6f + photo.Ambient * 0.7f);
+    private static Vector3 GroundUnder(Photo photo) => new Vector3(0.095f, 0.09f, 0.065f) * (photo.SunEnergy * 0.6f + photo.Ambient * 0.7f);
 
     private static ShaderMaterial Dome(Texture2D panorama, bool strong, Vector3 ground)
     {

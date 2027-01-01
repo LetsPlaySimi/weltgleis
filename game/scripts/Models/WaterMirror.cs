@@ -39,7 +39,7 @@ internal partial class WaterMirror : Node3D
 
     public WaterMirror(Godot.Environment environment, DirectionalLight3D sun)
     {
-        _share = Graphics.Current.Reflections == Reflections.Everything ? 0.75f : 0.5f;
+        _share = Graphics.Current.ReflectionsShown == Reflections.Everything ? 0.75f : 0.5f;
         var plain = (Godot.Environment)environment.Duplicate();
         (plain.SsaoEnabled, plain.SsilEnabled, plain.SsrEnabled, plain.VolumetricFogEnabled, plain.AdjustmentEnabled) = (false, false, false, false, false);
         // The picture becomes light again, and only then the whole is fitted to the screen.
