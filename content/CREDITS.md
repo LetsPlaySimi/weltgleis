@@ -16,6 +16,9 @@ no manufacturer names and no logos.
 | ../game/assets/materials/bark_rough_\*.jpg | ambientCG | https://ambientcg.com/view?id=Bark001 | CC0 1.0 | less colour, maps packed |
 | ../game/assets/materials/bark_smooth_\*.jpg | Charlotte Baglioni (Poly Haven) | https://polyhaven.com/a/sakura_bark | CC0 1.0 | grey, more contrast, maps packed |
 | ../game/assets/materials/grass_\*.jpg | ambientCG | https://ambientcg.com/view?id=Grass004 | CC0 1.0 | maps packed |
+| ../game/assets/materials/turf_\*.jpg | ambientCG | https://ambientcg.com/view?id=Grass001 | CC0 1.0 | maps packed, height instead of roughness |
+| ../game/assets/materials/soil_\*.jpg | ambientCG | https://ambientcg.com/view?id=Ground067 | CC0 1.0 | maps packed, height instead of roughness |
+| ../game/assets/materials/litter_\*.jpg | ambientCG | https://ambientcg.com/view?id=ScatteredLeaves009 | CC0 1.0 | darker, maps packed, height instead of roughness |
 | ../game/assets/materials/zinc_\*.jpg, paint_\*.jpg, noise.png | Weltgleis contributors | own work, tools/textures/pack.sh | CC0 1.0 | |
 | ../game/assets/trees/birch_twigs\*.png, hazel_twigs\*.png | ambientCG, Weltgleis contributors | https://ambientcg.com/view?id=LeafSet024 | CC0 1.0 | single leaves put together to twigs, tools/textures/twigs.sh |
 | ../game/assets/trees/oak_twigs\*.png | ambientCG, Weltgleis contributors | https://ambientcg.com/view?id=LeafSet016 | CC0 1.0 | single leaves put together to twigs, tools/textures/twigs.sh |

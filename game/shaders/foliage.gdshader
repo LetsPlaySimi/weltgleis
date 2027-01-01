@@ -54,6 +54,11 @@ void fragment() {
 	// Thin places let more through than veins and twigs. The light takes the colour of the leaf twice.
 	BACKLIGHT = vec3(1.25, 1.3, 0.35) * through * (0.35 + 0.65 * COLOR.r) * smoothstep(0.01, 0.12, pixel.g);
 #endif
+#ifdef WILD
+	// Less yellow, as in the pictures of the trees, which take over further away.
+	ALBEDO = mix(vec3(dot(ALBEDO, vec3(0.3, 0.6, 0.1))), ALBEDO, 0.88) * vec3(0.88, 0.98, 1.05);
+	BACKLIGHT *= vec3(0.62, 0.78, 0.85);
+#endif
 }
 
 #ifdef TRANSLUCENT

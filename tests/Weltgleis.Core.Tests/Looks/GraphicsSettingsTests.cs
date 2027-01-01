@@ -76,6 +76,19 @@ public class GraphicsSettingsTests
         Assert.Equal(read, read.WithoutEffects());
     }
 
+    [Fact]
+    public void A_file_with_the_old_highest_level_gets_the_new_one_but_a_choice_is_kept()
+    {
+        var old = (GraphicsSettings.Of(GraphicsPreset.Cinematic) with { AntiAliasing = 8, FineShade = FineShade.Bounce, Realism = Realism.Extreme }).ToJson();
+        var read = GraphicsSettings.FromJson(old.Replace("edition", "unknown"));
+        Assert.Equal(GraphicsPreset.Cinematic, read.Preset);
+        Assert.Equal(Realism.Extreme, read.Realism);
+        // Whoever chooses it now means it.
+        Assert.Equal(8, GraphicsSettings.FromJson(old).AntiAliasing);
+        Assert.Equal(77, GraphicsSettings.FromJson((read with { Resolution = 77 }).ToJson()).Resolution);
+        Assert.Equal(GraphicsPreset.Cinematic, (read with { Resolution = 77 }).Preset);
+    }
+
     /// <summary>Whoever does not ask for it keeps the game as it was.</summary>
     [Fact]
     public void Realism_is_off_until_it_is_chosen_and_belongs_to_no_level()
@@ -112,7 +125,7 @@ public class GraphicsSettingsTests
     public void Choices_are_stored_by_name()
     {
         var json = GraphicsSettings.Of(GraphicsPreset.Cinematic).ToJson();
-        foreach (var expected in new[] { "\"fineShade\": \"bounce\"", "\"sky\": \"sharp\"", "\"softShadows\": \"high\"", "\"reflections\": \"everything\"", "\"colours\": \"neutral\"" })
+        foreach (var expected in new[] { "\"fineShade\": \"fine\"", "\"sky\": \"sharp\"", "\"softShadows\": \"high\"", "\"reflections\": \"everything\"", "\"colours\": \"neutral\"" })
             Assert.Contains(expected, json);
     }
 

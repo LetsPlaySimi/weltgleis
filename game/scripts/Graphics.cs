@@ -21,7 +21,7 @@ internal static class Graphics
     public static GraphicsSettings Current => _current ??= Load() is var loaded && Enum.TryParse<Realism>(Main.Option("--realism"), true, out var realism) ? loaded with { Realism = realism } : loaded;
 
     /// <summary>How much sooner than usual the simple models are shown, see <see cref="LodField"/>.</summary>
-    public static float Coarseness => Current.ModelDetail switch { ModelDetail.Low => 2.6f, ModelDetail.Medium => 1.6f, ModelDetail.High => 1, _ => 0.65f };
+    public static float Coarseness => Current.ModelDetail switch { ModelDetail.Low => 2.6f, ModelDetail.Medium => 1.6f, ModelDetail.High => 1, _ => 0.8f };
 
     /// <summary>Whether the finest models are never loaded, not even right in front of the camera.</summary>
     public static bool SkipsFinest => Current.ModelDetail == ModelDetail.Low;
@@ -100,28 +100,29 @@ internal static class Graphics
         _measuring ??= DisplayServer.WindowGetVsyncMode() == DisplayServer.VSyncMode.Disabled;
         if (_measuring == false)
             DisplayServer.WindowSetVsyncMode(settings.VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
-        RenderingServer.DirectionalShadowAtlasSetSize(settings.Shadows switch { ShadowQuality.Low => 2048, ShadowQuality.High => 8192, _ => 4096 }, true);
+        RenderingServer.DirectionalShadowAtlasSetSize(settings.Shadows switch { ShadowQuality.Low => 2048, ShadowQuality.High => 6144, _ => 4096 }, true);
         // The full quality costs more than all trees together, and the difference can hardly be seen.
         var fine = settings.Shadows == ShadowQuality.High;
         if (settings.ShadeInCorners != FineShade.Off)
         {
             // Half the pixels are enough for the light that surfaces throw at each other, but not for the narrow gaps.
-            RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.High, false, 0.5f, 2, 100, 400);
+            RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.Medium, true, 0.5f, 2, 100, 400);
             RenderingServer.EnvironmentSetSsilQuality(RenderingServer.EnvironmentSsilQuality.Medium, true, 0.5f, 4, 100, 400);
         }
         else RenderingServer.EnvironmentSetSsaoQuality(fine ? RenderingServer.EnvironmentSsaoQuality.Medium : RenderingServer.EnvironmentSsaoQuality.Low, true, 0.5f, fine ? 2 : 1, 60, 200);
         // Without the newer effects these are the values with which the engine starts.
         RenderingServer.DirectionalSoftShadowFilterSetQuality(settings.SoftShadowsShown switch
         {
-            EffectQuality.High => RenderingServer.ShadowQuality.SoftUltra,
+            EffectQuality.High => RenderingServer.ShadowQuality.SoftMedium,
             EffectQuality.Low => RenderingServer.ShadowQuality.SoftMedium,
             _ => RenderingServer.ShadowQuality.SoftLow,
         });
         var haze = settings.VolumetricLight == EffectQuality.High;
-        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(haze ? 128 : 64, haze ? 128 : 64);
+        RenderingServer.EnvironmentSetVolumetricFogVolumeSize(haze ? 96 : 64, 64);
         RenderingServer.EnvironmentSetSsrHalfSize(true);
         Materials.Halvings = settings.TextureSize switch { TextureSize.Quarter => 2, TextureSize.Half => 1, _ => 0 };
         LodField.Coarseness = Coarseness;
+        ResolutionKeeper.Set(viewport, settings.Resolution == 0 ? 100 : settings.Resolution);
     }
 
     /// <summary>For the last level of a model, which shall reach equally far with every level of detail.</summary>

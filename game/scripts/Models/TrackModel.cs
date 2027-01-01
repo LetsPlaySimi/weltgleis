@@ -211,17 +211,32 @@ internal static class TrackModel
             var grey = Next(0.42f, 0.66f);
             var warm = Next(0, 0.05f) + 0.1f * Mathf.Exp(-Mathf.Pow((Math.Abs(x) - RailAxis) / 0.35f, 2));
             to.Use(Mat.Stone, new Color(grey + warm, grey + warm * 0.25f, grey - warm * 0.4f), open: Next(0.75f, 1));
-            Stone(to, new Vector3(x, y, z), size, random);
+            Stone(to, new Vector3(x, y, z), size * (level > 0 ? 1.25f : 1), random, simple: level > 0);
         }
         return to.ToShape();
     }
 
     /// <summary>A broken stone: a box with random corners cut off, which gives the flat faces of crushed rock.</summary>
-    private static void Stone(ModelBuilder to, Vector3 at, float size, Random random)
+    private static void Stone(ModelBuilder to, Vector3 at, float size, Random random, bool simple)
     {
         float Next(float low, float high) => low + (float)random.NextDouble() * (high - low);
         var turn = Basis.FromEuler(new Vector3(Next(0, 6.3f), Next(0, 6.3f), Next(0, 6.3f)));
         var stretch = new Vector3(Next(0.8f, 1.25f), Next(0.6f, 0.95f), Next(0.7f, 1.1f)) * size;
+        if (simple)
+        {
+            // Only the upper half of a block with four sides.
+            Vector3[] foot = [new(-1, -0.5f, -0.9f), new(1.1f, -0.4f, -0.8f), new(0.9f, -0.5f, 1), new(-0.9f, -0.4f, 0.9f)];
+            var tip = new Vector3(Next(-0.5f, 0.5f), Next(0.6f, 1), Next(-0.5f, 0.5f));
+            var around = Basis.FromEuler(new Vector3(Next(-0.3f, 0.3f), Next(0, 6.3f), Next(-0.3f, 0.3f)));
+            for (var i = 0; i < 4; i++)
+            {
+                var (a, b, c) = (around * (foot[i] * stretch), around * (foot[(i + 1) % 4] * stretch), around * (tip * stretch));
+                var normal = (c - a).Cross(b - a).Normalized();
+                if (normal.Y < 0) normal = -normal;
+                to.Triangle(to.Vertex(at + a, normal, new(at.X + a.X, at.Z + a.Z)), to.Vertex(at + b, normal, new(at.X + b.X, at.Z + b.Z)), to.Vertex(at + c, normal, new(at.X + c.X, at.Z + c.Z)));
+            }
+            return;
+        }
         // The corners of an icosahedron, moved about.
         var g = 1.618f;
         Vector3[] corners = [new(-1, g, 0), new(1, g, 0), new(-1, -g, 0), new(1, -g, 0), new(0, -1, g), new(0, 1, g), new(0, -1, -g), new(0, 1, -g), new(g, 0, -1), new(g, 0, 1), new(-g, 0, -1), new(-g, 0, 1)];
@@ -496,7 +511,11 @@ internal static class TrackModel
     private static readonly LodKind Wood = new(() => LodModel.Of("surface", WoodenSleeper, Shadows, still: true, 20, 100, Graphics.Last(SeesSleepers)));
     // With the lowest level of detail there are none.
     private static readonly LodKind[] Heaps = [.. Enumerable.Range(0, StonePatches).Select(p =>
-        new LodKind(() => Graphics.SkipsFinest ? new LodModel() : LodModel.Of("surface", l => Stones(p, l), Shadows, Graphics.Current.HasDeepBallast ? [8, 24] : [17])))];
+        new LodKind(() => Graphics.SkipsFinest ? new LodModel() : LodModel.Of("surface", l => Stones(p, l),
+            // In a deep bed the stones already shade each other without.
+            Graphics.Current.HasDeepBallast ? 0 : Shadows,
+            // Each sleeper has hundreds of them, so finer models do not mean that they are seen from further away.
+            [.. (Graphics.Current.HasDeepBallast ? new[] { 7f, 20 } : [17]).Select(Graphics.Last)])))];
 
     /// <summary>The sleepers of a stretch and the loose stones around them.</summary>
     public static LodBatch Sleepers(Stretch stretch, GeoFrame frame)

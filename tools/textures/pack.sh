@@ -51,6 +51,19 @@ pack bark_rough  Bark001        2x1 -modulate 100,60
 pack bark_smooth sakura_bark    1x1 -modulate 100,0 -normalize -sigmoidal-contrast 4x45%
 pack grass       Grass004       1x1
 
+# The ground of the higher steps of realism. How high a place lies is stored instead of how rough it is, so that grass, soil and leaves
+# can push through each other.
+ground() { # NAME ORIGINAL [options for the colour ...]
+  local name="$1" original="$2"; shift 2
+  pack "$name" "$original" 1x1 "$@"
+  magick "$to/${name}_surface.jpg" \( "$(find_map "$original" Displacement)" -resize "${size}x${size}!" -colorspace Gray -normalize \) \
+         -set colorspace sRGB -compose CopyBlue -composite "${jpg[@]}" "$work/high.jpg"
+  cp "$work/high.jpg" "$to/${name}_surface.jpg"
+}
+ground turf      Grass001
+ground soil      Ground067
+ground litter    ScatteredLeaves009 -modulate 78,72
+
 # ---- Made from noise. All of it wraps around at the edges.
 
 # soft SEED BLUR FILE: smooth noise with even contrast

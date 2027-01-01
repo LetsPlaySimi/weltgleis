@@ -10,7 +10,7 @@ This page is the plan for everything that makes the world look more real. Nothin
 | Light | a strong sun, dark blue shade, full colours | done |
 | Medium | shiny paint, fine shade in corners, relief, sleepers and stones throw shadows | done |
 | High | ballast with depth, blades of grass up to 45 m, ground with humps and patches, houses with depth, uneven metal on old vehicles | done |
-| Extreme | grass up to 90 m, reflections, soft shadows, rays of light | done |
+| Extreme | grass up to 70 m, reflections, soft shadows, rays of light | done |
 
 ## Rules
 
@@ -39,10 +39,16 @@ shade dark, the sun can be stronger and the contrast of the tone curve (AgX) hig
 - **Ballast** (`DEEP_BALLAST` in `ballast.gdshader`): parallax occlusion mapping up to 16 m. The eye goes on into the bed until it meets a
   stone, and from there towards the sun. How deep a place is comes from the brightness of the texture, where gaps are dark. On top lie more
   than twice as many real stones as usual.
-- **Grass** (`GrassField.cs`, `grass.gdshader`): tufts of 13 blades, made in the background in squares of 25 m around the camera. Each has the
+- **Grass** (`GrassField.cs`, `grass.gdshader`): tufts of 22 blades, made in the background in squares of 25 m around the camera, and between them weeds with
+  leaves and flowers. Further away the blades are single triangles, fewer and broader. Each has the
   colour of the ground below, so that the meadow goes on where the blades end. None grows on the track, on roads and in houses
   (`Planting.HasGrass`).
-- **Ground** (`WILD` in `terrain.gdshader`, `Planting.Hump`): lush and dry places, bare earth, and humps of up to 30 cm that end 7 m from a track.
+- **Ground** (`WILD` in `terrain.gdshader`, `Planting.Hump`): scans of turf, soil and fallen leaves that push through each other, whichever
+  stands higher, and humps of up to 30 cm that end 7 m from a track. `wild_ground` in `weathering.gdshaderinc` says what grows at a place, for the
+  ground and for the blades on it. Each field has a crop of its own, with rows and the tracks of the tractor; the shares are estimates
+  for summer. Banks are overgrown.
+- **Trees** become [pictures](models.md) after 105 m instead of 230 m. The pictures were taken of the finest tree and look better than a tree
+  of few large leaves; a simple model still throws the shadow.
 - **Houses** (`DEEP_WINDOWS` in `built.gdshader`, `HouseFittings.cs`): windows lie 16 cm in the wall and have a room behind them, which exists
   only in the shader (interior mapping). Chimneys, gutters, dormers, parapets and balconies are real faces up to 600 m.
 - **Old metal** (`UNEVEN` in `wear.gdshaderinc`, `SheetMetal.cs`): only the light is bent, not the outline. See
@@ -50,12 +56,27 @@ shade dark, the sun can be stronger and the contrast of the tone curve (AgX) hig
 
 ## Costs
 
-Milliseconds of the graphics card for each picture, RTX 2060, 1920 x 1080, level High, route Mönchengladbach to Düsseldorf from the cab at
-200 km/h. Different places cost more or less.
+RTX 2060, 2560 x 1440, all other settings at their highest, route Mönchengladbach to Düsseldorf at 160 km/h from km 3, whole picture in
+milliseconds. Different places cost more or less.
 
-| Off | Medium | High | Extreme |
-|-----|--------|------|---------|
-| 10 | 13 | 14.5 | 21 |
+| | Cab | Outside |
+|---|-----|--------|
+| Extreme, first version | 50 | 56 |
+| Extreme now | 22 | 21 |
+| Extreme now, 77 % resolution | 18 | 17 |
+| Extreme now, 67 % resolution | 17 | 16 |
+
+What made it slow, so that it does not come back:
+
+- **Shadows** with an edge whose width the engine works out at every place (`LightAngularDistance`): 9 ms. A fixed soft edge looks almost the same.
+- **The mirror of the water** draws the world a second time: 7 ms, even for a brook of a few pixels or a river behind a bank. Now it has to be in
+  sight and fill 0.6 % of the picture (`WaterMirror`).
+- **Edges** smoothed 8 times cost 5 to 10 ms more than 4 times.
+- **Triangles** smaller than a pixel: loose stones, far blades of grass, leaves of trees beyond 100 m.
+
+`ResolutionKeeper` does the rest: with the resolution on "Automatic" the world is drawn with fewer pixels when the graphics card cannot keep
+60 pictures per second. The landscape is made in tiles around the camera and thrown away behind it (`TerrainView`), so a long route needs no more
+memory than a short one.
 
 ## Ideas
 
