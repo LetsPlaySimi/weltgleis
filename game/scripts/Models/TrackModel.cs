@@ -190,14 +190,14 @@ internal static class TrackModel
     private const int StonesAlong = 1;
     public const int StonePatches = 6;
 
-    /// <summary>The stones around one sleeper. Another number is another heap.</summary>
-    public static ModelBuilder.Shape Stones(int patch)
+    /// <summary>The stones around one sleeper. Another number is another heap. Further away every third is enough.</summary>
+    public static ModelBuilder.Shape Stones(int patch, int level)
     {
         // The seed is fixed: every start makes the same heaps.
         var random = new Random(4711 + patch);
         float Next(float low, float high) => low + (float)random.NextDouble() * (high - low);
         var to = new ModelBuilder();
-        for (var i = 0; i < 420 * StonesAlong; i++)
+        for (var i = 0; i < (Graphics.Current.HasDeepBallast ? 1100 : 420) * StonesAlong; i++)
         {
             var x = Next(-2.5f, 2.5f);
             var z = Next(-SleeperSpacing / 2, SleeperSpacing / 2);
@@ -205,8 +205,9 @@ internal static class TrackModel
             var onSleeper = Math.Abs(z) < 0.12f && Math.Abs(x) < 1.32f;
             if (onSleeper && random.NextDouble() < 0.97) continue;
             if (Math.Abs(Math.Abs(x) - RailAxis) < 0.09f) continue;
+            if (level > 0 && i % 3 != 0) continue;
             var size = Next(0.016f, 0.031f); // half of 32 to 63 mm
-            var y = BedHeight(x) + size * Next(-0.6f, 0.3f) + (onSleeper ? 0.05f : 0);
+            var y = BedHeight(x) + size * (Graphics.Current.HasDeepBallast ? Next(-0.35f, 0.6f) : Next(-0.6f, 0.3f)) + (onSleeper ? 0.05f : 0);
             var grey = Next(0.42f, 0.66f);
             var warm = Next(0, 0.05f) + 0.1f * Mathf.Exp(-Mathf.Pow((Math.Abs(x) - RailAxis) / 0.35f, 2));
             to.Use(Mat.Stone, new Color(grey + warm, grey + warm * 0.25f, grey - warm * 0.4f), open: Next(0.75f, 1));
@@ -488,11 +489,14 @@ internal static class TrackModel
 
     // ---- Things that repeat
 
-    private static readonly LodKind Concrete = new(() => LodModel.Of("surface", ConcreteSleeper, 0, still: true, 20, 100, Graphics.Last(SeesSleepers)));
-    private static readonly LodKind Wood = new(() => LodModel.Of("surface", WoodenSleeper, 0, still: true, 20, 100, Graphics.Last(SeesSleepers)));
+    /// <summary>How many levels of sleepers and stones throw a shadow.</summary>
+    private static int Shadows => Graphics.Current.HasTrackShadows ? 1 : 0;
+
+    private static readonly LodKind Concrete = new(() => LodModel.Of("surface", ConcreteSleeper, Shadows, still: true, 20, 100, Graphics.Last(SeesSleepers)));
+    private static readonly LodKind Wood = new(() => LodModel.Of("surface", WoodenSleeper, Shadows, still: true, 20, 100, Graphics.Last(SeesSleepers)));
     // With the lowest level of detail there are none.
     private static readonly LodKind[] Heaps = [.. Enumerable.Range(0, StonePatches).Select(p =>
-        new LodKind(() => Graphics.SkipsFinest ? new LodModel() : LodModel.Of("surface", _ => Stones(p), 0, 17)))];
+        new LodKind(() => Graphics.SkipsFinest ? new LodModel() : LodModel.Of("surface", l => Stones(p, l), Shadows, Graphics.Current.HasDeepBallast ? [8, 24] : [17])))];
 
     /// <summary>The sleepers of a stretch and the loose stones around them.</summary>
     public static LodBatch Sleepers(Stretch stretch, GeoFrame frame)

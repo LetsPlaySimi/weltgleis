@@ -71,6 +71,12 @@ public sealed record GraphicsSettings
     public bool HasTranslucency => Translucency || Realism >= Realism.Medium;
     [JsonIgnore]
     public FineShade ShadeInCorners => Realism >= Realism.Medium && FineShade == FineShade.Off ? FineShade.Fine : FineShade;
+    /// <summary>Sleepers and loose stones throw shadows.</summary>
+    [JsonIgnore]
+    public bool HasTrackShadows => Track && Realism >= Realism.Medium;
+    /// <summary>Ballast of stones that lie in front of each other, and more loose ones on it.</summary>
+    [JsonIgnore]
+    public bool HasDeepBallast => Track && Realism >= Realism.High;
     /// <summary>Ground with humps, lush and dry places and bare earth instead of one even green.</summary>
     [JsonIgnore]
     public bool HasWildGround => Ground && Realism >= Realism.High;
