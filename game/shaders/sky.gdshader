@@ -6,8 +6,13 @@ shader_type sky;
 uniform sampler2D panorama : source_color, filter_linear, hint_default_black;
 // The brightest that the sky may be where it lights the world. White clouds beside the sun are about as bright.
 uniform float brightest = 8.0;
+uniform float bounced = 0.0;
 
 void sky() {
 	COLOR = textureLod(panorama, SKY_COORDS, 0.0).rgb;
-	if (AT_CUBEMAP_PASS) COLOR = min(COLOR, vec3(brightest));
+	if (AT_CUBEMAP_PASS) {
+		COLOR = min(COLOR, vec3(brightest));
+		// Shade is not as blue as the sky, because ground and walls throw warm light back into it, which the engine does not know.
+		COLOR = mix(COLOR, vec3(1.06, 1.0, 0.9) * dot(COLOR, vec3(0.3, 0.6, 0.1)), bounced);
+	}
 }

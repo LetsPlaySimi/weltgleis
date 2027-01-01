@@ -40,7 +40,7 @@ public partial class TerrainView : Node3D
     /// <summary>What the tiles are made from. It is replaced as a whole when somebody edits the landscape.</summary>
     private sealed record Model(TerrainGrid Grid, TerrainShaper Shaper, Planting Planting, GeoFrame Frame, IReadOnlyList<TreeStyle> Trees, int Version);
 
-    private sealed record Computed(Square Square, int Version, Shape Near, Shape Far, List<Vector3> Wet, SceneryMesh.Computed Scenery);
+    private sealed record Computed(Square Square, int Version, Shape Near, Shape Far, List<Vector3> Wet, SceneryMesh.Computed Scenery, GrassField.Plot? Grass);
 
     private sealed record TileMeshes(Vector3 Centre, ArrayMesh Near, ArrayMesh Far, ArrayMesh? Water);
 
@@ -117,6 +117,7 @@ public partial class TerrainView : Node3D
         new() { AlbedoColor = Water, Roughness = 0.08f, Metallic = 0.1f };
 
     private readonly LodField? _field;
+    private GrassField? _grass;
     private readonly Dictionary<(int, int), LodBatch> _trees = [];
 
     /// <param name="field">Draws the trees, unless they have the plain look.</param>
@@ -125,6 +126,7 @@ public partial class TerrainView : Node3D
     /// <summary>Makes the meshes around the start, step by step, and starts on the others.</summary>
     public IEnumerable<double> BuildFirst()
     {
+        if (Graphics.Current.GrassReach > 0) AddChild(_grass = new GrassField());
         AddChild(new MeshInstance3D { Mesh = Mesh(_work.Surroundings, Ground) });
         for (var i = 0; i < _work.First.Length; i++)
         {
@@ -147,6 +149,7 @@ public partial class TerrainView : Node3D
         if (computed.Version < _newest.GetValueOrDefault(key)) return;
         if (_tiles.Remove(key, out var old)) old.QueueFree();
         if (_trees.Remove(key, out var felled)) _field?.Hide(felled);
+        if (computed.Grass is { } plot) _grass?.Show(key, plot);
         if (computed.Scenery.Trees is { } trees) _field?.Show(_trees[key] = trees);
         var node = _tiles[key] = new Node3D();
         AddChild(node);
@@ -265,6 +268,11 @@ public partial class TerrainView : Node3D
         Func<Vector3, Vector3, Color> Colour(bool far) =>
             (at, normal) => SceneryMesh.GroundColour(planting, x + Tile / 2 + at.X, z + Tile / 2 + at.Z, normal, far);
         var near = Sample(plan.NearSteps);
+        if (Graphics.Current.HasWildGround)
+        {
+            var (cell, across) = (Tile / plan.NearSteps, plan.NearSteps + 3);
+            for (var i = 0; i < near.Length; i++) near[i] += (float)planting.Hump(x + (i % across - 1) * cell, z + (i / across - 1) * cell);
+        }
         planting.LevelRoads(near, x - Tile / plan.NearSteps, z - Tile / plan.NearSteps, Tile / plan.NearSteps, plan.NearSteps + 3, plan.NearSteps + 3, shaper.Height);
         // On the triangles of the fine mesh, so that everything stands on the ground as it is drawn. The ring of extra
         // points serves roads that reach a little into the next tile.
@@ -278,7 +286,8 @@ public partial class TerrainView : Node3D
                 : At(i + 1, j + 1) + (At(i, j + 1) - At(i + 1, j + 1)) * (1 - tx) + (At(i + 1, j) - At(i + 1, j + 1)) * (1 - tz);
         }
         return new Computed(plan, model.Version, Patch(near, plan.NearSteps, inTunnel, Colour(far: false)), Patch(Sample(10), 10, null, Colour(far: true)), wet,
-            SceneryMesh.Compute(planting, x, z, Tile, Height, grid.IsWater, model.Frame, model.Trees));
+            SceneryMesh.Compute(planting, x, z, Tile, Height, grid.IsWater, model.Frame, model.Trees),
+            Graphics.Current.GrassReach > 0 ? new(x, z, Tile, Height, planting, grid.IsWater) : null);
     }
 
     private static TileMeshes Meshes(TerrainGrid grid, Computed c)

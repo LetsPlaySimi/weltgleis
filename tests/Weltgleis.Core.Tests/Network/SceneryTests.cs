@@ -84,6 +84,25 @@ public class SceneryTests
     }
 
     [Fact]
+    public void TheGroundHasHumpsButNotBesideATrack()
+    {
+        var planting = new Planting(Covered(LandCover.Park), new TrackGraph(Line()));
+        Assert.All(Enumerable.Range(-20, 40), i => Assert.Equal(0, planting.Hump(i * 3, 5)));
+        var away = Enumerable.Range(-20, 40).Select(i => planting.Hump(i * 3, 60)).ToList();
+        Assert.True(away.Max() > 0.05 && away.Min() < -0.05);
+        Assert.All(away, h => Assert.InRange(h, -0.3, 0.3));
+    }
+
+    [Fact]
+    public void GrassGrowsUpToTheBallastButNotInIt()
+    {
+        var planting = new Planting(Covered(LandCover.Park), new TrackGraph(Line()));
+        Assert.False(planting.HasGrass(0, 0));
+        Assert.False(planting.HasGrass(0, 2.5));
+        Assert.True(planting.HasGrass(0, 5));
+    }
+
+    [Fact]
     public void WoodsStayClearOfTheTrackButNotOfATunnel()
     {
         var scenery = Covered(LandCover.MixedForest);

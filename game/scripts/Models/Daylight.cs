@@ -115,7 +115,7 @@ internal static class Daylight
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             BackgroundEnergyMultiplier = photo.Energy,
-            Sky = new Sky { SkyMaterial = Dome(panorama, strong ? SkyWithoutSun : WholeSky), RadianceSize = Sky.RadianceSizeEnum.Size256 },
+            Sky = new Sky { SkyMaterial = Dome(panorama, strong), RadianceSize = Sky.RadianceSizeEnum.Size256 },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
             AmbientLightEnergy = photo.Ambient,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
@@ -140,11 +140,12 @@ internal static class Daylight
         }, TowardsSun(panorama.GetImage()));
     }
 
-    private static ShaderMaterial Dome(Texture2D panorama, float brightest)
+    private static ShaderMaterial Dome(Texture2D panorama, bool strong)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
         material.SetShaderParameter("panorama", panorama);
-        material.SetShaderParameter("brightest", brightest);
+        material.SetShaderParameter("brightest", strong ? SkyWithoutSun : WholeSky);
+        material.SetShaderParameter("bounced", strong ? 0.4f : 0);
         return material;
     }
 

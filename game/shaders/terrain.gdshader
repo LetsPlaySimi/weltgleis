@@ -75,6 +75,13 @@ void fragment() {
 	float deep = dot(detail, vec3(0.333));
 	colour *= mix(1.0, mix(0.6, 1.15, smoothstep(0.35, 1.3, deep)), near);
 #endif
+#ifdef WILD
+	colour *= mix(vec3(0.85 + 0.3 * clouds.g), meadow_patches(v_uv), green);
+	// Bare earth shows through, most of it on banks, and on bare ground something grows after all.
+	float worn = texture(noise, v_uv / 7.3 + 0.17).r * 0.6 + texture(noise, v_uv / 2.1).g * 0.4;
+	colour = mix(colour, vec3(0.16, 0.115, 0.07) * (0.7 + 0.6 * clouds.b), 0.55 * green * smoothstep(0.66, 0.82, worn));
+	colour = mix(colour, vec3(0.085, 0.11, 0.03) * (0.7 + 0.7 * wide.g), 0.75 * (1.0 - green) * smoothstep(0.52, 0.3, worn));
+#endif
 	ALBEDO = colour;
 #ifdef GLOSS
 	// Blades shine a little, dry earth does not. From far away only the average is left.

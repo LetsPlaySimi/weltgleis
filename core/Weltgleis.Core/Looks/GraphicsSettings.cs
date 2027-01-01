@@ -71,6 +71,12 @@ public sealed record GraphicsSettings
     public bool HasTranslucency => Translucency || Realism >= Realism.Medium;
     [JsonIgnore]
     public FineShade ShadeInCorners => Realism >= Realism.Medium && FineShade == FineShade.Off ? FineShade.Fine : FineShade;
+    /// <summary>Ground with humps, lush and dry places and bare earth instead of one even green.</summary>
+    [JsonIgnore]
+    public bool HasWildGround => Ground && Realism >= Realism.High;
+    /// <summary>Metres around the camera in which blades of grass stand, or 0.</summary>
+    [JsonIgnore]
+    public double GrassReach => !Ground || TreeDensity == 0 ? 0 : Realism switch { Realism.High => 45, Realism.Extreme => 90, _ => 0 };
     /// <summary>Windows that lie in the wall with rooms behind them, and houses with chimneys, gutters, dormers and balconies.</summary>
     [JsonIgnore]
     public bool HasDeepHouses => Buildings && Realism >= Realism.High;

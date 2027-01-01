@@ -28,7 +28,7 @@ internal static class Materials
         var settings = Graphics.Current;
         return string.Concat(new[]
         {
-            ("RELIEF", settings.HasRelief), ("GLOSS", settings.HasGloss), ("TRANSLUCENT", settings.HasTranslucency), ("DEEP_WINDOWS", settings.HasDeepHouses), ("MIRRORED", Graphics.MirrorsWater),
+            ("RELIEF", settings.HasRelief), ("GLOSS", settings.HasGloss), ("TRANSLUCENT", settings.HasTranslucency), ("DEEP_WINDOWS", settings.HasDeepHouses), ("WILD", settings.HasWildGround), ("MIRRORED", Graphics.MirrorsWater),
         }.Where(x => x.Item2).Select(x => $"#define {x.Item1}\n"));
     }
 

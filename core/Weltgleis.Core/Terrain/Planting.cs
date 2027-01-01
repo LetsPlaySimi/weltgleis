@@ -17,6 +17,7 @@ public sealed class Planting
 {
     // All numbers here are estimates that only matter for the looks.
     public const double TrackClearance = 8;       // m from the middle of a track without trees
+    private const double GrassClearance = 3.3;     // m from the middle of a track, where the ballast ends
     private const double BuildingClearance = 2.2; // m from the middle of a track to a wall
     private const double RoadClearance = 2;       // m from the edge of a road at a level crossing
     private const double AtWalls = 1.5;           // m between a trunk and a building
@@ -205,6 +206,32 @@ public sealed class Planting
         if (Around(_track, place, TrackClearance).Any(p => (p - place).Length < clearance)) return false;
         if (Around(_roads, place, 20).Any(r => (r.At - place).Length < r.Reach)) return false;
         return !Around(_buildings, place, Bucket).Any(b => Covers(b, place, AtWalls));
+    }
+
+    /// <summary>Metres that the ground is higher or lower than the map knows: small humps, none beside a track. The sizes are estimates.</summary>
+    public double Hump(double x, double z)
+    {
+        const double level = 7, free = 18; // m from the track up to which there are none, and from which on they are as high as they get
+        var place = new Point(x, z);
+        // Asked for every corner of the landscape, so without anything that has to be thrown away afterwards.
+        var (away, low, high) = (free, BucketOf(x - free, z - free), BucketOf(x + free, z + free));
+        for (var i = low.Item1; i <= high.Item1; i++)
+            for (var j = low.Item2; j <= high.Item2; j++)
+                if (_track.TryGetValue((i, j), out var points))
+                    foreach (var point in points) away = Math.Min(away, (point - place).Length);
+        if (away <= level) return 0;
+        var wave = Math.Sin(x / 5.3 + 1.7 * Math.Sin(z / 11.0)) * Math.Sin(z / 6.1 + 1.3 * Math.Sin(x / 9.0)) + 0.8 * Math.Sin(x / 17.0 + Math.Sin(z / 23.0)) * Math.Sin(z / 14.0);
+        return 0.16 * wave * Math.Min(1, (away - level) / (free - level));
+    }
+
+    /// <summary>Whether grass can grow at a place: not in the ballast, on roads and platforms, or in a house.</summary>
+    public bool HasGrass(double x, double z)
+    {
+        var place = new Point(x, z);
+        if (Around(_track, place, GrassClearance + 2).Any(p => (p - place).Length < GrassClearance)) return false;
+        // Trees keep away from the edge of a road, grass does not.
+        if (Around(_roads, place, 20).Any(r => (r.At - place).Length < r.Reach - RoadClearance + 0.3)) return false;
+        return !Around(_buildings, place, Bucket).Any(b => Covers(b, place, 0.15));
     }
 
     private bool StandsOnTrack(Building building) =>
