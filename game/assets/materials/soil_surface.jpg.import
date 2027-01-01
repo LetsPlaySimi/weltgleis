@@ -19,7 +19,7 @@ dest_files=["res://.godot/imported/soil_surface.jpg-dbf96dd01b2b87ee0aaf3fb9e0fe
 
 compress/mode=2
 compress/high_quality=true
-compress/high_quality_mode=0
+compress/high_quality_mode=1
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

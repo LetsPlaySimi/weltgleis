@@ -19,7 +19,7 @@ dest_files=["res://.godot/imported/paint_surface.jpg-4d541c7500c287bc37c4a35bca5
 
 compress/mode=2
 compress/high_quality=true
-compress/high_quality_mode=0
+compress/high_quality_mode=1
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
