@@ -6,6 +6,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/ios.yml
+      - .github/actions/import/action.yml
       - game/export_presets.cfg
       - docs/ipad.md
 
@@ -25,7 +26,8 @@ jobs:
     # Godot can export C# for iOS only on macOS, because it needs the tools of Xcode. "macos-26" works as well, but there are often no
     # free runners of that kind.
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    # Without saved textures, the build took 52 minutes.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
@@ -59,11 +61,9 @@ jobs:
           mkdir -p "$target"
           cp ~/godot-download/templates/* "$target/"
           echo "GODOT=$(find ~/godot -type f -path '*/Contents/MacOS/*' | head -1)" >> "$GITHUB_ENV"
+      - run: xcodebuild -version
       - name: Import project
-        run: |
-          xcodebuild -version
-          dotnet build game/Weltgleis.csproj
-          "$GODOT" --headless --path game --import
+        uses: ./.github/actions/import
       - name: Export the Xcode project
         run: |
           mkdir -p build/ios

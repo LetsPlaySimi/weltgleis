@@ -64,9 +64,7 @@ jobs:
           mv /tmp/templates/templates ~/.local/share/godot/export_templates/$GODOT_TEMPLATE_DIR
           echo "GODOT=$(find ~/godot -type f -name '*mono_linux.x86_64')" >> "$GITHUB_ENV"
       - name: Import project
-        run: |
-          dotnet build game/Weltgleis.csproj
-          "$GODOT" --headless --path game --import
+        uses: ./.github/actions/import
       - name: Export
         run: |
           mkdir -p build/windows build/linux build/macos

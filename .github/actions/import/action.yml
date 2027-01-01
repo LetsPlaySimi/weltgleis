@@ -1,0 +1,33 @@
+name: Import project
+description: Builds the C# code and imports the game into Godot, with the textures of an earlier run
+
+# Godot compresses each texture for computers and for tablets. That takes up to 40 minutes, but the result changes only with the
+# texture or its settings. Godot finds these changes itself and then imports only those files again.
+#
+# "filesystem_cache" must stay in the list. It tells Godot which settings made a file. Without it, Godot does not see that a setting in
+# an .import file changed, and keeps the old texture.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache/restore@v6
+      id: textures
+      with:
+        path: |
+          game/.godot/imported
+          game/.godot/editor/filesystem_cache*
+        key: imported-${{ env.GODOT_VERSION }}-${{ hashFiles('game/assets/**', 'game/shaders/*.glsl*', 'game/*.png*') }}
+        restore-keys: imported-${{ env.GODOT_VERSION }}-
+    - name: Import
+      shell: bash
+      run: |
+        dotnet build game/Weltgleis.csproj
+        "$GODOT" --headless --path game --import
+    # Here and not at the end of the job, so that a later error does not lose the textures.
+    - uses: actions/cache/save@v6
+      if: steps.textures.outputs.cache-hit != 'true'
+      with:
+        path: |
+          game/.godot/imported
+          game/.godot/editor/filesystem_cache*
+        key: ${{ steps.textures.outputs.cache-primary-key }}

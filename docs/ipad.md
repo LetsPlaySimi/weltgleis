@@ -14,6 +14,8 @@ Godot exports C# for iOS only on macOS with Xcode, so the workflow
 
 1. On GitHub: Actions, iPad, "Run workflow". It also runs in pull requests that change the workflow, the export presets or this
    page.
+   The first build takes about one hour, because Godot compresses all textures. GitHub keeps the textures for later builds, and
+   deletes them if no build uses them for 7 days.
 2. Open the finished run. Below "Artifacts" there are, for people who are signed in:
    - `weltgleis-ipad-unsigned`: the app as an `.ipa` file, without a signature.
    - `weltgleis-ipad-xcode-project`: the project, to build and sign it in Xcode.
