@@ -5,29 +5,25 @@ namespace Weltgleis.Core.Tests.Looks;
 
 public class TrainEffectsTests
 {
-    private static TrainEffects Of(TrainSimulation train, int vehicle = 0, bool electrified = true, bool running = true) =>
-        TrainEffects.Of(train.Vehicles[vehicle], train.Speed, electrified, running);
+    private static TrainEffects Of(TrainSimulation train, int vehicle = 0) => TrainEffects.Of(train.Vehicles[vehicle], train.Speed);
 
     [Fact]
-    public void A_parked_train_gives_off_nothing_but_the_smoke_of_its_engine()
+    public void A_parked_train_gives_off_nothing()
     {
         Assert.Equal(default, Of(TestTrains.Train(null, TestTrains.Locomotive, TestTrains.Coach)));
-        var diesel = Of(TestTrains.Train(null, TestTrains.Diesel));
-        Assert.InRange(diesel.Exhaust, 0.01, 0.2);
-        Assert.Equal(diesel with { Exhaust = 0 }, default);
-        Assert.Equal(default, Of(TestTrains.Train(null, TestTrains.Diesel), running: false));
+        Assert.Equal(default, Of(TestTrains.Train(null, TestTrains.Diesel)));
     }
 
     [Fact]
-    public void A_diesel_smokes_more_the_harder_it_works()
+    public void The_load_of_an_engine_follows_the_lever()
     {
         var train = TestTrains.Train(null, TestTrains.Diesel, TestTrains.Coach);
-        var idle = Of(train).Exhaust;
+        Assert.Equal(0, TrainEffects.LoadOf(train.Vehicles[0], train.Speed));
         train.Controls.Reverser = 1;
         train.Controls.CombinedLever = 1;
         train.Advance(20);
-        Assert.True(Of(train).Exhaust > 3 * idle);
-        Assert.Equal(0, Of(train, 1).Exhaust);
+        Assert.InRange(TrainEffects.LoadOf(train.Vehicles[0], train.Speed), 0.3, 1);
+        Assert.Equal(0, TrainEffects.LoadOf(train.Vehicles[1], train.Speed));
     }
 
     [Fact]
@@ -44,15 +40,19 @@ public class TrainEffectsTests
     }
 
     [Fact]
-    public void The_pantograph_sparks_only_under_a_wire_and_with_power()
+    public void Only_electric_vehicles_take_power_from_a_wire_or_give_it_back()
     {
-        var train = TestTrains.Train(null, TestTrains.Locomotive);
+        var train = TestTrains.Train(null, TestTrains.Locomotive, TestTrains.Diesel);
+        train.SetSpeed(25);
+        Assert.Equal(0, TrainEffects.WirePowerOf(train.Vehicles[0], train.Speed));
         train.Controls.Reverser = 1;
         train.Controls.CombinedLever = 1;
-        train.SetSpeed(25);
         train.Advance(8);
-        Assert.True(Of(train).ContactSparks > 0);
-        Assert.Equal(0, Of(train, electrified: false).ContactSparks);
+        Assert.True(TrainEffects.WirePowerOf(train.Vehicles[0], train.Speed) > 1e6);
+        Assert.Equal(0, TrainEffects.WirePowerOf(train.Vehicles[1], train.Speed));
+        train.Controls.CombinedLever = -1;
+        train.Advance(10);
+        Assert.True(TrainEffects.WirePowerOf(train.Vehicles[0], train.Speed) > 1e6);
     }
 
     [Fact]
