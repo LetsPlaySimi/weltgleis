@@ -10,8 +10,9 @@ namespace Weltgleis.Game.Models;
 /// <summary>One level of detail of a model.</summary>
 /// <param name="Far">Metres up to which it is seen.</param>
 /// <param name="ShadowMesh">A simpler mesh that throws the shadow instead.</param>
+/// <param name="OnlyShadow">Whether it is there for the shadow alone, because something else is seen in its place.</param>
 /// <param name="Still">Whether all things of a batch are handed over once and for all, which suits the simplest level.</param>
-internal sealed record LodLevel(Mesh Mesh, float Near, float Far, bool Shadow, bool Still = false, Mesh? ShadowMesh = null);
+internal sealed record LodLevel(Mesh Mesh, float Near, float Far, bool Shadow, bool Still = false, Mesh? ShadowMesh = null, bool OnlyShadow = false);
 
 /// <summary>A model in several levels of detail, from the finest to the simplest.</summary>
 internal sealed class LodModel(params LodLevel[] levels)
@@ -48,7 +49,7 @@ internal sealed class LodModel(params LodLevel[] levels)
             var part = new MeshInstance3D
             {
                 Mesh = level.Mesh,
-                CastShadow = level.Shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
+                CastShadow = level.OnlyShadow ? GeometryInstance3D.ShadowCastingSetting.ShadowsOnly : level.Shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
                 VisibilityRangeBegin = Math.Max(0, level.Near * (1 - LodField.Fade) / LodField.Coarseness - 25),
                 VisibilityRangeEnd = level.Far / LodField.Coarseness + 25,
             };
@@ -191,6 +192,7 @@ internal partial class LodField : Node3D
             AddChild(node);
             return node;
         }
+        if (level.OnlyShadow) return new Moving { Level = level, Nodes = [Node(level.Mesh, GeometryInstance3D.ShadowCastingSetting.ShadowsOnly)] };
         var on = level.Shadow && level.ShadowMesh is null;
         var seen = Node(level.Mesh, on ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off);
         return new Moving

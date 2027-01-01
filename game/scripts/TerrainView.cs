@@ -26,7 +26,10 @@ public partial class TerrainView : Node3D
     private const double Outer = 100, Around = 3000;
     internal const float FarAway = 800;
     private const float Skirt = 12;
-    private const int TilesPerFrame = 3;
+    private const int TilesPerFrame = 1;
+    // Tiles are only kept around the camera, so that a long line needs no more memory than a short one.
+    private const double Kept = 500;       // m beyond the sight after which a tile is thrown away
+    private const double Look = 0.25;      // s between two looks at what is missing
 
     private static readonly Color Water = new(0.14f, 0.22f, 0.25f);
 
@@ -52,8 +55,6 @@ public partial class TerrainView : Node3D
         private volatile Model _model = null!;
         public required Model Model { get => _model; set => _model = value; }
         public required Dictionary<(int, int), Square> Squares { get; init; }
-        /// <summary>Starts to compute what is not needed at once.</summary>
-        public required Action Continue { get; init; }
         public required Computed[] First { get; init; }
 
         public required Shape Surroundings { get; init; }
@@ -118,6 +119,10 @@ public partial class TerrainView : Node3D
 
     private readonly LodField? _field;
     private GrassField? _grass;
+    private readonly HashSet<(int, int)> _making = [];
+    private readonly Dictionary<(int, int), double> _wanted = [];
+    private double _sinceLook = double.MaxValue;
+    private bool _running;
     private readonly Dictionary<(int, int), LodBatch> _trees = [];
 
     /// <param name="field">Draws the trees, unless they have the plain look.</param>
@@ -126,6 +131,11 @@ public partial class TerrainView : Node3D
     /// <summary>Makes the meshes around the start, step by step, and starts on the others.</summary>
     public IEnumerable<double> BuildFirst()
     {
+        WaterMirror.Ground = at =>
+        {
+            var here = ToLocal(at);
+            return (float)_work.Model.Shaper.Ground(here.X, here.Z);
+        };
         if (Graphics.Current.GrassReach > 0) AddChild(_grass = new GrassField());
         AddChild(new MeshInstance3D { Mesh = Mesh(_work.Surroundings, Ground) });
         for (var i = 0; i < _work.First.Length; i++)
@@ -133,22 +143,72 @@ public partial class TerrainView : Node3D
             Show(_work.First[i]);
             yield return (i + 1.0) / _work.First.Length;
         }
-        _work.Continue();
+        _running = true;
     }
 
     public void Stop() => _work.Stop.Cancel();
 
+    public override void _ExitTree() => WaterMirror.Ground = null;
+
     public override void _Process(double delta)
     {
-        for (var i = 0; i < TilesPerFrame && _work.Ready.TryDequeue(out var computed); i++) Show(computed);
+        for (var i = 0; i < TilesPerFrame && _work.Ready.TryDequeue(out var computed); i++)
+        {
+            _making.Remove((computed.Square.Column, computed.Square.Row));
+            Show(computed);
+        }
+        if (!_running || _work.Stop.IsCancellationRequested || (_sinceLook += delta) < Look && _making.Count > 2) return;
+        _sinceLook = 0;
+        if (GetViewport().GetCamera3D() is { } camera) LookAround(ToLocal(camera.GlobalPosition));
+    }
+
+    /// <summary>Metres from the camera within which tiles are made. The camera itself sees 5000 m.</summary>
+    private static double Sight => Math.Clamp(Graphics.Current.ViewDistance, 1500, 5000);
+
+    /// <summary>Makes the nearest tiles that are missing, in the background, and throws away those that are far behind.</summary>
+    private void LookAround(Vector3 eye)
+    {
+        var grid = _work.Model.Grid;
+        double Away((int Column, int Row) t) =>
+            new Vector2((float)(grid.MinX + (t.Column + 0.5) * Tile) - eye.X, (float)(grid.MinZ + (t.Row + 0.5) * Tile) - eye.Z).Length();
+        foreach (var key in _tiles.Keys.Where(k => Away(k) > Sight + Kept).ToList()) Drop(key);
+
+        var free = Math.Max(1, System.Environment.ProcessorCount - 2) * 2 - _making.Count;
+        if (free <= 0 || _work.Ready.Count > 30) return;
+        _wanted.Clear();
+        foreach (var key in _work.Squares.Keys)
+            if (!_tiles.ContainsKey(key) && !_making.Contains(key) && Away(key) is var away && away < Sight) _wanted[key] = away;
+        foreach (var (key, _) in _wanted.OrderBy(w => w.Value).Take(free))
+        {
+            _making.Add(key);
+            var (work, square) = (_work, _work.Squares[key]);
+            _ = Background.Run(() =>
+            {
+                if (work.Stop.IsCancellationRequested) return;
+                try
+                {
+                    work.Ready.Enqueue(Compute(work.Model, square));
+                }
+                catch (Exception e)
+                {
+                    GD.PushError($"Terrain: {e}");
+                }
+            });
+        }
+    }
+
+    private void Drop((int, int) key)
+    {
+        if (_tiles.Remove(key, out var old)) old.QueueFree();
+        if (_trees.Remove(key, out var felled)) _field?.Hide(felled);
+        _grass?.Hide(key);
     }
 
     private void Show(Computed computed)
     {
         var key = (computed.Square.Column, computed.Square.Row);
         if (computed.Version < _newest.GetValueOrDefault(key)) return;
-        if (_tiles.Remove(key, out var old)) old.QueueFree();
-        if (_trees.Remove(key, out var felled)) _field?.Hide(felled);
+        Drop(key);
         if (computed.Grass is { } plot) _grass?.Show(key, plot);
         if (computed.Scenery.Trees is { } trees) _field?.Show(_trees[key] = trees);
         var node = _tiles[key] = new Node3D();
@@ -200,30 +260,14 @@ public partial class TerrainView : Node3D
         var computed = new Computed[first.Count];
         Parallel.For(0, first.Count, i => computed[i] = Compute(model, first[i]));
 
-        // The rest, nearest first. Plain computation only: the meshes are made on the main thread.
-        var (ready, stop) = (new ConcurrentQueue<Computed>(), new CancellationTokenSource());
-        var options = new ParallelOptions
-        {
-            MaxDegreeOfParallelism = Math.Max(1, System.Environment.ProcessorCount - 2),
-            CancellationToken = stop.Token,
-        };
-        Work? work = null;
-        void Continue() => _ = Task.Run(() => Parallel.ForEach(
-                Partitioner.Create(plans.Skip(first.Count), EnumerablePartitionerOptions.NoBuffering), options,
-                square => ready.Enqueue(Compute(work!.Model, square))))
-            .ContinueWith(t =>
-            {
-                if (!stop.IsCancellationRequested) GD.PushError($"Terrain: {t.Exception}");
-            }, TaskContinuationOptions.OnlyOnFaulted);
-        return work = new Work
+        return new Work
         {
             Model = model,
             Squares = plans.ToDictionary(p => (p.Column, p.Row)),
-            Continue = Continue,
             First = computed,
             Surroundings = Surroundings(grid, shaper, planting, tiles),
-            Ready = ready,
-            Stop = stop,
+            Ready = new ConcurrentQueue<Computed>(),
+            Stop = new CancellationTokenSource(),
         };
     }
 

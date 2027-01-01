@@ -12,7 +12,7 @@ internal static class Materials
 
     /// <summary>The layers of the texture stacks. The order is that of the constants in weathering.gdshaderinc.</summary>
     private static readonly string[] Layers =
-        ["ballast", "concrete", "rust", "rust_dark", "asphalt", "wood", "bark_rough", "bark_smooth", "grass", "zinc", "paint"];
+        ["ballast", "concrete", "rust", "rust_dark", "asphalt", "wood", "bark_rough", "bark_smooth", "grass", "zinc", "paint", "turf", "soil", "litter"];
 
     private static Texture2DArray? _colours, _surfaces;
     private static readonly Dictionary<(string, Vector2, string), ShaderMaterial> Made = [];

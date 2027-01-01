@@ -94,6 +94,7 @@ public partial class Drive : Node3D
             _train.Controls.ParkingBrake = true;
         }
         if (Graphics.Current.Particles != EffectQuality.Off) AddChild(_particles = new TrainParticles(_train, _route, _trainView.Places, Graphics.Current.Particles));
+        AddChild(new ResolutionKeeper());
         AddChild(_cameras = new CameraRig(_trainView));
         AddChild(_hud = new Hud(_registry, _train, _route, _signals, new Hud.Actions(
             Map: () => _map.Toggle(),

@@ -94,7 +94,7 @@ public sealed record GraphicsSettings
     public bool HasWildGround => Ground && Realism >= Realism.High;
     /// <summary>Metres around the camera in which blades of grass stand, or 0.</summary>
     [JsonIgnore]
-    public double GrassReach => !Ground || TreeDensity == 0 ? 0 : Realism switch { Realism.High => 45, Realism.Extreme => 90, _ => 0 };
+    public double GrassReach => !Ground || TreeDensity == 0 ? 0 : Realism switch { Realism.High => 45, Realism.Extreme => 70, _ => 0 };
     /// <summary>Windows that lie in the wall with rooms behind them, and houses with chimneys, gutters, dormers and balconies.</summary>
     [JsonIgnore]
     public bool HasDeepHouses => Buildings && Realism >= Realism.High;
@@ -113,6 +113,11 @@ public sealed record GraphicsSettings
     /// <summary>Samples for each pixel: 0, 2, 4 or 8.</summary>
     public int AntiAliasing { get; init; }
     public bool VSync { get; init; } = true;
+    /// <summary>Percent of the pixels of the screen along each side that the world is drawn with, or 0 to take what the graphics card can do. Writing and buttons always have all.</summary>
+    public int Resolution { get; init; }
+    /// <summary>Which list of levels the settings were stored with. Up to 1 the two highest levels were needlessly expensive.</summary>
+    public int Edition { get; init; } = NewestEdition;
+    private const int NewestEdition = 2;
 
     // ---- Newer effects. All of them are off in the levels up to Ultra, which look as they always did.
 
@@ -189,12 +194,12 @@ public sealed record GraphicsSettings
             AntiAliasing = 2,
         },
         GraphicsPreset.High => Detailed with { ModelDetail = ModelDetail.High, AmbientOcclusion = true, AntiAliasing = 4 },
-        GraphicsPreset.Ultra => Detailed with { ModelDetail = ModelDetail.Ultra, ViewDistance = 4000, Shadows = ShadowQuality.High, AmbientOcclusion = true, AntiAliasing = 8 },
+        GraphicsPreset.Ultra => Detailed with { ModelDetail = ModelDetail.Ultra, ViewDistance = 4000, Shadows = ShadowQuality.High, AmbientOcclusion = true, AntiAliasing = 4 },
         _ => Of(GraphicsPreset.Ultra) with
         {
             Relief = true,
             Gloss = true,
-            FineShade = FineShade.Bounce,
+            FineShade = FineShade.Fine,
             Sky = SkyPicture.Sharp,
             SoftShadows = EffectQuality.High,
             Reflections = Reflections.Everything,
@@ -211,7 +216,7 @@ public sealed record GraphicsSettings
         get
         {
             foreach (var preset in Enum.GetValues<GraphicsPreset>())
-                if (Of(preset) with { VSync = VSync, Realism = Realism } == this) return preset;
+                if (Of(preset) with { VSync = VSync, Realism = Realism, Resolution = Resolution } == this) return preset;
             return null;
         }
     }
@@ -235,8 +240,16 @@ public sealed record GraphicsSettings
         var read = JsonSerializer.Deserialize(json, Options.Of<GraphicsSettings>()) ?? throw new JsonException("Empty graphics settings.");
         // Settings from before there was any wear: whoever had chosen the plain look keeps it.
         if (!json.Contains("\"wear\"", StringComparison.Ordinal)) read = read with { Wear = read.AnyDetail };
+        if (!json.Contains("\"edition\"", StringComparison.Ordinal) && read.AntiAliasing == 8)
+        {
+            // Whoever had chosen one of the two highest levels gets what it is now, and not what it was.
+            var now = read with { AntiAliasing = 4, FineShade = read.FineShade == FineShade.Bounce ? FineShade.Fine : read.FineShade };
+            if ((now with { MotionBlur = 0 }).Preset is not null) read = now;
+        }
         return read with
         {
+            Edition = NewestEdition,
+            Resolution = read.Resolution <= 0 ? 0 : Math.Clamp(read.Resolution, 50, 100),
             ViewDistance = Math.Clamp(read.ViewDistance, 500, 6000),
             TreeDensity = Math.Clamp(read.TreeDensity, 0, 100),
             AntiAliasing = read.AntiAliasing switch { >= 8 => 8, >= 4 => 4, >= 2 => 2, _ => 0 },

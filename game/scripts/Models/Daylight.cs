@@ -49,7 +49,7 @@ internal static class Daylight
         sun.ShadowEnabled = settings.Shadows != ShadowQuality.Off;
         // Fewer splits are drawn faster. The more pixels the shadow map has, the further it can reach.
         if (settings.Shadows == ShadowQuality.Low) (sun.DirectionalShadowMode, sun.DirectionalShadowMaxDistance) = (DirectionalLight3D.ShadowMode.Parallel2Splits, 120);
-        if (settings.Shadows == ShadowQuality.High) sun.DirectionalShadowMaxDistance = 350;
+        if (settings.Shadows == ShadowQuality.High) sun.DirectionalShadowMaxDistance = 260;
         AddEffects(settings, environment, sun);
         if (MotionBlur.Of(settings) is { } blur)
         {
@@ -75,9 +75,11 @@ internal static class Daylight
         if (settings.SoftShadowsShown != EffectQuality.Off && settings.Shadows != ShadowQuality.Off)
         {
             // The real sun covers half a degree. Seen through a little haze it is wider, and only then the eye notices the difference.
-            sun.LightAngularDistance = Math.Max(sun.LightAngularDistance, 1.8f);
-            sun.ShadowBlur = 1.2f;
+            // The engine could work out how wide the edge is at every place, but that alone takes as long as all trees.
+            sun.LightAngularDistance = 0;
+            sun.ShadowBlur = 1.8f;
         }
+        else if (settings.HasStrongLight) (sun.LightAngularDistance, sun.ShadowBlur) = (0, 1.2f);
         if (settings.VolumetricLightShown != EffectQuality.Off && Graphics.HasForwardPlus)
         {
             var high = settings.VolumetricLightShown == EffectQuality.High;
@@ -94,7 +96,7 @@ internal static class Daylight
             sun.LightVolumetricFogEnergy = settings.HasStrongLight ? 1.2f : 4;
         }
         if (settings.ReflectionsShown == Reflections.Everything && Graphics.HasForwardPlus)
-            (environment.SsrEnabled, environment.SsrMaxSteps, environment.SsrFadeIn, environment.SsrFadeOut, environment.SsrDepthTolerance) = (true, 64, 0.15f, 2, 0.3f);
+            (environment.SsrEnabled, environment.SsrMaxSteps, environment.SsrFadeIn, environment.SsrFadeOut, environment.SsrDepthTolerance) = (true, 40, 0.15f, 2, 0.3f);
         if (settings.Colours != ColourLook.Neutral)
             (environment.AdjustmentEnabled, environment.AdjustmentColorCorrection) = (true, Cube(settings.Colours));
     }

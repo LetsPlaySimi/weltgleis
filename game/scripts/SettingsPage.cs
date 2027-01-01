@@ -77,6 +77,7 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         Choice(effort, "Shadows", Enum.GetValues<ShadowQuality>(), q => q.ToString(), s => s.Shadows, (s, v) => s with { Shadows = v });
         Switch(effort, "Soft shade in corners", s => s.AmbientOcclusion, (s, on) => s with { AmbientOcclusion = on });
         Choice(effort, "Smooth edges", [0, 2, 4, 8], n => n == 0 ? "Off" : $"{n}x", s => s.AntiAliasing, (s, v) => s with { AntiAliasing = v });
+        Choice(effort, "Resolution of the world", [0, 50, 67, 77, 100], p => p == 0 ? "Automatic" : $"{p} %", s => s.Resolution, (s, v) => s with { Resolution = v });
         Switch(effort, "Wait for the screen (VSync)", s => s.VSync, (s, on) => s with { VSync = on });
 
         var head = new VBoxContainer();

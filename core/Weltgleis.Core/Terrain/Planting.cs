@@ -228,7 +228,9 @@ public sealed class Planting
     public bool HasGrass(double x, double z)
     {
         var place = new Point(x, z);
-        if (Around(_track, place, GrassClearance + 2).Any(p => (p - place).Length < GrassClearance)) return false;
+        // It creeps into the edge of the ballast, here more and there less.
+        var clearance = GrassClearance - 0.45 * (0.5 + 0.5 * Math.Sin(x * 0.9 + 2 * Math.Sin(z * 0.37)) * Math.Sin(z * 1.1 + 2 * Math.Sin(x * 0.29)));
+        if (Around(_track, place, GrassClearance + 2).Any(p => (p - place).Length < clearance)) return false;
         // Trees keep away from the edge of a road, grass does not.
         if (Around(_roads, place, 20).Any(r => (r.At - place).Length < r.Reach - RoadClearance + 0.3)) return false;
         return !Around(_buildings, place, Bucket).Any(b => Covers(b, place, 0.15));

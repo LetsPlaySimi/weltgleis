@@ -13,7 +13,7 @@ global uniform vec4 lod_eye;
 uniform vec2 lod_band = vec2(0.0);
 
 // The layers of the texture stacks, in the order of Materials.cs.
-const int BALLAST = 0, CONCRETE = 1, RUST = 2, RUST_DARK = 3, ASPHALT = 4, WOOD = 5, BARK_ROUGH = 6, BARK_SMOOTH = 7, GRASS = 8, ZINC = 9, PAINT = 10;
+const int BALLAST = 0, CONCRETE = 1, RUST = 2, RUST_DARK = 3, ASPHALT = 4, WOOD = 5, BARK_ROUGH = 6, BARK_SMOOTH = 7, GRASS = 8, ZINC = 9, PAINT = 10, TURF = 11, SOIL = 12, LITTER = 13;
 
 const vec3 SOOT = vec3(0.035, 0.031, 0.027);
 const vec3 BRAKE_DUST = vec3(0.115, 0.058, 0.032);
@@ -84,12 +84,65 @@ vec3 bend(vec3 normal, vec3 position, vec2 uv, vec2 slope) {
 	return normalize(normal + (t * slope.x + b * slope.y) * scale);
 }
 
-// A meadow is not one colour: lush places, dry ones, and where little grows. PLACE is in metres on the globe.
-vec3 meadow_patches(vec2 place) {
-	float large = textureLod(noise, place / 210.0, 2.0).r, middle = textureLod(noise, place / 47.0 + 0.3, 1.0).g, small = textureLod(noise, place / 13.0 + 0.7, 1.0).r;
-	float lush = smoothstep(0.2, 0.8, 0.45 * large + 0.35 * middle + 0.2 * small);
-	return mix(vec3(1.42, 1.14, 0.74), vec3(0.66, 0.88, 0.62), lush) * (0.82 + 0.36 * small);
+#ifdef WILD
+// What the ground is like at a place, for the landscape and for the grass on it, so that both agree.
+struct Wild {
+	vec3 colour; // on average
+	float grows; // how much of it is covered with plants
+	float field; // 1 on a field
+	float wood;  // 1 below trees
+	float high;  // how high the plants are, compared with what usually grows there
+	vec2 rows;   // across and along the rows of a field, in metres
+};
+
+float chance_of(vec2 p) {
+	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
+
+// BASE is the linear colour that the map gives the ground, see SceneryMesh.cs, and PLACE is in metres on the globe.
+Wild wild_ground(vec3 base, vec2 place) {
+	Wild w;
+	// The colours of the map tell fields, woods and bare places apart.
+	w.field = smoothstep(0.105, 0.14, base.r) * smoothstep(2.9, 3.4, base.r / max(base.b, 0.001));
+	w.wood = smoothstep(0.062, 0.042, base.g);
+	float green = smoothstep(-0.012, 0.025, base.g - base.r);
+	// Brown that is no field is a bank: something grows there all the same.
+	float bank = (1.0 - w.field) * (1.0 - green) * smoothstep(2.0, 2.7, base.r / max(base.b, 0.001)) * smoothstep(0.3, 0.2, base.r);
+	float large = textureLod(noise, place / 210.0, 2.0).r, middle = textureLod(noise, place / 47.0 + 0.3, 1.0).g, small = textureLod(noise, place / 13.0 + 0.7, 1.0).r;
+	float lush = smoothstep(0.25, 0.75, 0.45 * large + 0.35 * middle + 0.2 * small);
+	vec3 meadow = mix(vec3(0.085, 0.1, 0.031), vec3(0.04, 0.074, 0.017), lush) * (0.8 + 0.4 * small);
+	w.grows = max(green, 0.85 * bank);
+	w.colour = mix(base, mix(meadow, meadow * base / vec3(0.047, 0.107, 0.022), 0.45 * green), w.grows);
+	w.colour = mix(w.colour, vec3(0.05, 0.04, 0.02) * (0.7 + 0.6 * small), 0.75 * w.wood);
+	w.high = 0.6 + 0.9 * smoothstep(0.3, 0.8, middle * 0.6 + small * 0.4);
+	w.rows = vec2(0.0);
+	if (w.field > 0.0) {
+		// Every field has a crop of its own. The fields are long strips that do not end side by side. The shares are estimates for summer.
+		vec2 turned = vec2(0.94 * place.x + 0.34 * place.y, 0.94 * place.y - 0.34 * place.x);
+		const vec2 SIZE = vec2(135.0, 340.0);
+		float strip = floor(turned.x / SIZE.x);
+		float end = turned.y / SIZE.y + chance_of(vec2(strip, 3.0));
+		float crop = chance_of(vec2(strip, floor(end)));
+		vec2 inside = vec2(fract(turned.x / SIZE.x), fract(end)) * SIZE;
+		vec2 to_edge = min(inside, SIZE - inside);
+		vec3 colour = vec3(0.235, 0.165, 0.062); // ripe grain
+		float high = 1.0;
+		if (crop < 0.2) { colour = vec3(0.046, 0.082, 0.015); high = 1.35; }       // maize
+		else if (crop < 0.36) { colour = vec3(0.17, 0.13, 0.064); high = 0.3; }    // stubble
+		else if (crop < 0.54) { colour = vec3(0.04, 0.078, 0.018); high = 0.55; }  // beet and potatoes
+		else if (crop < 0.66) { colour = vec3(0.092, 0.064, 0.04); high = 0.0; }   // ploughed
+		else if (crop < 0.8) { colour = vec3(0.062, 0.104, 0.024); high = 0.7; }   // clover and grass
+		colour *= 0.82 + 0.36 * mix(middle, small, 0.4);
+		// A strip of grass lies between two of them.
+		float margin = smoothstep(2.2, 1.2, min(to_edge.x, to_edge.y) + small);
+		w.colour = mix(w.colour, mix(colour, meadow, margin), w.field);
+		w.high = mix(w.high, mix(high, 0.7, margin), w.field);
+		w.grows = mix(w.grows, high > 0.0 ? 0.9 : margin, w.field);
+		w.rows = turned;
+	}
+	return w;
+}
+#endif
 
 // ---- For the newer effects. Materials.cs puts a #define in front of a shader for each of them that is switched on.
 

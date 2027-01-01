@@ -337,13 +337,21 @@ internal static class TreeModel
         if (!Ready.TryRemove(row, out var made)) made = Make(row);
         var levels = new List<LodLevel>();
         var first = Graphics.SkipsFinest ? 1 : 0;
+        // The picture was taken of the finest tree. Once its details are as small as a pixel it looks better than a tree of few large
+        // leaves, and costs next to nothing. Only the shadow still comes from a model.
+        var early = Graphics.Current.HasWildGround && ResourceLoader.Exists(Folder + "far.png");
         for (var level = first; level < 3; level++)
         {
             var (near, far) = (level == first ? 0 : species.Bands[level - 1], species.Bands[level]);
+            if (early && level == 2)
+            {
+                levels.Add(new(ToMesh(species, made.Levels[level], near, far), near, far, true, OnlyShadow: true));
+                continue;
+            }
             // The shadow comes from the next simpler tree, because nobody can count its leaves.
             levels.Add(new(ToMesh(species, made.Levels[level], near, far), near, far, true, ShadowMesh: level < 2 ? ToMesh(species, made.Levels[level + 1], near, far) : null));
         }
-        if (ResourceLoader.Exists(Folder + "far.png")) levels.Add(FarLevel(species.Bands[2], Graphics.Last(Graphics.Seen(species.Seen))));
+        if (ResourceLoader.Exists(Folder + "far.png")) levels.Add(FarLevel(species.Bands[early ? 1 : 2], Graphics.Last(Graphics.Seen(species.Seen))));
         return new LodModel([.. levels]);
     }
 

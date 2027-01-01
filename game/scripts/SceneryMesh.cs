@@ -42,6 +42,7 @@ internal static class SceneryMesh
     /// <param name="far">Seen from so far away that a wood is a green area, because its trees are not drawn.</param>
     public static Color GroundColour(Planting planting, double x, double z, Vector3 normal, bool far)
     {
+        var wild = Graphics.Current.HasWildGround;
         var bare = Mathf.Clamp((1 - normal.Y) * 8, 0, 1);
         const double cell = 10;
         var (fx, fz) = (x / cell - 0.5, z / cell - 0.5);
@@ -50,7 +51,11 @@ internal static class SceneryMesh
         {
             var cover = planting.CoverAt((column + 0.5) * cell, (row + 0.5) * cell);
             var wood = cover is LandCover.BroadleafForest or LandCover.MixedForest or LandCover.ConiferForest or LandCover.Scrub;
-            return far && wood ? Treetops : ColourOf(cover).Lerp(Earth, bare);
+            if (far && wood) return Treetops;
+            if (!wild) return ColourOf(cover).Lerp(Earth, bare);
+            // In reality banks are overgrown, and so is what is left over between the tracks and around works.
+            var colour = cover is LandCover.Works ? ColourOf(cover).Lerp(ColourOf(LandCover.Unknown), 0.6f) : ColourOf(cover);
+            return wood || cover is LandCover.Sand or LandCover.Rock ? colour : colour.Lerp(ColourOf(LandCover.Unknown), bare);
         }
         var (tx, tz) = ((float)(fx - i), (float)(fz - j));
         return At(i, j).Lerp(At(i + 1, j), tx).Lerp(At(i, j + 1).Lerp(At(i + 1, j + 1), tx), tz);
