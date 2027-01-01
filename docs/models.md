@@ -176,7 +176,7 @@ same as before there were any. *Cinematic* is Ultra with all of them but motion 
 | Soft shadows | sharp at the foot of a mast, softer the further the shadow falls | a wider sun and the better filters of the engine |
 | Reflections | water mirrors what stands around it; or everything smooth does | a second camera below the water (`WaterMirror`); screen space reflections for the rest |
 | Light through leaves and grass | crowns and meadows glow against the sun | a light function in the shaders, `TRANSLUCENT` |
-| Smoke, dust and sparks | exhaust, brake dust, sparks at wheels and wire, what the wake whirls up | `TrainEffects` in the core says how much, `TrainParticles` draws it |
+| Smoke, dust and sparks | soot while a diesel engine starts and hot air above it after that, brake dust, sparks at wheels and wire, what the wake whirls up | `TrainEffects`, `EngineExhaust` and `PantographArcs` in the core say how much, `TrainParticles` and `HeatHaze` draw it |
 | Rays of light and haze | the sun draws rays between trees and under roofs | volumetric fog of the engine |
 | Motion blur | above 120 km/h the landscape is blurred a little, never the train | a compositor effect (`MotionBlur`) that only knows the speed of the train; `Shutter` in the core says how far. Off in every level |
 | Colours | looks for the finished picture | a cube of colours made by `ColourGrade` in the core |
@@ -205,8 +205,9 @@ differed by 0.2 ms, by the lake by 0.5 ms. The number in brackets is most likely
 | Colours | 0 | 0.1 | 0 | 0 |
 
 Motion blur costs 0.9 ms in the cab and 1.6 ms beside the train at 160 km/h, and nothing up to 120 km/h.
-Smoke, dust and sparks cost 0.2 ms (few) to 0.5 ms (many), measured beside a diesel locomotive at full power. The mirror also works while
-houses hide the water, since only the direction and the distance decide.
+Smoke, dust and sparks cost 0.2 ms (few) to 0.5 ms (many), measured beside a diesel locomotive at full power while it still smoked all the
+time. The hot air above it costs 0.4 ms while it is in the picture, and nothing otherwise. The mirror also works while houses hide the
+water, since only the direction and the distance decide.
 
 The levels in ms, and the most video memory at any of these places:
 
@@ -236,7 +237,17 @@ Why it is done like this:
   the box around each vehicle and left as they are. It runs before glass, writing and smoke are drawn, so these stay sharp as well.
   The motion vectors are no use here: when a node is removed, as happens with scenery all the time, the engine updates everything that has
   moved at once, and in the next picture it takes the train for something that stands still. Then the whole cab was smeared for a moment.
-- No model says yet where its exhaust is, so smoke leaves in the middle of the roof. The pantograph is found by its height.
+- **Arcs at the wire** are rare, as in reality. On a line for 250 km/h about 6 of at least 10 ms were measured on 120 km, so one in five minutes
+  (source in `PantographArcs`). With less speed or current there are fewer: about one in four minutes for a locomotive at full power and 200 km/h,
+  one in half an hour for a train that keeps 140 km/h, none while it coasts or stands. They are weak flickers of one or two pictures. A bright one
+  burns only where the wire ends while the motors still work. A second pantograph has twice as many, which is an estimate. Frost, which makes by far
+  the most in reality, needs weather first, and raising and lowering needs a pantograph that the driver can move.
+- **Diesel exhaust**: modern engines do not smoke. `EngineExhaust` gives one puff of soot for a second when the key starts the engines, which is gone
+  after about three seconds, and a faint hint when the power jumps. Otherwise the air above the exhaust only shimmers: more at full power than at idle,
+  less the faster the train runs, because the wind mixes it with cold air, and nothing from 120 km/h on. `haze.gdshader` is one card that shifts the picture behind it by a
+  few pixels. It never takes up what stands in front of it, is not shown from the cab, fades until 140 m and needs Forward+. It is drawn before the
+  other transparent things, because the picture that it reads has no wires and no glass in it yet; they would vanish behind it otherwise.
+- No model says yet where its exhaust is, so smoke and hot air leave in the middle of the roof. The pantograph is found by its height.
 
 Reflections, rays of light, reflected light and motion blur need the renderer Forward+. Elsewhere the game leaves them out; tried with
 the renderer "Mobile", where Cinematic runs without them. With the renderer "Compatibility" Ultra crashes,

@@ -189,7 +189,8 @@ public partial class Drive : Node3D
         UpdateSignals();
         _api?.Pump();
         _trainView.Update(delta);
-        _particles?.Update();
+        // A puff must not be over before a stalled frame has ended.
+        _particles?.Update(Math.Min(delta, 0.1), _cameras.InCab);
         _origin.Follow(_trainView.LeadBody.Position);
         _cameras.Update(delta);
         _hud.Update();
