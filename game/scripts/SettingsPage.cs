@@ -117,7 +117,9 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         _ when !settings.Light => "Needs \"Sky and light\".",
         Realism.Off => "Comes on top of every level. Off is the game as it was before.",
         Realism.Light => "A strong sun, dark shade and full colours. Costs nothing.",
-        _ => "",
+        Realism.Medium => "Light, and shiny paint, fine shade, and shadows of sleepers and stones. About 3 ms.",
+        Realism.High => "Medium, and deep ballast, blades of grass, humps in the ground, houses with rooms and chimneys, and dents in old trains. About 5 ms.",
+        _ => "High, and twice as much grass, reflections, soft shadows and rays of light. About 11 ms: only for fast graphics cards.",
     };
 
     public override void Open() => Update();

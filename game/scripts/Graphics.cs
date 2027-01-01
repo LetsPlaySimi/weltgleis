@@ -30,7 +30,7 @@ internal static class Graphics
     public static bool HasForwardPlus => RenderingServer.GetCurrentRenderingMethod() == "forward_plus";
 
     /// <summary>Whether water shows a mirrored picture of what stands around it.</summary>
-    public static bool MirrorsWater => Current.Reflections != Reflections.Off && HasForwardPlus;
+    public static bool MirrorsWater => Current.ReflectionsShown != Reflections.Off && HasForwardPlus;
 
     private static GraphicsSettings Load()
     {
@@ -103,7 +103,7 @@ internal static class Graphics
         RenderingServer.DirectionalShadowAtlasSetSize(settings.Shadows switch { ShadowQuality.Low => 2048, ShadowQuality.High => 8192, _ => 4096 }, true);
         // The full quality costs more than all trees together, and the difference can hardly be seen.
         var fine = settings.Shadows == ShadowQuality.High;
-        if (settings.FineShade != FineShade.Off)
+        if (settings.ShadeInCorners != FineShade.Off)
         {
             // Half the pixels are enough for the light that surfaces throw at each other, but not for the narrow gaps.
             RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.High, false, 0.5f, 2, 100, 400);
@@ -111,7 +111,7 @@ internal static class Graphics
         }
         else RenderingServer.EnvironmentSetSsaoQuality(fine ? RenderingServer.EnvironmentSsaoQuality.Medium : RenderingServer.EnvironmentSsaoQuality.Low, true, 0.5f, fine ? 2 : 1, 60, 200);
         // Without the newer effects these are the values with which the engine starts.
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(settings.SoftShadows switch
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(settings.SoftShadowsShown switch
         {
             EffectQuality.High => RenderingServer.ShadowQuality.SoftUltra,
             EffectQuality.Low => RenderingServer.ShadowQuality.SoftMedium,

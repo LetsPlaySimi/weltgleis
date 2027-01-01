@@ -63,6 +63,41 @@ public sealed record GraphicsSettings
     /// <summary>A strong sun, dark shade and full colours.</summary>
     [JsonIgnore]
     public bool HasStrongLight => Light && Realism >= Realism.Light;
+    [JsonIgnore]
+    public bool HasRelief => Relief || Realism >= Realism.Medium;
+    [JsonIgnore]
+    public bool HasGloss => Gloss || Realism >= Realism.Medium;
+    [JsonIgnore]
+    public bool HasTranslucency => Translucency || Realism >= Realism.Medium;
+    [JsonIgnore]
+    public FineShade ShadeInCorners => Realism >= Realism.Medium && FineShade == FineShade.Off ? FineShade.Fine : FineShade;
+    [JsonIgnore]
+    public Reflections ReflectionsShown => Realism == Realism.Extreme ? Reflections.Everything : Reflections;
+    [JsonIgnore]
+    public EffectQuality SoftShadowsShown => Realism == Realism.Extreme ? EffectQuality.High : SoftShadows;
+    [JsonIgnore]
+    public EffectQuality VolumetricLightShown => Realism == Realism.Extreme && VolumetricLight == EffectQuality.Off ? EffectQuality.Low : VolumetricLight;
+    /// <summary>Clean paint of a vehicle mirrors the sky.</summary>
+    [JsonIgnore]
+    public bool HasShinyPaint => Realism >= Realism.Medium;
+    /// <summary>The sides of old vehicles are not perfectly even, see <see cref="SheetMetal"/>.</summary>
+    [JsonIgnore]
+    public bool HasUnevenMetal => Wear && Realism >= Realism.High;
+    /// <summary>Sleepers and loose stones throw shadows.</summary>
+    [JsonIgnore]
+    public bool HasTrackShadows => Track && Realism >= Realism.Medium;
+    /// <summary>Ballast of stones that lie in front of each other, and more loose ones on it.</summary>
+    [JsonIgnore]
+    public bool HasDeepBallast => Track && Realism >= Realism.High;
+    /// <summary>Ground with humps, lush and dry places and bare earth instead of one even green.</summary>
+    [JsonIgnore]
+    public bool HasWildGround => Ground && Realism >= Realism.High;
+    /// <summary>Metres around the camera in which blades of grass stand, or 0.</summary>
+    [JsonIgnore]
+    public double GrassReach => !Ground || TreeDensity == 0 ? 0 : Realism switch { Realism.High => 45, Realism.Extreme => 90, _ => 0 };
+    /// <summary>Windows that lie in the wall with rooms behind them, and houses with chimneys, gutters, dormers and balconies.</summary>
+    [JsonIgnore]
+    public bool HasDeepHouses => Buildings && Realism >= Realism.High;
 
     // ---- How much effort
 

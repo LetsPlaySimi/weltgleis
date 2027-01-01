@@ -84,6 +84,13 @@ vec3 bend(vec3 normal, vec3 position, vec2 uv, vec2 slope) {
 	return normalize(normal + (t * slope.x + b * slope.y) * scale);
 }
 
+// A meadow is not one colour: lush places, dry ones, and where little grows. PLACE is in metres on the globe.
+vec3 meadow_patches(vec2 place) {
+	float large = textureLod(noise, place / 210.0, 2.0).r, middle = textureLod(noise, place / 47.0 + 0.3, 1.0).g, small = textureLod(noise, place / 13.0 + 0.7, 1.0).r;
+	float lush = smoothstep(0.2, 0.8, 0.45 * large + 0.35 * middle + 0.2 * small);
+	return mix(vec3(1.42, 1.14, 0.74), vec3(0.66, 0.88, 0.62), lush) * (0.82 + 0.36 * small);
+}
+
 // ---- For the newer effects. Materials.cs puts a #define in front of a shader for each of them that is switched on.
 
 #ifdef TRANSLUCENT

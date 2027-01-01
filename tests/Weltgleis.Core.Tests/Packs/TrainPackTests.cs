@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Trains;
@@ -263,6 +264,7 @@ public sealed class TrainPackTests : IDisposable
     {
         Assert.Equal(new(0.4, 1), VehicleInfo.FromJson("""{"format":1,"id":"a","name":"A","kind":"wagon","authors":[],"license":""}""").UsualWear);
         Assert.Equal(new(0, 0.2), VehicleInfo.FromJson("""{"format":1,"id":"a","name":"A","kind":"wagon","authors":[],"license":"","wear":{"from":0,"to":0.2}}""").UsualWear);
+        Assert.Equal(BodyShell.Ribbed, VehicleInfo.FromJson("""{"format":1,"id":"a","name":"A","kind":"wagon","authors":[],"license":"","shell":"ribbed"}""").Shell);
 
         Vehicle("loco", liveries: "red");
         Assert.Empty(TrainChecker.Check(Path.Combine(Source, "loco")));
@@ -270,7 +272,7 @@ public sealed class TrainPackTests : IDisposable
         Write("loco/liveries/red/livery.json", livery);
         Assert.Empty(TrainChecker.Check(Path.Combine(Source, "loco")));
         Write("loco/liveries/red/livery.json", livery.Replace("0.3", "1.3"));
-        Assert.Contains("wear goes from 0", Assert.Single(TrainChecker.Check(Path.Combine(Source, "loco"))));
+        Assert.Contains("wear and age go from 0", Assert.Single(TrainChecker.Check(Path.Combine(Source, "loco"))));
     }
 
     [Fact]

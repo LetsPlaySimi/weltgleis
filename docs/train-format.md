@@ -96,11 +96,22 @@ Each time the game picks a state between the two. A locomotive for passenger tra
 `wear` in `vehicle.json` holds for all liveries that do not say it themselves. Without either it is 0.1 to 0.6 for locomotives, 0.1 to 0.5
 for coaches and 0.4 to 1 for wagons.
 
+With *Realism* on High the sides of old vehicles are slightly uneven, as thin sheets between posts are after some decades. It starts at an age of
+about 0.5. The age is as high as the wear unless `vehicle.json` says something else, for vehicles that are old but washed:
+
+```json
+"age": { "from": 0.6, "to": 0.9 },
+"shell": "steel"
+```
+
+`shell` says what the sides are made of: `steel` (flat sheets, if left out), `ribbed` (steel with grooves, which hardly bends) or `aluminium`
+(profiles, which only get a few dents). Only faces with the material `paint` shine and are uneven, so use that name for the outside.
+
 The game finds out by itself where the walls, the roof and the floor of a model are (`VehicleForm.cs`). For that it only needs the right size
 and place, and normals that point outwards. The faces of the buffers have to lie at the length that `physics.json` gives, 1.75 m apart and about
 1.06 m above the rails. Transparent materials count as windows.
 
-`-- --wear 0.8` starts the game with all vehicles in one state, to look at a new model. Players can switch dirt and wear off in the settings.
+`-- --wear 0.8` starts the game with all vehicles in one state, to look at a new model, and `--age 0.8` with all of that age. Players can switch dirt and wear off in the settings.
 
 ## Signs
 
