@@ -98,7 +98,7 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         Choice(second, "Rays of light and haze", Enum.GetValues<EffectQuality>(), v => v.ToString(), s => s.VolumetricLight, (s, v) => s with { VolumetricLight = v },
             "The sun draws rays between trees and under roofs. Low 0.5 ms, high 1 to 1.5 ms.");
         Choice(second, "Motion blur", [0, 25, 50, 75, 100], p => p == 0 ? "Off" : $"{p} %", s => s.MotionBlur, (s, v) => s with { MotionBlur = v },
-            "What passes by quickly is blurred, looking around hardly at all. The cab and the displays stay sharp. 2 ms.");
+            "Above 120 km/h the landscape is blurred a little. The train and the cab stay sharp.");
         Choice(second, "Colours", Enum.GetValues<ColourLook>(), v => v.ToString(), s => s.Colours, (s, v) => s with { Colours = v },
             "Neutral is the picture as it always was. Costs nothing that can be measured.");
     }

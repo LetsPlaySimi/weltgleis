@@ -47,6 +47,13 @@ public class GraphicsSettingsTests
         Assert.Equal(GraphicsPreset.Ultra, GraphicsSettings.Of(GraphicsPreset.Cinematic).WithoutEffects().Preset);
     }
 
+    [Fact]
+    public void No_level_has_motion_blur_but_a_chosen_one_is_kept()
+    {
+        foreach (var preset in Presets) Assert.Equal(0, GraphicsSettings.Of(preset).MotionBlur);
+        Assert.Equal(25, GraphicsSettings.FromJson((GraphicsSettings.Of(GraphicsPreset.High) with { MotionBlur = 25 }).ToJson()).MotionBlur);
+    }
+
     // As the version before the newer effects wrote it.
     private const string OldFile = """
         {

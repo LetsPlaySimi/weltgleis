@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Weltgleis.Core.Looks;
 
-/// <summary>The levels that the player can choose from. Simple is the plain look without textures, Cinematic is Ultra with all newer effects.</summary>
+/// <summary>The levels that the player can choose from. Simple is the plain look without textures, Cinematic is Ultra with all newer effects but motion blur.</summary>
 public enum GraphicsPreset { Simple, Low, Medium, High, Ultra, Cinematic }
 
 /// <summary>How far away the detailed models are used.</summary>
@@ -81,7 +81,7 @@ public sealed record GraphicsSettings
     public EffectQuality Particles { get; init; }
     /// <summary>Haze in which the sun draws rays.</summary>
     public EffectQuality VolumetricLight { get; init; }
-    /// <summary>How strongly motion blurs the picture, in percent. 0 is off. See <see cref="Shutter"/>.</summary>
+    /// <summary>How strongly the landscape is blurred when the train is fast, in percent. 0 is off, as in every level. See <see cref="Shutter"/>.</summary>
     public int MotionBlur { get; init; }
     public ColourLook Colours { get; init; }
 
@@ -151,7 +151,6 @@ public sealed record GraphicsSettings
             Translucency = true,
             Particles = EffectQuality.High,
             VolumetricLight = EffectQuality.High,
-            MotionBlur = 50,
         },
     };
 

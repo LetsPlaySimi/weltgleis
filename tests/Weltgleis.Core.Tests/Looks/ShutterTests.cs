@@ -4,42 +4,43 @@ namespace Weltgleis.Core.Tests.Looks;
 
 public class ShutterTests
 {
+    private const double Width = 1920;
+
     [Theory]
-    [InlineData(25)]
-    [InlineData(50)]
+    [InlineData(0)]
     [InlineData(100)]
-    public void The_blur_does_not_depend_on_the_number_of_pictures(int percent)
+    [InlineData(120)]
+    [InlineData(-120)]
+    public void Up_to_120_km_per_hour_there_is_no_blur(double speed) => Assert.False(Shutter.Of(100, speed / 3.6).IsOpen);
+
+    [Theory]
+    [InlineData(121)]
+    [InlineData(160)]
+    [InlineData(-160)]
+    public void Above_there_is_some(double speed) => Assert.True(Shutter.Of(25, speed / 3.6).IsOpen);
+
+    [Fact]
+    public void It_sets_in_gently()
     {
-        const double speed = 0.8; // widths of the picture for each second
-        double Way(double pictures) => speed / pictures * Shutter.Of(percent).Share(1 / pictures);
-        Assert.Equal(Way(30), Way(100), 9);
-        Assert.Equal(speed * Shutter.Of(percent).Exposure, Way(30), 9);
+        Assert.InRange(Shutter.Of(100, 121 / 3.6).Longest * Width, 0, 0.2);
+        Assert.InRange(Shutter.Of(100, 130 / 3.6).Longest * Width, 0.5, 2);
     }
 
     [Fact]
-    public void Every_step_blurs_more_and_has_a_wider_limit()
+    public void Faster_and_a_higher_setting_blur_more_but_never_much()
     {
-        var steps = new[] { 25, 50, 75, 100 }.Select(Shutter.Of).ToArray();
-        foreach (var (less, more) in steps.Zip(steps.Skip(1)))
-        {
-            Assert.True(more.Exposure > less.Exposure);
-            Assert.True(more.Longest > less.Longest);
-            Assert.True(more.LongestTurn > less.LongestTurn);
-        }
+        var bySpeed = new[] { 120, 130, 160, 200 }.Select(v => Shutter.Of(100, v / 3.6)).ToArray();
+        var bySetting = new[] { 0, 25, 50, 75, 100 }.Select(p => Shutter.Of(p, 160 / 3.6)).ToArray();
+        foreach (var row in new[] { bySpeed, bySetting })
+            foreach (var (less, more) in row.Zip(row.Skip(1)))
+            {
+                Assert.True(more.Way > less.Way);
+                Assert.True(more.Longest > less.Longest);
+            }
+        // The first version allowed 22 pixels at 25 %.
+        Assert.InRange(Shutter.Of(100, 300 / 3.6).Longest * Width, 1, 10);
     }
 
     [Fact]
-    public void Looking_around_at_a_quarter_blurs_no_more_than_a_few_pixels()
-    {
-        const double width = 1920;
-        Assert.InRange(Shutter.Of(25).LongestTurn * width, 1, 6);
-    }
-
-    [Fact]
-    public void Off_blurs_nothing_and_a_stalled_picture_not_much()
-    {
-        Assert.Equal(0, Shutter.Of(0).Share(0.016));
-        Assert.True(Shutter.Of(100).Share(5) <= Shutter.Of(100).Share(0.1));
-        Assert.True(double.IsFinite(Shutter.Of(100).Share(0)));
-    }
+    public void Off_is_off() => Assert.False(Shutter.Of(0, 200 / 3.6).IsOpen);
 }

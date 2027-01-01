@@ -40,7 +40,6 @@ internal static class Daylight
         {
             world.Compositor = new Compositor { CompositorEffects = [blur] };
             world.TreeExiting += blur.Release;
-            world.AddChild(blur.Clock());
         }
         parent.AddChild(sun);
         sun.LookAtFromPosition(towards, Vector3.Zero);

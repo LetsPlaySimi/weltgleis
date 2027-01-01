@@ -1,35 +1,30 @@
 namespace Weltgleis.Core.Looks;
 
 /// <summary>
-/// How far motion blurs the picture, like the shutter of a camera that stays open for a certain time. It depends on this time and not on
-/// how many pictures the computer draws, so that a slow computer does not blur more than a fast one. All numbers are chosen by eye.
+/// How far the landscape is blurred by the speed of the train, like the picture of a camera on board whose shutter stays open for a moment.
+/// Only the speed counts, and neither how many pictures the computer draws nor what the player does to the view. All numbers are chosen
+/// by eye, and low on purpose: it should be felt more than seen.
 /// </summary>
-/// <param name="Exposure">Seconds for which the shutter is open. What passes by is blurred along the way that it takes in this time.</param>
-/// <param name="Longest">The longest such way, as a share of the width of the picture.</param>
-/// <param name="LongestTurn">The same for the part that comes from the player who looks around.</param>
-public readonly record struct Shutter(double Exposure, double Longest, double LongestTurn)
+/// <param name="Way">Metres that the landscape passes by while the shutter is open.</param>
+/// <param name="Longest">The longest way on the screen, as a share of its width, however close something is.</param>
+public readonly record struct Shutter(double Way, double Longest)
 {
-    // Full strength is about what a film camera does: 1/48 s, half of the time of one picture.
-    private const double FullExposure = 1 / 48.0;
-    private const double FullLongest = 0.045, FullLongestTurn = 0.01;
+    /// <summary>m/s. Up to this speed there is no blur at all (120 km/h).</summary>
+    public const double From = 120 / 3.6;
+    /// <summary>m/s. From this speed on it is as strong as the setting allows (200 km/h).</summary>
+    public const double Full = 200 / 3.6;
 
-    /// <summary>
-    /// How much of the motion counts that comes from the player who looks around. Whoever turns the view wants to see where it goes, and a
-    /// hand turns it much faster than anything passes by.
-    /// </summary>
-    public const double Turning = 0.15;
+    private const double FullTime = 1 / 800.0; // s
+    private const double FullLongest = 0.005;
 
-    // s. After a longer pause there is no telling how anything moved in between, and shorter ones only make the numbers large.
-    private const double ShortestPicture = 0.001, LongestPicture = 0.1;
+    /// <summary>Whether there is anything to blur.</summary>
+    public bool IsOpen => Way > 0;
 
     /// <param name="percent">The setting of the player, from 0 to 100.</param>
-    public static Shutter Of(int percent)
+    /// <param name="speed">Of the train in m/s, forwards or backwards.</param>
+    public static Shutter Of(int percent, double speed)
     {
-        var share = Math.Clamp(percent, 0, 100) / 100.0;
-        return new(share * FullExposure, share * FullLongest, share * FullLongestTurn);
+        var share = Math.Clamp(percent, 0, 100) / 100.0 * Math.Clamp((Math.Abs(speed) - From) / (Full - From), 0, 1);
+        return new(share * FullTime * Math.Abs(speed), share * FullLongest);
     }
-
-    /// <summary>What the way since the last picture has to be multiplied by.</summary>
-    /// <param name="picture">Seconds since the last picture.</param>
-    public double Share(double picture) => Exposure / Math.Clamp(picture, ShortestPicture, LongestPicture);
 }
