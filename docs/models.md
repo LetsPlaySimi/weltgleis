@@ -80,6 +80,11 @@ surface (linear: normal X, normal Y, roughness). `tools/textures/pack.sh` makes 
 materials, because every corner of a model says which one it has, how much it is an edge, how much rust runs from it and how
 open it is to the sky. The colours of corners are sRGB, like those of textures.
 
+All textures of a stack must have the same compressed format. For a tablet, Godot selects the block size of each texture from its
+colors, and a gray texture gets larger blocks. Thus each `.import` file in `game/assets/materials` has the setting
+`compress/high_quality_mode=1` (Max Quality). Without it, Godot cannot make the stack, and the world is magenta on an iPad. On a
+computer, you do not see this error. `MaterialStackTests` makes sure that the setting is there.
+
 Dirt, rust, moss and faded or chipped paint are calculated on top from noise and from the *condition* of the thing: a seed,
 dirt, decay and shade, each from 0 to 1.
 

@@ -69,6 +69,8 @@ and downloads a vehicle.
 - Memory: on a Linux computer with the graphics level "Low", which an iPad starts with, the drive above took about 1.3 GB and
   550 MB for graphics. iPadOS ends apps that take too much; how much is allowed depends on the iPad. Long trains and a higher level
   need more.
+- Textures: an iPad uses the format ASTC, and a computer does not. If the ground, the ballast and the masts are magenta, the textures
+  of a stack have different formats. See "All textures of a stack" in [models.md](models.md).
 - Vehicles and routes are stored in the folder of the app and can be reached with the app "Files".
 - Known problems in Godot that may show up: crashes with the renderer for Metal
   ([125817](https://github.com/godotengine/godot/issues/125817)) and its use of memory

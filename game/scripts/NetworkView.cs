@@ -17,6 +17,9 @@ namespace Weltgleis.Game;
 /// </summary>
 public partial class NetworkView : Node3D
 {
+    /// <summary>Metres from the camera to a station. Nearer than this, its name in the sky is too large and hides the picture.</summary>
+    private const float ShowsNameFrom = 250;
+
     /// <summary>Everything that could be computed beforehand.</summary>
     internal sealed class Plan
     {
@@ -142,6 +145,7 @@ public partial class NetworkView : Node3D
                 FontSize = 96,
                 PixelSize = 0.04f,
                 Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+                VisibilityRangeBegin = ShowsNameFrom,
             });
         foreach (var pack in plan.World.Packs)
         {
