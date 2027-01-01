@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Weltgleis.Core.Looks;
 using Weltgleis.Core.Cabin;
 using Weltgleis.Core;
 using Weltgleis.Core.Network;
@@ -176,7 +177,7 @@ internal static class PackJson
         Converters =
         {
             CoreJson.Named<GroundTool>(), CoreJson.Named<LandCover>(), CoreJson.Named<ClearKind>(), CoreJson.Named<HeightBase>(), CoreJson.Named<RoadSurface>(),
-            CoreJson.Named<VehicleKind>(), CoreJson.Named<Cabs>(), CoreJson.Named<TextAlign>(),
+            CoreJson.Named<VehicleKind>(), CoreJson.Named<BodyShell>(), CoreJson.Named<Cabs>(), CoreJson.Named<TextAlign>(),
         },
     };
 }

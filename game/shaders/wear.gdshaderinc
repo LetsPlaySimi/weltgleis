@@ -19,6 +19,11 @@ instance uniform vec4 wear_dirt : instance_index(5) = vec4(0.0);
 // Glass, scratches, floor, buffers.
 instance uniform vec4 wear_marks : instance_index(6) = vec4(0.0);
 
+#ifdef UNEVEN
+// Metres that the sheet is bent between two posts, and that a dent is deep (SheetMetal.cs).
+instance uniform vec4 wear_metal : instance_index(7) = vec4(0.0);
+#endif
+
 varying vec3 wear_place;
 varying vec3 wear_normal;
 
@@ -35,6 +40,43 @@ vec4 wear_hash(vec2 p) {
 	q += dot(q, q.wzxy + 33.33);
 	return fract((q.xxyz + q.yzzw) * q.zywx);
 }
+
+#ifdef UNEVEN
+// The slope of the sides of an old body, along X, Y and Z of the vehicle. Only the light shows it: the outline stays as it is, because
+// nobody can see a few millimetres there.
+vec3 uneven_metal() {
+	vec3 p = wear_place, n = normalize(wear_normal);
+	float low = wear_form.z, top = wear_form.w, seed = wear_more.w;
+	// Only walls, and only while a field is much larger than a pixel: otherwise it would glitter.
+	float there = smoothstep(0.75, 0.95, abs(n.x)) * smoothstep(low, low + 0.15, p.y) * (1.0 - smoothstep(top - 0.15, top, p.y));
+	there *= 1.0 - smoothstep(0.03, 0.12, length(fwidth(p)));
+	if (there <= 0.0) return vec3(0.0);
+	vec2 side = vec2(floor(seed * 4096.0), sign(n.x) * 7.0);
+	vec2 slope = vec2(0.0);
+
+	// Between the posts of the frame, which the heat of welding has pulled in: each field is bent in or out by its own amount.
+	const float WIDTH = 0.85;
+	float tall = (top - low) * 0.5;
+	vec2 at = vec2(p.z / WIDTH, (p.y - low) / tall);
+	vec4 h = wear_hash(floor(at) + side);
+	vec2 s = sin(PI * at);
+	slope += wear_metal.x * (h.x * 1.6 - 1.1) * PI * vec2(sin(TAU * at.x) * s.y * s.y / WIDTH, s.x * s.x * sin(TAU * at.y) / tall);
+
+	// Where something has once pushed against it.
+	const float CELL = 1.5;
+	vec2 q = p.zy / CELL;
+	vec4 k = wear_hash(floor(q) + side + 31.0), m = wear_hash(floor(q) + side + 77.0);
+	if (k.x < 0.45) {
+		float r = mix(0.18, 0.42, k.w);
+		vec2 away = (fract(q) - 0.5 - (k.yz - 0.5) * 0.45) * CELL / (r * vec2(mix(0.8, 1.3, m.x), 1.0));
+		slope += wear_metal.y * mix(0.3, 1.0, m.y) * 4.0 * max(1.0 - dot(away, away), 0.0) * away / r;
+	}
+	// Paint here mirrors only the sky and a plain ground, and not the trees and edges that show a bent sheet best. So it is bent more
+	// than it really is.
+	const float SHOWN = 3.0;
+	return vec3(0.0, slope.yx) * there * SHOWN;
+}
+#endif
 
 struct WearSurface {
 	vec3 colour;

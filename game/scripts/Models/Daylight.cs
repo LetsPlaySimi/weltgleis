@@ -18,14 +18,14 @@ internal static class Daylight
     /// <summary>With strong light the sun lights the world only once, see sky.gdshader: shade is dark and blue, and the sun may be stronger.</summary>
     private static Photo Strong(Photo photo, SkyPicture sky) => sky switch
     {
-        SkyPicture.Clear => photo with { Sun = new(1, 0.92f, 0.79f), SunEnergy = 3.8f, Ambient = 1.5f, Exposure = 1.1f, Fog = 0.00015f },
+        SkyPicture.Clear => photo with { Sun = new(1, 0.92f, 0.79f), SunEnergy = 3.8f, Ambient = 1.5f, Exposure = 1.03f, Fog = 0.00015f },
         SkyPicture.Evening => photo with { Sun = new(1, 0.66f, 0.36f), SunEnergy = 3.6f, Ambient = 1.5f, Exposure = 1.15f, Fog = 0.0003f },
         SkyPicture.Overcast => photo with { Ambient = 1.25f, Exposure = 1.15f, Fog = 0.0004f },
-        _ => photo with { Sun = new(1, 0.93f, 0.8f), SunEnergy = 3.6f, Ambient = 1.5f, Exposure = 1.1f, Fog = 0.0002f },
+        _ => photo with { Sun = new(1, 0.93f, 0.8f), SunEnergy = 3.6f, Ambient = 1.5f, Exposure = 1.03f, Fog = 0.0002f },
     };
 
     // Chosen by eye as well. The engine starts with a contrast of 1.25, in which paint in the sun looks washed out.
-    private const float Contrast = 1.42f, Saturation = 1.24f;
+    private const float Contrast = 1.42f, Saturation = 1.14f;
 
     /// <summary>The brightest that the sky may be where it lights the world: with strong light without the sun, otherwise everything.</summary>
     private const float SkyWithoutSun = 8, WholeSky = 1e6f;
@@ -115,7 +115,7 @@ internal static class Daylight
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             BackgroundEnergyMultiplier = photo.Energy,
-            Sky = new Sky { SkyMaterial = Dome(panorama, strong), RadianceSize = Sky.RadianceSizeEnum.Size256 },
+            Sky = new Sky { SkyMaterial = Dome(panorama, strong, Graphics.Current.HasShinyPaint ? GroundUnder(photo) : Vector3.Zero), RadianceSize = Sky.RadianceSizeEnum.Size256 },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
             AmbientLightEnergy = photo.Ambient,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
@@ -140,11 +140,16 @@ internal static class Daylight
         }, TowardsSun(panorama.GetImage()));
     }
 
-    private static ShaderMaterial Dome(Texture2D panorama, bool strong)
+    /// <summary>How bright grass and ballast are in this light. Darker than they really are (a seventh of it
+    /// would be right), because that leaves paint its colour and shows the horizon in it.</summary>
+    private static Vector3 GroundUnder(Photo photo) => new Vector3(0.05f, 0.048f, 0.032f) * (photo.SunEnergy * 0.6f + photo.Ambient * 0.7f);
+
+    private static ShaderMaterial Dome(Texture2D panorama, bool strong, Vector3 ground)
     {
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
         material.SetShaderParameter("panorama", panorama);
         material.SetShaderParameter("brightest", strong ? SkyWithoutSun : WholeSky);
+        material.SetShaderParameter("ground", ground);
         material.SetShaderParameter("bounced", strong ? 0.4f : 0);
         return material;
     }

@@ -12,7 +12,7 @@ public static partial class TrainChecker
 {
     private const int LongestText = 60, LongestDescription = 1000, MostBands = 20;
     private const double Highest = 6, LengthTolerance = 0.5; // m
-    private const string WearRule = "wear goes from 0 (new) to 1 (neglected), and \"from\" is not above \"to\".";
+    private const string WearRule = "wear and age go from 0 (new) to 1 (neglected), and \"from\" is not above \"to\".";
 
     [GeneratedRegex("^#[0-9a-f]{6}$")]
     private static partial Regex ColourPattern();
@@ -50,6 +50,7 @@ public static partial class TrainChecker
         Need(info.Kind != VehicleKind.Locomotive || physics.Drive is not null, "A locomotive needs a drive in physics.json.");
         Need(IsSource(info.Source), "The source of the vehicle is empty or too long.");
         Need(info.Wear is null or { IsPossible: true }, $"{VehicleInfo.FileName}: {WearRule}");
+        Need(info.Age is null or { IsPossible: true }, $"{VehicleInfo.FileName}: {WearRule}");
         var model = Read(VehicleFiles.Model) is { } content ? CheckModel(content, physics) : null;
         var hasModel = File.Exists(Path.Combine(folder, VehicleFiles.Model));
         var languages = CheckCab(model);

@@ -40,6 +40,29 @@ public sealed class VehicleWearTests
         }
     }
 
+    [Fact]
+    public void AWashedVehicleCanBeOld()
+    {
+        var random = new Random(7);
+        for (var i = 0; i < 100; i++)
+        {
+            var wear = VehicleWear.Throw(new(0, 0.1), random, new(0.7, 0.9));
+            Assert.InRange(wear.Age, 0.7, 0.9);
+            Assert.True(wear.Sides <= 0.1);
+            Assert.InRange(VehicleWear.Throw(new(0.2, 0.3), random).Age, 0.2, 0.3);
+        }
+    }
+
+    [Fact]
+    public void OnlyOldSheetsAreUneven()
+    {
+        Assert.Equal(default, SheetMetal.Of(BodyShell.Steel, 0.4));
+        var (young, old) = (SheetMetal.Of(BodyShell.Steel, 0.55), SheetMetal.Of(BodyShell.Steel, 1));
+        Assert.True(young.Dents > 0 && young.Dents < old.Dents);
+        Assert.InRange(old.Dents, 0.001, 0.006);
+        Assert.True(SheetMetal.Of(BodyShell.Aluminium, 1).Fields < SheetMetal.Of(BodyShell.Ribbed, 1).Fields);
+    }
+
     [Theory]
     [InlineData(0, 1, true)]
     [InlineData(0.5, 0.5, true)]

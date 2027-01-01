@@ -71,6 +71,12 @@ public sealed record GraphicsSettings
     public bool HasTranslucency => Translucency || Realism >= Realism.Medium;
     [JsonIgnore]
     public FineShade ShadeInCorners => Realism >= Realism.Medium && FineShade == FineShade.Off ? FineShade.Fine : FineShade;
+    /// <summary>Clean paint of a vehicle mirrors the sky.</summary>
+    [JsonIgnore]
+    public bool HasShinyPaint => Realism >= Realism.Medium;
+    /// <summary>The sides of old vehicles are not perfectly even, see <see cref="SheetMetal"/>.</summary>
+    [JsonIgnore]
+    public bool HasUnevenMetal => Wear && Realism >= Realism.High;
     /// <summary>Sleepers and loose stones throw shadows.</summary>
     [JsonIgnore]
     public bool HasTrackShadows => Track && Realism >= Realism.Medium;

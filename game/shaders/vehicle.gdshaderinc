@@ -66,16 +66,29 @@ void fragment() {
 	vec3 glow = emission_has_picture ? texture(texture_emission, UV).rgb : vec3(emission_multiplies ? 1.0 : 0.0);
 	EMISSION = (emission_multiplies ? emission.rgb * glow : emission.rgb + glow) * emission_energy;
 #endif
+#ifdef SHINY
+	// Two layers of clear varnish over the colour. Dirt lies on top of it and takes the shine away. An estimate.
+	rough *= 0.3;
+	// Light goes through the colour more than once before it leaves the varnish, which makes the colour deeper.
+	colour.rgb = 0.8 * pow(colour.rgb, vec3(1.35));
+#endif
 	float alpha = colour.a;
 #ifdef SEEN_THROUGH
 	// The model shows this pane only from the front. From behind there is just the dirt on it.
 	if (!FRONT_FACING) alpha = 0.0;
 #endif
 	wear(colour.rgb, rough, metal, alpha);
+#ifdef UNEVEN
+	vec3 metal_slope = uneven_metal();
+	NORMAL = normalize(NORMAL - mat3(VIEW_MATRIX) * mat3(MODEL_MATRIX) * (wear_y.xyz * metal_slope.y + wear_z.xyz * metal_slope.z));
+#endif
 	ALBEDO = colour.rgb;
 	ROUGHNESS = rough;
 	METALLIC = metal;
 	SPECULAR = base_specular;
+#ifdef SHINY
+	SPECULAR = mix(0.75, base_specular, smoothstep(0.15, 0.6, rough));
+#endif
 #ifdef HAS_ALPHA
 	ALPHA = alpha;
 #endif

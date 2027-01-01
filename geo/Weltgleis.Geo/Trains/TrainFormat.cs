@@ -46,6 +46,11 @@ public sealed record VehicleInfo
     /// <summary>How dirty and worn it usually is. A livery can say it differently.</summary>
     public WearRange? Wear { get; init; }
 
+    /// <summary>How old the body looks, for vehicles that are washed often but old. As worn as it is dirty if left out.</summary>
+    public WearRange? Age { get; init; }
+    /// <summary>What the sides are made of.</summary>
+    public BodyShell Shell { get; init; } = BodyShell.Steel;
+
     /// <summary>The signs on the outside that show the line and the destination.</summary>
     public VehicleSign[] Signs { get; init; } = [];
 

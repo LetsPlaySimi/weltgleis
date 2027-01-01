@@ -14,11 +14,12 @@ namespace Weltgleis.Game.Trains;
 internal static class WearView
 {
     private const string Worn = "worn";
+    private const string Paint = "paint"; // what the material of the outside is called in every model, see docs/train-format.md
     private static readonly Dictionary<string, Shader> Shaders = [];
 
     /// <summary>What dirt has to know about a vehicle.</summary>
     /// <param name="Seat">Half the length over the buffers and half the distance of the bogies.</param>
-    public readonly record struct Coat(VehicleForm Form, VehicleWear Wear, Vector2 Seat);
+    public readonly record struct Coat(VehicleForm Form, VehicleWear Wear, Vector2 Seat, SheetMetal Metal = default);
 
     /// <summary>Covers a part and everything below it.</summary>
     /// <param name="place">Where the part is on the vehicle: X to the right, Y above the rails, Z from the middle to the rear.</param>
@@ -49,16 +50,18 @@ internal static class WearView
         Set("wear_more", form.HalfWidth, form.Floor, cab ? 1 : 0, wear.Seed);
         Set("wear_dirt", wear.Sides, wear.Frame, wear.Roof, wear.Ends);
         Set("wear_marks", wear.Glass, wear.Scratches, wear.Floor, wear.Buffers);
+        if (Graphics.Current.HasUnevenMetal) Set("wear_metal", coat.Metal.Fields, coat.Metal.Dents, 0, 0);
     }
 
     /// <summary>The same material with dirt, or null if it cannot have any. All vehicles share it.</summary>
     private static ShaderMaterial? Of(StandardMaterial3D material)
     {
-        if (material.HasMeta(Worn)) return material.GetMeta(Worn).As<ShaderMaterial>();
         // What shines by itself, whatever the light is, has no surface that could be dirty.
         if (material.ShadingMode == BaseMaterial3D.ShadingModeEnum.Unshaded) return null;
         var code = CodeFor(material);
         if (!Shaders.TryGetValue(code, out var shader)) Shaders[code] = shader = new Shader { Code = code };
+        // Made before, unless other settings ask for another shader now.
+        if (material.HasMeta(Worn) && material.GetMeta(Worn).As<ShaderMaterial>() is { } made && made.Shader == shader) return made;
         var worn = new ShaderMaterial { Shader = shader, RenderPriority = material.RenderPriority };
         void Set(string name, Variant value) => worn.SetShaderParameter(name, value);
         void Picture(string name, BaseMaterial3D.TextureParam slot)
@@ -109,8 +112,10 @@ internal static class WearView
         // The driver sees the dirt on the windows as well.
         var through = clear && material.CullMode == BaseMaterial3D.CullModeEnum.Back;
         var cull = material.CullMode switch { _ when through => "cull_disabled", BaseMaterial3D.CullModeEnum.Disabled => "cull_disabled", BaseMaterial3D.CullModeEnum.Front => "cull_front", _ => "cull_back" };
+        var paint = material.ResourceName == Paint;
         var defines = new[]
         {
+            ("SHINY", paint && Graphics.Current.HasShinyPaint), ("UNEVEN", paint && Graphics.Current.HasUnevenMetal),
             ("HAS_NORMAL", material.NormalEnabled), ("HAS_SHADE", material.AOEnabled), ("SHADE_ON_UV2", material.AOOnUV2), ("HAS_EMISSION", material.EmissionEnabled),
             ("HAS_CORNERS", material.VertexColorUseAsAlbedo), ("HAS_SRGB_CORNERS", material.VertexColorUseAsAlbedo && material.VertexColorIsSrgb),
             ("HAS_ALPHA", clear), ("SEEN_THROUGH", through), ("HAS_SCISSOR", material.Transparency == BaseMaterial3D.TransparencyEnum.AlphaScissor),

@@ -66,12 +66,13 @@ public partial class TrainView : Node3D
             var unit = new Unit(vehicle, body, bogies, wheelsets, parts?.Bogies is not null,
                 new Vector3(0, (float)Catenary.ContactHeight, (float)(parts is null ? length / 2 - 4 : parts.Form.Contact ?? 0) * (vehicle.Turned ? -1 : 1)));
             _units.Add(unit);
-            if (Graphics.Current.Wear)
+            if (Graphics.Current.Wear || Graphics.Current.HasShinyPaint)
             {
                 // Thrown anew for every vehicle, each time a train appears.
-                var range = double.TryParse(Main.Option("--wear"), CultureInfo.InvariantCulture, out var chosen) && chosen is >= 0 and <= 1 ? new WearRange(chosen, chosen) : carriage.Wear;
+                var range = Chosen("--wear") ?? (Graphics.Current.Wear ? carriage.Wear : new WearRange(0, 0));
                 var half = (float)gear.BogieSpacing / 2;
-                var coat = new WearView.Coat(parts?.Form ?? VehicleForm.Usual, VehicleWear.Throw(range, ViewTour.IsStill ? new Random(1) : Random.Shared), new((float)vehicle.Definition.Length / 2, half));
+                var wear = VehicleWear.Throw(range, ViewTour.IsStill ? new Random(1) : Random.Shared, Chosen("--age") ?? (Chosen("--wear") is null ? carriage.Vehicle.Info.Age : null));
+                var coat = new WearView.Coat(parts?.Form ?? VehicleForm.Usual, wear, new((float)vehicle.Definition.Length / 2, half), SheetMetal.Of(carriage.Vehicle.Info.Shell, wear.Age));
                 coats.Add(() =>
                 {
                     foreach (var part in shell.GetChildren()) if (part is Node3D node) WearView.Cover(node, node.Transform, coat);
@@ -165,6 +166,10 @@ public partial class TrainView : Node3D
         _cab.Update(delta);
         _signs.Update(delta);
     }
+
+    /// <summary>A state from 0 to 1 that the command line gives all vehicles, to look at a model.</summary>
+    private static WearRange? Chosen(string option) =>
+        double.TryParse(Main.Option(option), CultureInfo.InvariantCulture, out var chosen) && chosen is >= 0 and <= 1 ? new WearRange(chosen, chosen) : null;
 
     /// <summary>A box with the bands and the writing of the livery, and dark glass where the windows are.</summary>
     private static void AddShell(Node3D shell, float length, Cabs cabs, VehicleKind kind, Paint paint)
