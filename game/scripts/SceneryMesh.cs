@@ -22,6 +22,7 @@ internal static class SceneryMesh
     public sealed record Computed(TerrainView.Shape? Houses, TerrainView.Shape? Fittings, TerrainView.Shape? Roads, IReadOnlyList<(PlantKind Kind, int Count, float[] Buffer)> Plants, LodBatch? Trees);
 
     private const float HousesSeenFrom = 2500, FittingsSeenFrom = 600, TreesSeenFrom = 2500, BushesSeenFrom = 400;
+    private const double FreeForBalconies = 6;  // m from the middle of a track to a wall with balconies
     private const int Numbers = 16;             // for each tree: a transform of 3 x 4 and a colour
     private const float Foundation = 1.5f;      // m that walls reach into the ground, because it is never quite level
     private const float Eaves = 0.35f;          // m that a roof reaches over the walls
@@ -96,7 +97,7 @@ internal static class SceneryMesh
         double Ground(double x, double z) => height(Math.Clamp(x, minX, minX + size), Math.Clamp(z, minZ, minZ + size));
 
         var (houses, fittings) = (new Builder(), new Builder());
-        foreach (var building in planting.Buildings(minX, minZ, size)) AddHouse(houses, Graphics.Current.HasDeepHouses ? fittings : null, building, cx, cz, Ground);
+        foreach (var building in planting.Buildings(minX, minZ, size)) AddHouse(houses, Graphics.Current.HasDeepHouses ? fittings : null, building, cx, cz, Ground, !planting.IsNearTrack(building, FreeForBalconies));
         var near = fittings.IsEmpty ? null : fittings.ToShape();
 
         var roads = new Builder();
@@ -181,7 +182,8 @@ internal static class SceneryMesh
     public static Color Walled(Color colour) => Skins.With(colour, colour.R > 1.5f * colour.G && colour.G > colour.B ? Finish.Brick : Finish.Plaster);
 
     /// <param name="fittings">Or null without them.</param>
-    private static void AddHouse(Builder to, Builder? fittings, Building b, double cx, double cz, Func<double, double, double> ground)
+    /// <param name="balconies">Whether there is room for them.</param>
+    private static void AddHouse(Builder to, Builder? fittings, Building b, double cx, double cz, Func<double, double, double> ground, bool balconies)
     {
         var (sin, cos) = Math.SinCos(b.Turn);
         (double X, double Z) Place(double along, double across) => (b.X + along * cos - across * sin, b.Z + along * sin + across * cos);
@@ -229,7 +231,7 @@ internal static class SceneryMesh
 
         Box(-halfWidth, halfWidth, -halfDepth, halfDepth, foot, top, wall, b.Roof > 0 ? null : roof);
         if (b.Roof > 0) Gable(-halfWidth, halfWidth, top, top + b.Roof);
-        if (fittings is not null) new HouseFittings(fittings, b, At, level, top, Eaves, wall, roof, purpose => Planting.Random(column, row, purpose)).Add();
+        if (fittings is not null) new HouseFittings(fittings, b, At, level, top, Eaves, wall, roof, purpose => Planting.Random(column, row, purpose)).Add(balconies);
         if (b.Use != BuildingUse.Church || b.Width < 12) return;
         // Churches get a tower at one end.
         var side = Math.Min(halfDepth * 0.8, 4);

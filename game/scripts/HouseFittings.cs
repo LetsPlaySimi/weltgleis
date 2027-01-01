@@ -23,7 +23,7 @@ internal sealed class HouseFittings(SceneryMesh.Builder to, Building b, Func<dou
 
     private readonly double _halfWidth = b.Width / 2, _halfDepth = b.Depth / 2;
 
-    public void Add()
+    public void Add(bool balconies)
     {
         var lived = b.Use is BuildingUse.House or BuildingUse.Block;
         if (b.Roof > 0) AddRoofEdges();
@@ -35,7 +35,7 @@ internal sealed class HouseFittings(SceneryMesh.Builder to, Building b, Func<dou
             AddChimneys();
             AddDormers();
         }
-        AddBalconies();
+        if (balconies) AddBalconies();
     }
 
     /// <summary>A box along the axes of the house, without its lower side.</summary>

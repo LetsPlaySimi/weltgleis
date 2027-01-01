@@ -234,9 +234,12 @@ public sealed class Planting
         return !Around(_buildings, place, Bucket).Any(b => Covers(b, place, 0.15));
     }
 
-    private bool StandsOnTrack(Building building) =>
-        Around(_track, new(building.X, building.Z), Math.Sqrt(building.Width * building.Width + building.Depth * building.Depth) / 2 + 5)
-            .Any(p => Covers(building, p, BuildingClearance));
+    private bool StandsOnTrack(Building building) => IsNearTrack(building, BuildingClearance);
+
+    /// <summary>Whether the middle of a track comes closer to the walls of a building than some metres.</summary>
+    public bool IsNearTrack(Building building, double distance) =>
+        Around(_track, new(building.X, building.Z), Math.Sqrt(building.Width * building.Width + building.Depth * building.Depth) / 2 + distance + 3)
+            .Any(p => Covers(building, p, distance));
 
     private static bool Covers(Building building, Point place, double margin)
     {

@@ -94,6 +94,15 @@ public class SceneryTests
     }
 
     [Fact]
+    public void KnowsHowCloseATrackIsToAHouse()
+    {
+        var planting = new Planting(Covered(LandCover.Town), new TrackGraph(Line()));
+        var house = new Building(0, 10, 10, 10, 0, 8, 0, BuildingUse.Block);
+        Assert.True(planting.IsNearTrack(house, 6));
+        Assert.False(planting.IsNearTrack(house, 4));
+    }
+
+    [Fact]
     public void GrassGrowsUpToTheBallastButNotInIt()
     {
         var planting = new Planting(Covered(LandCover.Park), new TrackGraph(Line()));

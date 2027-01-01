@@ -39,7 +39,9 @@ void fragment() {
 			vec3 u = (px * ty.y - py * tx.y) / area, v = (py * tx.x - px * ty.x) / area;
 			vec3 eye = normalize(VERTEX);
 			// Stones and not the grain on them: a grain would stand there like a spike.
-			float level = max(3.0, log2(max(length(tx), length(ty)) / 1.6 * float(textureSize(colours, 0).x)));
+			// 128 texels for each repetition are enough for that, whatever size the texture has.
+			float texels = float(textureSize(colours, 0).x);
+			float level = max(max(0.0, log2(texels / 128.0)), log2(max(length(tx), length(ty)) / 1.6 * texels));
 			vec2 along = vec2(dot(eye, u), dot(eye, v)) / max(-dot(eye, NORMAL), 0.25);
 			const float STEPS = 14.0;
 			float before = 0.0, at = 0.0, ground = depth_at(bed, level), above = ground;
