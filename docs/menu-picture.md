@@ -11,15 +11,15 @@ repository, then, in the root of this one (on NixOS, prefix the commands with `n
 
     dotnet build game/Weltgleis.csproj
     godot-mono --headless --path game --import
-    godot-mono --path game --resolution 2560x1440 res://scenes/MenuScene.tscn -- --graphics ultra \
+    godot-mono --path game --resolution 2560x1440 res://scenes/MenuScene.tscn -- --graphics ultra --realism extreme \
         --vehicles "$PWD/../weltgleis-trains/vehicles" --out "$PWD/menu.png"
 
 Then put it into the game, with [ImageMagick](https://imagemagick.org):
 
     magick menu.png -quality 88 game/assets/menu/background.jpg
 
-The command before that opens a window for a moment, so it needs a screen. `--graphics` takes a level or a settings file, as
-for the game. Give both paths in full.
+The command before that opens a window for a moment, so it needs a screen. `--graphics` takes a level or a settings file, and
+`--realism` a step, as for the game. Give both paths in full.
 
 ## Change it
 

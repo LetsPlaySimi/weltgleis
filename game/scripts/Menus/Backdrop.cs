@@ -3,7 +3,7 @@ using Weltgleis.Game.Style;
 
 namespace Weltgleis.Game;
 
-/// <summary>The picture behind the menu, five trains that come towards the player, with a veil over it.</summary>
+/// <summary>The picture behind the menu, five trains that come towards the player. Behind a page there is a veil over it.</summary>
 public partial class Backdrop : Control
 {
     private readonly ColorRect _veil = new();
@@ -24,11 +24,12 @@ public partial class Backdrop : Control
         _veil.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
     }
 
-    /// <summary>Behind a page the picture steps back further than behind the main menu.</summary>
+    /// <summary>Behind a page the picture steps back. In the main menu all text has a box of its own, and nothing dulls the picture.</summary>
     public void Dim(bool page)
     {
         var dark = Design.Colour.Paper == Colors.Black;
-        _veil.Color = dark ? new Color(0, 0, 0, page ? 0.6f : 0.34f) : new Color(1, 1, 1, page ? 0.42f : 0.14f);
+        _veil.Visible = page;
+        _veil.Color = dark ? new Color(0, 0, 0, 0.6f) : new Color(1, 1, 1, 0.42f);
     }
 
     /// <summary>The logo of the project in a box.</summary>

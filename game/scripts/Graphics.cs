@@ -9,7 +9,7 @@ namespace Weltgleis.Game;
 
 /// <summary>
 /// The graphics settings of the player: reads and stores them, and hands them to the engine. A route takes them over when it is
-/// opened. "--graphics" with the name of a level or a file replaces them for one start, without storing anything.
+/// opened. "--graphics" with the name of a level or a file replaces them for one start, and "--realism" that one setting, without storing anything.
 /// </summary>
 internal static class Graphics
 {
@@ -18,7 +18,7 @@ internal static class Graphics
 
     private static string FilePath => ProjectSettings.GlobalizePath("user://graphics.json");
 
-    public static GraphicsSettings Current => _current ??= Load();
+    public static GraphicsSettings Current => _current ??= Load() is var loaded && Enum.TryParse<Realism>(Main.Option("--realism"), true, out var realism) ? loaded with { Realism = realism } : loaded;
 
     /// <summary>How much sooner than usual the simple models are shown, see <see cref="LodField"/>.</summary>
     public static float Coarseness => Current.ModelDetail switch { ModelDetail.Low => 2.6f, ModelDetail.Medium => 1.6f, ModelDetail.High => 1, _ => 0.65f };
