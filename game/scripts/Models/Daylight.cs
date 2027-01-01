@@ -15,6 +15,21 @@ internal static class Daylight
     /// <param name="Angle">Degrees that the sun covers. Behind haze and clouds it is larger, and its shadows are softer.</param>
     private sealed record Photo(string File, Color Sun, float SunEnergy, float Energy, float Ambient, float Exposure, float Angle, float Fog);
 
+    /// <summary>With strong light the sun lights the world only once, see sky.gdshader: shade is dark and blue, and the sun may be stronger.</summary>
+    private static Photo Strong(Photo photo, SkyPicture sky) => sky switch
+    {
+        SkyPicture.Clear => photo with { Sun = new(1, 0.92f, 0.79f), SunEnergy = 3.8f, Ambient = 1.5f, Exposure = 1.1f, Fog = 0.00015f },
+        SkyPicture.Evening => photo with { Sun = new(1, 0.66f, 0.36f), SunEnergy = 3.6f, Ambient = 1.5f, Exposure = 1.15f, Fog = 0.0003f },
+        SkyPicture.Overcast => photo with { Ambient = 1.25f, Exposure = 1.15f, Fog = 0.0004f },
+        _ => photo with { Sun = new(1, 0.93f, 0.8f), SunEnergy = 3.6f, Ambient = 1.5f, Exposure = 1.1f, Fog = 0.0002f },
+    };
+
+    // Chosen by eye as well. The engine starts with a contrast of 1.25, in which paint in the sun looks washed out.
+    private const float Contrast = 1.42f, Saturation = 1.24f;
+
+    /// <summary>The brightest that the sky may be where it lights the world: with strong light without the sun, otherwise everything.</summary>
+    private const float SkyWithoutSun = 8, WholeSky = 1e6f;
+
     private static Photo Of(SkyPicture sky) => sky switch
     {
         SkyPicture.Sharp => new("sky_4k", new(1, 0.95f, 0.87f), 2.7f, 1, 0.85f, 0.95f, 0.5f, 0.00025f),
@@ -27,7 +42,7 @@ internal static class Daylight
     public static void Add(Node3D parent)
     {
         var settings = Graphics.Current;
-        var (environment, sun, towards) = settings.Light ? Photographed(Of(settings.Sky)) : Plain();
+        var (environment, sun, towards) = settings.Light ? Photographed(settings.HasStrongLight ? Strong(Of(settings.Sky), settings.Sky) : Of(settings.Sky), settings.HasStrongLight) : Plain();
         (environment.SsaoEnabled, environment.SsaoRadius, environment.SsaoIntensity) = (settings.AmbientOcclusion, 0.7f, 1.6f);
         var world = new WorldEnvironment { Environment = environment };
         parent.AddChild(world);
@@ -74,7 +89,8 @@ internal static class Daylight
             environment.VolumetricFogDetailSpread = 2;
             environment.VolumetricFogAmbientInject = 0;
             environment.VolumetricFogSkyAffect = 0;
-            sun.LightVolumetricFogEnergy = 4;
+            // A strong sun makes the haze so bright that it hides everything.
+            sun.LightVolumetricFogEnergy = settings.HasStrongLight ? 1.2f : 4;
         }
         if (settings.Reflections == Reflections.Everything && Graphics.HasForwardPlus)
             (environment.SsrEnabled, environment.SsrMaxSteps, environment.SsrFadeIn, environment.SsrFadeOut, environment.SsrDepthTolerance) = (true, 64, 0.15f, 2, 0.3f);
@@ -91,14 +107,14 @@ internal static class Daylight
         return cube;
     }
 
-    private static (Godot.Environment, DirectionalLight3D, Vector3) Photographed(Photo photo)
+    private static (Godot.Environment, DirectionalLight3D, Vector3) Photographed(Photo photo, bool strong)
     {
         var panorama = GD.Load<Texture2D>($"res://assets/sky/{photo.File}.hdr");
-        return (new Godot.Environment
+        var environment = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Sky,
             BackgroundEnergyMultiplier = photo.Energy,
-            Sky = new Sky { SkyMaterial = new PanoramaSkyMaterial { Panorama = panorama }, RadianceSize = Sky.RadianceSizeEnum.Size256 },
+            Sky = new Sky { SkyMaterial = Dome(panorama, strong ? SkyWithoutSun : WholeSky), RadianceSize = Sky.RadianceSizeEnum.Size256 },
             AmbientLightSource = Godot.Environment.AmbientSource.Sky,
             AmbientLightEnergy = photo.Ambient,
             TonemapMode = Godot.Environment.ToneMapper.Agx,
@@ -107,7 +123,9 @@ internal static class Daylight
             FogDensity = photo.Fog,
             FogAerialPerspective = 0.8f,
             FogSkyAffect = 0,
-        }, new DirectionalLight3D
+        };
+        if (strong) (environment.TonemapAgxContrast, environment.AdjustmentEnabled, environment.AdjustmentSaturation) = (Contrast, true, Saturation);
+        return (environment, new DirectionalLight3D
         {
             LightColor = photo.Sun,
             LightEnergy = photo.SunEnergy,
@@ -119,6 +137,14 @@ internal static class Daylight
             DirectionalShadowBlendSplits = true,
             SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
         }, TowardsSun(panorama.GetImage()));
+    }
+
+    private static ShaderMaterial Dome(Texture2D panorama, float brightest)
+    {
+        var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/sky.gdshader") };
+        material.SetShaderParameter("panorama", panorama);
+        material.SetShaderParameter("brightest", brightest);
+        return material;
     }
 
     private static (Godot.Environment, DirectionalLight3D, Vector3) Plain() => (new Godot.Environment

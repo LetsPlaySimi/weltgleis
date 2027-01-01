@@ -69,6 +69,30 @@ public class GraphicsSettingsTests
         Assert.Equal(read, read.WithoutEffects());
     }
 
+    /// <summary>Whoever does not ask for it keeps the game as it was.</summary>
+    [Fact]
+    public void Realism_is_off_until_it_is_chosen_and_belongs_to_no_level()
+    {
+        foreach (var preset in Presets)
+        {
+            var settings = GraphicsSettings.Of(preset);
+            Assert.Equal(Realism.Off, settings.Realism);
+            Assert.False(settings.HasStrongLight);
+            Assert.Equal(preset, (settings with { Realism = Realism.High }).Preset);
+        }
+        Assert.Equal(Realism.Off, GraphicsSettings.FromJson("""{ "light": true }""").Realism);
+    }
+
+    [Fact]
+    public void Realism_is_stored_by_name_and_needs_the_photographed_sky_for_its_light()
+    {
+        var settings = GraphicsSettings.Of(GraphicsPreset.Low) with { Realism = Realism.Medium };
+        Assert.Contains("\"realism\": \"medium\"", settings.ToJson());
+        Assert.Equal(settings, GraphicsSettings.FromJson(settings.ToJson()));
+        Assert.True(settings.HasStrongLight);
+        Assert.False((settings with { Light = false }).HasStrongLight);
+    }
+
     [Fact]
     public void Settings_survive_storage()
     {

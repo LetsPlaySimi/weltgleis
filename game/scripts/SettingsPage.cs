@@ -42,10 +42,19 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         room.AddChild(all);
         list.AddChild(room);
 
-        _level.Chosen += i => Change(_ => GraphicsSettings.Of((GraphicsPreset)i) with { VSync = Graphics.Current.VSync });
+        _level.Chosen += i => Change(_ => GraphicsSettings.Of((GraphicsPreset)i) with { VSync = Graphics.Current.VSync, Realism = Graphics.Current.Realism });
         _update.Add(s => _level.Level = s.Preset is { } preset ? (int)preset : -1);
         all.AddChild(_level);
         all.AddChild(_effect = new Label { ThemeTypeVariation = DesignTheme.Note, HorizontalAlignment = HorizontalAlignment.Center });
+
+        all.AddChild(new Label { Text = "Realism", ThemeTypeVariation = DesignTheme.Heading });
+        var realism = new LevelLine(Enum.GetValues<Realism>().Select(r => r.ToString()).ToArray());
+        realism.Chosen += i => Change(s => s with { Realism = (Realism)i });
+        _update.Add(s => realism.Level = (int)s.Realism);
+        all.AddChild(realism);
+        var about = new Label { ThemeTypeVariation = DesignTheme.Note, HorizontalAlignment = HorizontalAlignment.Center };
+        _update.Add(s => about.Text = Describe(s));
+        all.AddChild(about);
 
         var two = Side(all);
         var real = Group(two, "What looks real", 700);
@@ -100,8 +109,16 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         Choice(second, "Motion blur", [0, 25, 50, 75, 100], p => p == 0 ? "Off" : $"{p} %", s => s.MotionBlur, (s, v) => s with { MotionBlur = v },
             "What passes by quickly is blurred. The cab and the displays stay sharp. 2 ms.");
         Choice(second, "Colours", Enum.GetValues<ColourLook>(), v => v.ToString(), s => s.Colours, (s, v) => s with { Colours = v },
-            "Neutral is the picture as it always was. Costs nothing that can be measured.");
+            "Neutral leaves the picture as it is. Costs nothing that can be measured.");
     }
+
+    private static string Describe(GraphicsSettings settings) => settings.Realism switch
+    {
+        _ when !settings.Light => "Needs \"Sky and light\".",
+        Realism.Off => "Comes on top of every level. Off is the game as it was before.",
+        Realism.Light => "A strong sun, dark shade and full colours. Costs nothing.",
+        _ => "",
+    };
 
     public override void Open() => Update();
 

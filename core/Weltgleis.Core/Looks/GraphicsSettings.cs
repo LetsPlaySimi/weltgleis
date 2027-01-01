@@ -25,6 +25,12 @@ public enum Reflections { Off, Water, Everything }
 /// <summary>How much of an effect there is, and how much effort goes into it.</summary>
 public enum EffectQuality { Off, Low, High }
 
+/// <summary>
+/// How real the world looks, on top of any level: like a pack of shaders that is laid over the game. Off is the game as it is without it,
+/// to the last pixel. Every step has all that the steps below it have, see docs/realism.md.
+/// </summary>
+public enum Realism { Off, Light, Medium, High, Extreme }
+
 /// <summary>How the finished picture is coloured. Neutral changes nothing.</summary>
 public enum ColourLook { Neutral, Warm, Cold, Film, Faded }
 
@@ -48,6 +54,15 @@ public sealed record GraphicsSettings
     public bool Buildings { get; init; }
     /// <summary>Dirt and wear on the vehicles of the train.</summary>
     public bool Wear { get; init; } = true;
+
+    // ---- On top of all that
+
+    /// <summary>Belongs to no level, so that each of them can be had with and without it.</summary>
+    public Realism Realism { get; init; }
+
+    /// <summary>A strong sun, dark shade and full colours.</summary>
+    [JsonIgnore]
+    public bool HasStrongLight => Light && Realism >= Realism.Light;
 
     // ---- How much effort
 
@@ -155,14 +170,14 @@ public sealed record GraphicsSettings
         },
     };
 
-    /// <summary>The level that these settings are, or null if the player has changed something. VSync belongs to none.</summary>
+    /// <summary>The level that these settings are, or null if the player has changed something. VSync and realism belong to none.</summary>
     [JsonIgnore]
     public GraphicsPreset? Preset
     {
         get
         {
             foreach (var preset in Enum.GetValues<GraphicsPreset>())
-                if (Of(preset) with { VSync = VSync } == this) return preset;
+                if (Of(preset) with { VSync = VSync, Realism = Realism } == this) return preset;
             return null;
         }
     }
@@ -175,7 +190,7 @@ public sealed record GraphicsSettings
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
         Converters = { CoreJson.Named<ModelDetail>(), CoreJson.Named<TextureSize>(), CoreJson.Named<ShadowQuality>(),
-            CoreJson.Named<FineShade>(), CoreJson.Named<SkyPicture>(), CoreJson.Named<Reflections>(), CoreJson.Named<EffectQuality>(), CoreJson.Named<ColourLook>() },
+            CoreJson.Named<FineShade>(), CoreJson.Named<SkyPicture>(), CoreJson.Named<Reflections>(), CoreJson.Named<EffectQuality>(), CoreJson.Named<ColourLook>(), CoreJson.Named<Realism>() },
     };
 
     public string ToJson() => JsonSerializer.Serialize(this, Options.Of<GraphicsSettings>());

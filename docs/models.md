@@ -141,6 +141,7 @@ cinematic, or a file) replaces them for one start.
 - *Level*: Simple is the look without textures from before these models. Low to Ultra use them with more and more effort. Cinematic adds the [newer effects](#newer-effects).
 - *What looks real*: sky and light, ground, trees, track, overhead line, signals, platforms, houses, and dirt on trains ([train-format.md](train-format.md#dirt-and-wear)). Each on its own, so
   Simple with only the trees works as well.
+- *Realism*: five steps on top of any level, see [realism.md](realism.md). `--realism light` (or off, medium, high, extreme) replaces it for one start.
 - *How much effort*: models, textures, view distance, number of trees and bushes, shadows, shade in corners, smooth edges, VSync.
   Fewer trees always means that the same ones are missing (`Plant.Rank`); the others stay where they are.
 
