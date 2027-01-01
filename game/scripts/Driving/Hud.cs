@@ -7,6 +7,7 @@ using Weltgleis.Core.Physics;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Units;
 using Weltgleis.Core.Variables;
 using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
@@ -24,7 +25,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     public sealed record Actions(Action Map, Action Camera, Action Pause, Func<bool> IsInCab, Func<bool> IsPaused);
 
     private const float Edge = 20;
-    private const double ToolsStay = 3, HintStays = 10, Approaching = 1500; // s, s, m
+    private const double ToolsStay = 3, HintStays = 10, RefusalStays = 4, Approaching = 1500; // s, s, s, m
 
     private readonly HBoxContainer _strip = new(), _tools = new(), _levers = new();
     private readonly PanelContainer _stripPlate = Plate(), _leverPlate = Plate(), _stopPlate = Plate(), _valuesPlate = Plate(), _help = new() { ThemeTypeVariation = DesignTheme.Card, Visible = false };
@@ -43,7 +44,8 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     private readonly Dictionary<string, Label> _rows = [];
     private Button _valuesButton = null!;
     private Vector2 _mouse;
-    private double _toolsUntil, _age;
+    private double _toolsUntil, _refusedUntil, _age;
+    private Variable? _refused;
 
     /// <summary>Where a second device finds the remote cab.</summary>
     public string Address { get; set; } = "";
@@ -138,6 +140,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
             AddChild(control);
         }
         _help.MouseFilter = Control.MouseFilterEnum.Stop;
+        registry.Refused += v => (_refused, _refusedUntil) = (v, _age + RefusalStays);
         _mouse = GetViewport().GetMousePosition();
     }
 
@@ -231,6 +234,16 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         _ => "",
     };
 
+    /// <summary>Says why a control did not move, for a few seconds or until it can.</summary>
+    private string Refused() => _refused is not { } locked || _age > _refusedUntil ? "" : locked.Name switch
+    {
+        "cab.reverser" when train.Controls.Key != DriverKey.On => $"Direction: turn the key first{Hint("K")}",
+        "cab.reverser" => $"Direction: only below {SpeedConversion.ToKilometresPerHour(DriverControls.LockSpeed):0} km/h{Hint("D = brake")}",
+        "cab.key" when train.Controls.Reverser != 0 => $"Key: direction to neutral first{Hint(train.Controls.Reverser > 0 ? "PageDown" : "PageUp")}",
+        "cab.key" => $"Key: only below {SpeedConversion.ToKilometresPerHour(DriverControls.LockSpeed):0} km/h{Hint("D = brake")}",
+        _ => "",
+    };
+
     public override void _Process(double delta)
     {
         _age += delta;
@@ -276,6 +289,8 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
             (plate.Visible, style.BgColor, label.Text) = (true, colour, text);
         }
         if (V("track.signal.passed_at_stop") is > 0 and var passed) Warn($"Signal passed at stop: {passed:0}", Design.Red);
+        if (_refused?.CanWrite == true) _refused = null;
+        if (Refused() is { Length: > 0 } locked) Warn(locked, Design.Amber);
         if (NoTraction() is { Length: > 0 } why) Warn(why, Design.Amber);
         if (V("loco.wheel_slip") != 0) Warn("Wheel slip", Design.Amber);
         if (controls.ParkingBrake) Warn("Parking brake", Design.Plate);

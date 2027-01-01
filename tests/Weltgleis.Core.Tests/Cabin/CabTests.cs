@@ -115,6 +115,37 @@ public class CabTests
         Assert.False(train.Controls.Sander);
     }
 
+    [Fact]
+    public void ALeverWithPositionsGoesOnWithAClick()
+    {
+        var cab = Make("""
+            {"format":1,"controls":[
+              {"part":"direction","kind":"lever","variable":"cab.reverser","positions":[0,1,-1],"turn":{"axis":"x","points":[[-1,-36],[0,-10],[1,14]]}},
+              {"part":"power","kind":"lever","variable":"cab.combined_lever","positions":[0,1],"turn":{"axis":"x","points":[[-1,-40],[1,20]]}}]}
+            """, out _, out var train);
+        var (direction, power) = (cab.Controls[0], cab.Controls[1]);
+        void Pull(Cab.Control lever, params double[] to)
+        {
+            lever.Press();
+            foreach (var place in to) lever.MoveTo(place);
+            lever.Release();
+        }
+
+        foreach (var expected in new[] { 1, -1, 0, 1 })
+        {
+            Pull(direction, train.Controls.Reverser + 0.02); // a click with a hand that is not quite still
+            Assert.Equal(expected, train.Controls.Reverser);
+        }
+        Pull(direction, 0.5, 0.1);
+        Assert.Equal(0, train.Controls.Reverser);
+        // Pulled and put back is not a click.
+        Pull(direction, 0.8, 0);
+        Assert.Equal(0, train.Controls.Reverser);
+        // One that goes everywhere does not jump.
+        Pull(power);
+        Assert.Equal(0, train.Controls.CombinedLever);
+    }
+
     [Theory]
     [InlineData(-1, BrakeValvePosition.Release, 0)]
     [InlineData(0, BrakeValvePosition.Running, 0)]

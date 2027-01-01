@@ -13,6 +13,9 @@ public sealed class Cab
     {
         private readonly Variable? _variable;
         private readonly Action _press, _release;
+        // Where a lever was when it was taken hold of, and whether it was pulled at since.
+        private double _start;
+        private bool _pulled;
 
         internal Control(CabControl definition, Variable? variable, Action press, Action release) =>
             (Definition, _variable, _press, _release) = (definition, variable, press, release);
@@ -32,9 +35,15 @@ public sealed class Cab
         {
             if (IsPressed) return;
             IsPressed = true;
+            (_start, _pulled) = (Value, false);
             _press();
-            if (Definition.Kind != ControlKind.Switch || _variable is null) return;
-            // On to the next position, and from the last one to the first.
+            if (Definition.Kind == ControlKind.Switch) Next();
+        }
+
+        // On to the next position, and from the last one to the first.
+        private void Next()
+        {
+            if (_variable is null) return;
             var positions = Definition.Positions ?? [0, 1];
             var now = Array.IndexOf(positions, positions.MinBy(p => Math.Abs(p - _variable.Value)));
             _variable.TryWrite(positions[(now + 1) % positions.Length]);
@@ -46,6 +55,12 @@ public sealed class Cab
             IsPressed = false;
             _release();
             if (Definition.Kind != ControlKind.Lever || _variable is null || Definition.Positions is not { } positions) return;
+            // A lever that only knows positions, such as the one for the direction, also goes on with a click.
+            if (!_pulled && !Definition.Springs && positions.Length > 1 && _variable.Kind != VariableKind.Number)
+            {
+                Next();
+                return;
+            }
             var nearest = Definition.Springs ? positions[0] : positions.MinBy(p => Math.Abs(p - _variable.Value));
             if (Definition.Springs || Math.Abs(nearest - _variable.Value) < (Maximum - Minimum) * Catch) _variable.TryWrite(nearest);
         }
@@ -53,7 +68,10 @@ public sealed class Cab
         /// <summary>Puts a lever somewhere, as far as it goes.</summary>
         public void MoveTo(double value)
         {
-            if (Definition.Kind == ControlKind.Lever) _variable?.TryWrite(Math.Clamp(value, Minimum, Maximum));
+            if (Definition.Kind != ControlKind.Lever) return;
+            // A hand is never quite still.
+            _pulled |= Math.Abs(value - _start) > (Maximum - Minimum) * Click;
+            _variable?.TryWrite(Math.Clamp(value, Minimum, Maximum));
         }
     }
 
@@ -109,6 +127,7 @@ public sealed class Cab
     }
 
     private const double Catch = 0.04; // share of its way within which a lever clicks into a position
+    private const double Click = 0.08; // share of its way up to which a lever was clicked and not pulled
 
     private readonly VariableRegistry _registry;
     private readonly List<string> _problems = [];
