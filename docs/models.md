@@ -201,9 +201,9 @@ differed by 0.2 ms, by the lake by 0.5 ms. The number in brackets is most likely
 | Light through leaves | 0.8 | 1.1 | 0.9 | 0 |
 | Rays of light: low | 0.4 | 0.5 | 0.2 | 0.4 |
 | Rays of light: high | 1.4 | 1.5 | 1.1 | 1.3 |
-| Motion blur | 2.2 | 2.2 | 2.2 | 1.9 |
 | Colours | 0 | 0.1 | 0 | 0 |
 
+Motion blur costs 0.9 ms in the cab and 1.6 ms beside the train at 160 km/h, and nothing up to 120 km/h.
 Smoke, dust and sparks cost 0.2 ms (few) to 0.5 ms (many), measured beside a diesel locomotive at full power. The mirror also works while
 houses hide the water, since only the direction and the distance decide.
 
@@ -216,7 +216,8 @@ The levels in ms, and the most video memory at any of these places:
 | Ultra | 18.4 | 23.1 | 17.2 | 10.5 | 7.3 | 18.7 | 19.9 | 1.8 GB |
 | Cinematic | 34.3 | 41.6 | 35.7 | 24.3 | 17.0 | 32.7 | 36.7 | 2.1 GB |
 
-The numbers in the town depend on the processor and grow by a few ms as soon as other programs work.
+The numbers in the town depend on the processor and grow by a few ms as soon as other programs work. Those of Cinematic were
+measured while motion blur was part of it, which cost 2 ms.
 
 So Cinematic runs with 24 to 59 frames for each second on this card. It fits in 6 GB easily, but it is meant for faster cards and for
 pictures. "The cheaper ones" are relief, gloss, fine shade, the sharper sky, low soft shadows, light through leaves, many particles and low
@@ -232,6 +233,8 @@ Why it is done like this:
   vectors of the engine or the last picture, so turning the view blurs nothing, and a picture that comes late or a world that is moved back
   cannot smear anything. Up to 120 km/h (`Shutter.From`) there is none, from there it grows until 200 km/h. Pixels of the train are found by
   the box around each vehicle and left as they are. It runs before glass, writing and smoke are drawn, so these stay sharp as well.
+  The motion vectors are no use here: when a node is removed, as happens with scenery all the time, the engine updates everything that has
+  moved at once, and in the next picture it takes the train for something that stands still. Then the whole cab was smeared for a moment.
 - No model says yet where its exhaust is, so smoke leaves in the middle of the roof. The pantograph is found by its height.
 
 Reflections, rays of light, reflected light and motion blur need the renderer Forward+. Elsewhere the game leaves them out; tried with
