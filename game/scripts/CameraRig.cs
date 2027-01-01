@@ -69,6 +69,8 @@ public partial class CameraRig : Node3D
         else _distance = Mathf.Clamp(_distance * factor, 10, 300);
     }
 
+    public override void _ExitTree() => Models.MotionBlur.Current = null;
+
     public override void _UnhandledInput(InputEvent input)
     {
         if (input is InputEventMouseMotion motion && Input.IsMouseButtonPressed(MouseButton.Right))
@@ -87,6 +89,8 @@ public partial class CameraRig : Node3D
     public void Update(double delta)
     {
         var body = _train.LeadBody.GlobalTransform;
+        // A camera beside the line does not ride along.
+        Models.MotionBlur.Current = _camera.Current && Graphics.Current.MotionBlur > 0 ? _train.Ride() : null;
         if (InCab)
         {
             _camera.Fov = _cabFov;

@@ -19,7 +19,11 @@ namespace Weltgleis.Game;
 /// <summary>The models of the vehicles, or boxes on bogies in their colours, and the cab of the leading vehicle.</summary>
 public partial class TrainView : Node3D
 {
-    private sealed record Unit(Vehicle Vehicle, Node3D Body, Node3D[] Bogies, List<Node3D> Wheelsets, bool HasModel, Vector3 Contact);
+    private sealed record Unit(Vehicle Vehicle, Node3D Body, Node3D[] Bogies, List<Node3D> Wheelsets, bool HasModel, Vector3 Contact)
+    {
+        /// <summary>What the vehicle fills, seen from its body.</summary>
+        public Aabb Hull { get; set; }
+    }
 
     private readonly TrainSimulation _train;
     private readonly ILine _track;
@@ -122,6 +126,7 @@ public partial class TrainView : Node3D
         BuildCab(carriages[0], leadModel, registry);
         // Last, because the cab takes its lamps and screens out of the model.
         foreach (var cover in coats) cover();
+        foreach (var unit in _units) unit.Hull = HullOf(unit);
     }
 
     public Node3D LeadBody => _units[0].Body;
@@ -135,6 +140,29 @@ public partial class TrainView : Node3D
     /// <remarks>No model says yet where its exhaust is, so the smoke comes out in the middle of the roof.</remarks>
     internal IEnumerable<TrainParticles.Place> Places() => _units.Select(u =>
         new TrainParticles.Place(u.Vehicle, u.Body.Transform, u.Bogies[0].Transform, u.Bogies[1].Transform, new Vector3(0, 4.25f, 0), u.Contact));
+
+    /// <summary>How the train moves and what belongs to it, so that only the landscape is blurred.</summary>
+    internal Models.MotionBlur.Ride Ride() => new(-LeadBody.GlobalBasis.Z.Normalized(), _train.Speed, [.. _units.Select(u => new Models.MotionBlur.Hull(u.Body.GlobalTransform, u.Hull))]);
+
+    private static Aabb HullOf(Unit unit)
+    {
+        // In a curve a bogie stands a little askew below the body. That is a few centimetres where a train may be fast.
+        var margin = new Vector3(0.1f, 0.05f, 0.1f);
+        var half = (float)unit.Vehicle.Definition.RunningGear.BogieSpacing / 2;
+        Aabb? hull = null;
+        void Visit(Node node, Transform3D place)
+        {
+            if (node is MeshInstance3D { Mesh: { } mesh })
+            {
+                var box = place * mesh.GetAabb();
+                hull = hull?.Merge(box) ?? box;
+            }
+            foreach (var child in node.GetChildren()) Visit(child, child is Node3D part ? place * part.Transform : place);
+        }
+        Visit(unit.Body, Transform3D.Identity);
+        for (var end = 0; end < 2; end++) Visit(unit.Bogies[end], new(Basis.Identity, new(0, 0, end == 0 ? -half : half)));
+        return hull is { } all ? new(all.Position - margin, all.Size + 2 * margin) : default;
+    }
 
     public void ShowCab(bool inside)
     {
