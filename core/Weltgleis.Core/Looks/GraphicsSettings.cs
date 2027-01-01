@@ -63,6 +63,17 @@ public sealed record GraphicsSettings
     /// <summary>A strong sun, dark shade and full colours.</summary>
     [JsonIgnore]
     public bool HasStrongLight => Light && Realism >= Realism.Light;
+    [JsonIgnore]
+    public bool HasRelief => Relief || Realism >= Realism.Medium;
+    [JsonIgnore]
+    public bool HasGloss => Gloss || Realism >= Realism.Medium;
+    [JsonIgnore]
+    public bool HasTranslucency => Translucency || Realism >= Realism.Medium;
+    [JsonIgnore]
+    public FineShade ShadeInCorners => Realism >= Realism.Medium && FineShade == FineShade.Off ? FineShade.Fine : FineShade;
+    /// <summary>Windows that lie in the wall with rooms behind them, and houses with chimneys, gutters, dormers and balconies.</summary>
+    [JsonIgnore]
+    public bool HasDeepHouses => Buildings && Realism >= Realism.High;
 
     // ---- How much effort
 

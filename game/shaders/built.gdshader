@@ -8,6 +8,29 @@ render_mode cull_disabled;
 
 global uniform vec4 globe; // see terrain.gdshader
 
+#ifdef DEEP_WINDOWS
+global uniform vec3 sunwards;
+const float REVEAL = 0.16; // m that a window lies back in the wall
+const float ROOM = 4.5;    // m from the window to the back of a room
+
+// What one sees through a window: a room as a box, without any geometry. AT is the place on the pane from the middle of the bay, SIDEWAYS how
+// far the eye moves along the wall for each metre that it goes in.
+vec3 room(vec2 at, vec2 sideways, vec2 bay, float h) {
+	vec2 wall = (sign(sideways) * 0.49 * bay - at) / (sideways + sign(sideways) * 0.0001 + 0.00001);
+	float deep = min(min(max(wall.x, 0.0), max(wall.y, 0.0)), ROOM);
+	vec2 hit = at + sideways * deep;
+	vec3 paint = mix(vec3(0.62, 0.57, 0.47), h > 0.5 ? vec3(0.5, 0.56, 0.58) : vec3(0.66, 0.5, 0.38), fract(h * 7.3));
+	if (deep >= ROOM) {
+		// The back wall with a door or a cupboard, and a picture.
+		float place = (fract(h * 13.7) - 0.5) * bay.x * 0.6;
+		if (abs(hit.x - place) < 0.5 && hit.y < 0.75) paint *= vec3(0.42, 0.3, 0.2);
+		else if (abs(hit.x - place - 1.1) < 0.3 && abs(hit.y - 0.3) < 0.25) paint *= vec3(0.3, 0.4, 0.5);
+	} else if (wall.y < wall.x) paint = sideways.y > 0.0 ? vec3(0.7) : vec3(0.3, 0.2, 0.12);
+	// Light comes in at the window only.
+	return paint * mix(0.34, 0.07, smoothstep(0.0, ROOM, deep));
+}
+#endif
+
 // The colour of everything and its skin, or white and -1 if each corner has its own.
 uniform vec4 tint : source_color = vec4(1.0);
 uniform int skin = -1;
@@ -150,14 +173,54 @@ void fragment() {
 			// A door here and there on the ground floor, and some places without a window.
 			if (cell.y < 0.5 && h > 0.86) { half_size = vec2(0.5, 1.05); at.y += 0.27; }
 			if (h > 0.1) {
+#ifdef DEEP_WINDOWS
+				// The axes of the wall as the camera sees them, in metres, and from them the way of the eye into the wall.
+				vec3 px = dFdx(VERTEX), py = dFdy(VERTEX);
+				vec2 tx = dFdx(uv), ty = dFdy(uv);
+				float area = tx.x * ty.y - tx.y * ty.x;
+				vec2 sideways = vec2(0.0);
+				float recessed = (1.0 - smoothstep(0.03, 0.09, coarse)) * step(1e-12, abs(area));
+				float side = 0.0, shaded = 0.0;
+				vec2 opening = half_size;
+				vec2 on_wall = at;
+				if (recessed > 0.0) {
+					vec3 along = normalize((px * ty.y - py * tx.y) / area), up = normalize((py * tx.x - px * ty.x) / area);
+					vec3 eye = normalize(VERTEX), face = normalize(NORMAL) * (dot(NORMAL, eye) > 0.0 ? -1.0 : 1.0);
+					sideways = vec2(dot(eye, along), dot(eye, up)) / max(-dot(eye, face), 0.12);
+					// Inside the opening the eye goes on until it meets its side or the window.
+					if (all(lessThan(abs(at), opening))) {
+						vec2 until = (sign(sideways) * opening - at) / (sideways + sign(sideways) * 0.0001 + 0.00001);
+						float deep = min(until.x, until.y);
+						side = step(deep, REVEAL) * recessed;
+						at += sideways * min(deep, REVEAL) * recessed;
+						// The sun does not reach all of the window.
+						vec3 sun = normalize((VIEW_MATRIX * vec4(sunwards, 0.0)).xyz);
+						float towards = dot(sun, face);
+						vec2 lit = at + vec2(dot(sun, along), dot(sun, up)) / max(towards, 0.05) * REVEAL;
+						shaded = towards > 0.0 ? 1.0 - inside(lit.x, opening.x, pixel.x + 0.01) * inside(lit.y, opening.y, pixel.y + 0.01) : 0.0;
+						// The side that lies below is the ledge, the one above is always dark.
+						if (side > 0.0) colour = mix(colour, until.x < until.y ? colour * 0.8 : (sideways.y < 0.0 ? vec3(0.5, 0.49, 0.47) : colour * 0.5), side);
+					}
+				}
+#endif
 				float frame = inside(at.x, half_size.x, pixel.x) * inside(at.y, half_size.y, pixel.y);
 				float pane = inside(at.x, half_size.x - 0.07, pixel.x) * inside(at.y, half_size.y - 0.07, pixel.y) * (1.0 - inside(at.x, 0.035, pixel.x) * step(0.5, half_size.x));
 				float ledge = inside(at.x, half_size.x + 0.08, pixel.x) * inside(at.y + half_size.y + 0.04, 0.04, pixel.y);
+#ifdef DEEP_WINDOWS
+				// Only in front of the wall there is a ledge, and on the sides of the opening neither frame nor pane.
+				ledge = inside(on_wall.x, half_size.x + 0.08, pixel.x) * inside(on_wall.y + half_size.y + 0.04, 0.04, pixel.y);
+				float not_wall = step(abs(on_wall.x), opening.x) * step(abs(on_wall.y), opening.y);
+				frame = mix(frame, (1.0 - side) * not_wall, recessed);
+				pane *= 1.0 - side;
+#endif
 				colour = mix(colour, vec3(0.42, 0.41, 0.39), ledge);
 				colour = mix(colour, own > 0.75 ? vec3(0.12, 0.075, 0.04) : vec3(0.62, 0.62, 0.6), frame);
 				// Curtains, dark rooms, or a shutter that is half down.
 				float curtain = h > 0.45 ? smoothstep(0.35, 0.75, abs(at.x) / half_size.x + 0.25 * h) : 0.0;
 				vec3 behind = mix(vec3(0.02, 0.024, 0.028), vec3(0.4, 0.39, 0.36), 0.55 * curtain);
+#ifdef DEEP_WINDOWS
+				behind = mix(behind, mix(room(at + vec2(0.0, 0.12), sideways, bay, h), vec3(0.4, 0.39, 0.36), 0.75 * curtain), recessed);
+#endif
 				float shutter = step(half_size.y * (1.0 - 1.6 * max(0.0, hash(cell.yx + own) - 0.62) / 0.38), at.y);
 				behind = mix(behind, vec3(0.5, 0.49, 0.45) * (0.8 + 0.2 * step(0.5, fract(uv.y / 0.05))), shutter);
 				colour = mix(colour, behind, pane);
@@ -165,11 +228,19 @@ void fragment() {
 				slope *= 1.0 - frame;
 #ifdef RELIEF
 				// The window lies back in the wall, and the frame stands out from the pane.
+#ifdef DEEP_WINDOWS
+				vec2 edge = vec2(1.0), rim = half_size - abs(at) - 0.07;
+#else
 				vec2 edge = half_size - abs(at), rim = edge - 0.07;
+#endif
 				slope += sign(at) * (-1.1 * (1.0 - smoothstep(vec2(0.0), vec2(0.02) + pixel, abs(edge))) + 0.7 * (1.0 - smoothstep(vec2(0.0), vec2(0.012) + pixel, abs(rim)))) * frame * (1.0 - smoothstep(0.02, 0.1, coarse));
 				// The wall above and beside throws its shade on the pane.
 				float deep = 1.0 - 0.6 * max(1.0 - smoothstep(0.0, 0.16, half_size.y - 0.07 - at.y), 0.6 * (1.0 - smoothstep(0.0, 0.1, half_size.x - 0.07 - abs(at.x))));
+#ifndef DEEP_WINDOWS
 				colour *= mix(1.0, deep, pane);
+#else
+				colour *= 1.0 - 0.62 * shaded * max(frame, side);
+#endif
 				// And the ledge on the wall below it.
 				colour *= 1.0 - 0.45 * upright * (1.0 - frame) * inside(at.x, half_size.x + 0.08, pixel.x) * step(at.y, -half_size.y - 0.08) * smoothstep(-half_size.y - 0.24, -half_size.y - 0.08, at.y);
 #endif

@@ -103,7 +103,7 @@ internal static class Graphics
         RenderingServer.DirectionalShadowAtlasSetSize(settings.Shadows switch { ShadowQuality.Low => 2048, ShadowQuality.High => 8192, _ => 4096 }, true);
         // The full quality costs more than all trees together, and the difference can hardly be seen.
         var fine = settings.Shadows == ShadowQuality.High;
-        if (settings.FineShade != FineShade.Off)
+        if (settings.ShadeInCorners != FineShade.Off)
         {
             // Half the pixels are enough for the light that surfaces throw at each other, but not for the narrow gaps.
             RenderingServer.EnvironmentSetSsaoQuality(RenderingServer.EnvironmentSsaoQuality.High, false, 0.5f, 2, 100, 400);

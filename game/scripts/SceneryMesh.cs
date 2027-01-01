@@ -18,9 +18,10 @@ internal static class SceneryMesh
     /// <summary>What a tile has besides its ground.</summary>
     /// <param name="Plants">For the plain look: the raw content of a MultiMesh for each kind.</param>
     /// <param name="Trees">For the detailed one.</param>
-    public sealed record Computed(TerrainView.Shape? Houses, TerrainView.Shape? Roads, IReadOnlyList<(PlantKind Kind, int Count, float[] Buffer)> Plants, LodBatch? Trees);
+    /// <param name="Fittings">Chimneys, gutters and what else is only seen from near.</param>
+    public sealed record Computed(TerrainView.Shape? Houses, TerrainView.Shape? Fittings, TerrainView.Shape? Roads, IReadOnlyList<(PlantKind Kind, int Count, float[] Buffer)> Plants, LodBatch? Trees);
 
-    private const float HousesSeenFrom = 2500, TreesSeenFrom = 2500, BushesSeenFrom = 400;
+    private const float HousesSeenFrom = 2500, FittingsSeenFrom = 600, TreesSeenFrom = 2500, BushesSeenFrom = 400;
     private const int Numbers = 16;             // for each tree: a transform of 3 x 4 and a colour
     private const float Foundation = 1.5f;      // m that walls reach into the ground, because it is never quite level
     private const float Eaves = 0.35f;          // m that a roof reaches over the walls
@@ -94,8 +95,9 @@ internal static class SceneryMesh
         var (cx, cz) = (minX + size / 2, minZ + size / 2);
         double Ground(double x, double z) => height(Math.Clamp(x, minX, minX + size), Math.Clamp(z, minZ, minZ + size));
 
-        var houses = new Builder();
-        foreach (var building in planting.Buildings(minX, minZ, size)) AddHouse(houses, building, cx, cz, Ground);
+        var (houses, fittings) = (new Builder(), new Builder());
+        foreach (var building in planting.Buildings(minX, minZ, size)) AddHouse(houses, Graphics.Current.HasDeepHouses ? fittings : null, building, cx, cz, Ground);
+        var near = fittings.IsEmpty ? null : fittings.ToShape();
 
         var roads = new Builder();
         foreach (var piece in planting.Roads(minX, minZ, size)) AddRoad(roads, piece, cx, cz, height);
@@ -116,7 +118,7 @@ internal static class SceneryMesh
                 if (chosen[i].Species < 0 || plant.X < minX || plant.Z < minZ || plant.X >= minX + size || plant.Z >= minZ + size || !Grows(plant)) continue;
                 AddTree(batch, plant, trees[chosen[i].Species].Species, chosen[i].Variant, (float)(height(plant.X, plant.Z) - 0.1));
             }
-            return new(houses.IsEmpty ? null : houses.ToShape(), roads.IsEmpty ? null : roads.ToShape(), plants, batch);
+            return new(houses.IsEmpty ? null : houses.ToShape(), near, roads.IsEmpty ? null : roads.ToShape(), plants, batch);
         }
         foreach (var kind in planting.Plants(minX, minZ, size).Where(Grows).GroupBy(p => p.Kind))
         {
@@ -141,7 +143,7 @@ internal static class SceneryMesh
             }
             plants.Add((kind.Key, all.Count, buffer));
         }
-        return new(houses.IsEmpty ? null : houses.ToShape(), roads.IsEmpty ? null : roads.ToShape(), plants, null);
+        return new(houses.IsEmpty ? null : houses.ToShape(), near, roads.IsEmpty ? null : roads.ToShape(), plants, null);
     }
 
     private static void AddTree(LodBatch to, Plant plant, string species, int variant, float height)
@@ -178,7 +180,8 @@ internal static class SceneryMesh
     /// <summary>Of the colours of walls, the strong red ones are brick.</summary>
     public static Color Walled(Color colour) => Skins.With(colour, colour.R > 1.5f * colour.G && colour.G > colour.B ? Finish.Brick : Finish.Plaster);
 
-    private static void AddHouse(Builder to, Building b, double cx, double cz, Func<double, double, double> ground)
+    /// <param name="fittings">Or null without them.</param>
+    private static void AddHouse(Builder to, Builder? fittings, Building b, double cx, double cz, Func<double, double, double> ground)
     {
         var (sin, cos) = Math.SinCos(b.Turn);
         (double X, double Z) Place(double along, double across) => (b.X + along * cos - across * sin, b.Z + along * sin + across * cos);
@@ -226,6 +229,7 @@ internal static class SceneryMesh
 
         Box(-halfWidth, halfWidth, -halfDepth, halfDepth, foot, top, wall, b.Roof > 0 ? null : roof);
         if (b.Roof > 0) Gable(-halfWidth, halfWidth, top, top + b.Roof);
+        if (fittings is not null) new HouseFittings(fittings, b, At, level, top, Eaves, wall, roof, purpose => Planting.Random(column, row, purpose)).Add();
         if (b.Use != BuildingUse.Church || b.Width < 12) return;
         // Churches get a tower at one end.
         var side = Math.Min(halfDepth * 0.8, 4);
@@ -241,6 +245,8 @@ internal static class SceneryMesh
     {
         if (computed.Houses is { } houses)
             parent.AddChild(new MeshInstance3D { Mesh = TerrainView.Mesh(houses, Skins.Painted), Position = centre, VisibilityRangeEnd = Graphics.Seen(HousesSeenFrom) });
+        if (computed.Fittings is { } fittings)
+            parent.AddChild(new MeshInstance3D { Mesh = TerrainView.Mesh(fittings, Skins.Painted), Position = centre, VisibilityRangeEnd = Graphics.Seen(FittingsSeenFrom) });
         if (computed.Roads is { } roads)
             parent.AddChild(new MeshInstance3D
             {
