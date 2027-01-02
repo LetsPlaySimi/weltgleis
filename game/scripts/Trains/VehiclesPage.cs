@@ -57,13 +57,10 @@ public partial class VehiclesPage(Library library, Action back, Action fleet) : 
 
     private void Look() => Job.Start(async (progress, cancel) =>
     {
-        progress.Report(new("Looking for vehicles", 0, 0));
         using var downloader = new TrainDownloader(Library.Trains, Library.Addresses);
-        if (!await downloader.RefreshAsync(cancel)) return "No connection to the list of vehicles. This is what was there last time.";
+        if (await downloader.UpdateAsync(progress, cancel) is not { } updated) return "No connection to the list of vehicles. This is what was there last time.";
         await downloader.FetchPicturesAsync(cancel);
-        var outdated = downloader.Outdated();
-        await downloader.DownloadAsync(outdated, progress, cancel);
-        return outdated.Count == 0 ? "" : $"Brought up to date: {string.Join(", ", outdated.Select(p => p.Vehicle.Name).Distinct())}.";
+        return Library.NewsOf(updated);
     });
 
     private void Download(IReadOnlyList<(VehicleEntry Vehicle, LiveryEntry Livery)> wanted)

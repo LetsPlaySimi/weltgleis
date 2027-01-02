@@ -24,6 +24,7 @@ public partial class FleetPage(Library library, Action back, Action more, Action
     private VBoxContainer _about = null!;
     private VehicleKind? _kind;
     private Carriage? _chosen;
+    private Button? _delete;
 
     protected override void Fill()
     {
@@ -43,6 +44,11 @@ public partial class FleetPage(Library library, Action back, Action more, Action
     {
         ShowFleet();
         TakePictures(ShowFleet);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_delete is not null) _delete.Disabled = Job.IsBusy;
     }
 
     private static bool Same(Carriage a, Carriage b) => a.Vehicle.Info.Id == b.Vehicle.Info.Id && a.Livery.Info.Id == b.Livery.Info.Id;
@@ -71,6 +77,7 @@ public partial class FleetPage(Library library, Action back, Action more, Action
     private void About()
     {
         Clear(_about);
+        _delete = null;
         if (_chosen is not { } chosen) return;
         var name = Text(chosen.Vehicle.Info.Name);
         name.ThemeTypeVariation = DesignTheme.Heading;
@@ -117,7 +124,6 @@ public partial class FleetPage(Library library, Action back, Action more, Action
             ShowFleet();
         });
         delete.CustomMinimumSize = new Vector2(0, 70);
-        delete.Disabled = Job.IsBusy;
-        _about.AddChild(delete);
+        _about.AddChild(_delete = delete);
     }
 }
