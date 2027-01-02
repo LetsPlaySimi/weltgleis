@@ -152,9 +152,10 @@ How often a wiper moves is from two cab rides of that channel: every 7.65 s with
 | | |
 |-|-|
 | PZB horn | The real one, 349 Hz, from a cab ride with a Talent. It sounds there after distant signals at caution, as often as the rules say |
-| Sifa | **Stand-in**: the buzzer of the dead man's device in a Belgian AM66, 430 Hz. No free recording of a German one was found |
+| Sifa | **Stand-in**: the buzzer of the dead man's device in a Belgian AM66, 430 Hz. No free recording of a German one was found. It is heard for less than half a second at a time, so the waves of one tone are averaged and held, with the noise of the recording under them |
 
-Neither was changed in pitch. They were chosen by measuring, and then listened to.
+Neither was changed in pitch. They were chosen by measuring, and then listened to. At first the buzzer was joined from four tones. Their harmonics differ by up to
+20 dB, so it wobbled as they came round. Now the harmonics stay the same as long as it sounds.
 
 ## Numbers
 
