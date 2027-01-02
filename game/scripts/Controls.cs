@@ -16,7 +16,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
     private const double LeverRate = 0.6; // of full travel per second
     private const double BrakeStep = 0.15;
     private const float DeadZone = 0.2f;
-    private bool _low, _high; // horns that a key holds
+    private bool _low, _high, _open; // what a key holds
 
     private double Get(string name) => registry[name].Value;
     private void Set(string name, double value) => registry[name].TryWrite(value);
@@ -43,6 +43,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
         var shift = Input.IsKeyPressed(Key.Shift);
         Hold("cab.horn.low", Input.IsKeyPressed(Key.T) && !shift || Input.IsJoyButtonPressed(0, JoyButton.X), ref _low);
         Hold("cab.horn.high", Input.IsKeyPressed(Key.T) && shift, ref _high);
+        Hold("cab.doors.open", Input.IsKeyPressed(Key.U), ref _open);
     }
 
     /// <summary>Writes only what changes, because a finger or the mouse may hold it as well.</summary>
@@ -64,7 +65,6 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
     {
         switch (input)
         {
-            case InputEventKey { Keycode: Key.U, Echo: false } open: Set("cab.doors.open", open.Pressed ? 1 : 0); break;
             case InputEventKey { Keycode: Key.S, Echo: false } fill:
                 if (fill.Pressed) Valve(BrakeValvePosition.Release);
                 else if (Get("cab.brake_valve.position") == (int)BrakeValvePosition.Release) Valve(BrakeValvePosition.Running);
