@@ -92,6 +92,8 @@ public partial class CabView : Node3D
         var layer = new CanvasLayer { Layer = 5 };
         AddChild(layer);
         _hint.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color(0.05f, 0.06f, 0.08f, 0.85f), ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 4, ContentMarginBottom = 4 });
+        // The box is always dark, but the theme makes a label black in the light look.
+        _hint.AddThemeColorOverride("font_color", Colors.White);
         layer.AddChild(_hint);
     }
 
