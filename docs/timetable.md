@@ -33,7 +33,7 @@ plan for what is ahead; what has happened stays.
 
 ## On the tablet
 
-In the cab a tablet on the desk shows the time, the delay and the next stops. A click on it opens the whole timetable, like the Tab key. Where it lies says
+In the cab a tablet on the desk shows the time, the delay and the next three stops. A click on it opens the whole timetable, like the Tab key. Where it lies says
 `cab.json` of the vehicle, see [cab-format.md](cab-format.md#the-tablet).
 
 ## At a stop

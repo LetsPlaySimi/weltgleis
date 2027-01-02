@@ -114,10 +114,10 @@ everywhere else and have `min` (0), `max` (1), `start` (0), `unit` and `whole` (
 
 ### The tablet
 
-`"tablet": { "at": [-0.62, -7.87, 2.493], "lean": 14 }` says where a tablet with the [timetable](timetable.md) lies. The game brings the tablet
-itself, 25 x 18 cm, so the model has nothing for it. A click on it opens the timetable in large. Without this line there is none.
+`"tablet": { "at": [-0.62, -7.89, 2.493] }` says where a tablet with the [timetable](timetable.md) lies. The game brings the tablet
+itself, 19.5 x 13.5 cm, so the model has nothing for it. A click on it opens the timetable in large. Without this line there is none.
 
-`at` is the middle of its lower edge on the desk, in metres from the origin of `cab_front`, as Blender shows it. `lean` raises the upper edge, in
+`at` is the middle of its lower edge on the desk, in metres from the origin of `cab_front`, as Blender shows it. It lies flat; `lean` raises the upper edge, in
 degrees, and `turn` turns it anticlockwise. Put it where the driver can see it, usually in the middle of the desk, and where it hides no gauge, lamp or
 switch. The same place is used in the second cab.
 

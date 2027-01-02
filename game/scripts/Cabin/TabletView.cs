@@ -11,8 +11,8 @@ namespace Weltgleis.Game.Cabin;
 /// <summary>A tablet on the desk of the driver that shows the timetable. Its place comes from the cab, the tablet itself is the same in all.</summary>
 public partial class TabletView : Node3D
 {
-    // Metres. About the size of a usual tablet of 11 inches.
-    private const float Width = 0.25f, Depth = 0.18f, Thickness = 0.007f, Edge = 0.011f, Corner = 0.012f;
+    // Metres. The size of a small tablet of 8 inches, so that it looks no larger than the screens behind it.
+    private const float Width = 0.195f, Depth = 0.135f, Thickness = 0.0065f, Edge = 0.008f, Corner = 0.01f;
     private const int PixelWidth = 1000;
     private const double LookAgain = 0.25; // s
 
@@ -117,9 +117,9 @@ public partial class TabletView : Node3D
     /// <summary>The next stops in large letters, because the whole tablet is small from the driver's seat.</summary>
     private sealed partial class Page(Journey journey, Vector2I size) : Node2D
     {
-        private const int Rows = 5, Head = 130, Titles = 62, Space = 36, ArrivalAt = 770, DepartureAt = 964;
+        private const int Rows = 3, Head = 160, Space = 36, Right = 964, NameEnds = 690;
 
-        private sealed record Line(string Name, string Arrival, string Departure, bool IsNow, bool IsPast);
+        private sealed record Line(string Name, string Time, bool IsNow);
 
         private Line[] _lines = [];
         private string _clock = "", _delay = "", _shown = "";
@@ -132,10 +132,8 @@ public partial class TabletView : Node3D
             var calls = journey.Calls;
             var now = journey.Here ?? journey.Next;
             var at = Math.Max(0, calls.ToList().IndexOf(now!));
-            // The last stop stays above the next one, as long as not all of the rest fits.
-            var first = Math.Clamp(at - 1, 0, Math.Max(0, calls.Count - Rows));
-            _lines = [.. calls.Skip(first).Take(Rows).Select((call, i) => new Line(call.Plan.Name, call.IsSkipped ? "missed" : TimetableScreen.Clock(call.Plan.Arrival), TimetableScreen.Clock(call.Plan.Departure),
-                first + i == at, first + i < at))];
+            // At a stop the time to leave counts, on the way the one to arrive.
+            _lines = [.. calls.Skip(at).Take(Rows).Select((call, i) => new Line(call.Plan.Name, TimetableScreen.Clock(call == journey.Here ? call.Plan.Departure ?? call.Plan.Arrival : call.Plan.Arrival), i == 0))];
             _clock = TimetableScreen.Clock(journey.Now);
             _delay = Journey.Minutes(journey.Delay) is > 0 and var late ? $"+{late} min" : "";
             var shown = string.Join("|", _lines.Select(l => l.ToString()).Append(_clock).Append(_delay).Append(Design.Settings.Appearance.ToString()));
@@ -150,29 +148,25 @@ public partial class TabletView : Node3D
             void Write(Font font, float x, float y, string text, int height, Color ink, HorizontalAlignment align) => HudPaint.Write(this, font, new Vector2(x, y), text, height, ink, align);
             DrawRect(new Rect2(Vector2.Zero, size), colour.Paper);
             DrawRect(new Rect2(0, 0, size.X, Head), colour.Strong);
-            Write(Design.Bold, Space, 92, journey.IsFinished ? "Arrived" : "Timetable", 76, colour.OnStrong, HorizontalAlignment.Left);
-            Write(Design.Figures, DepartureAt, 95, _clock, 88, colour.OnStrong, HorizontalAlignment.Right);
+            Write(Design.Bold, Space, 114, journey.IsFinished ? "Arrived" : "Timetable", 92, colour.OnStrong, HorizontalAlignment.Left);
+            Write(Design.Figures, Right, 118, _clock, 110, colour.OnStrong, HorizontalAlignment.Right);
             if (_delay.Length > 0)
             {
-                DrawRect(new Rect2(500, 26, 230, Head - 52), Design.Red);
-                Write(Design.Figures, 615, 88, _delay, 60, Colors.White, HorizontalAlignment.Center);
+                DrawRect(new Rect2(478, 30, 210, Head - 60), Design.Red);
+                Write(Design.Figures, 583, 104, _delay, 64, Colors.White, HorizontalAlignment.Center);
             }
-            Write(Design.Medium, Space, Head + 48, "Stop", 38, colour.Ink, HorizontalAlignment.Left);
-            Write(Design.Medium, ArrivalAt, Head + 48, "Arrive", 38, colour.Ink, HorizontalAlignment.Right);
-            Write(Design.Medium, DepartureAt, Head + 48, "Leave", 38, colour.Ink, HorizontalAlignment.Right);
 
-            var row = (float)(size.Y - Head - Titles) / Rows;
+            var row = (float)(size.Y - Head) / Rows;
             for (var i = 0; i < _lines.Length; i++)
             {
-                var (line, top) = (_lines[i], Head + Titles + row * i);
-                var ink = line.IsNow ? colour.OnAccent : line.IsPast ? colour.Ink with { A = 0.5f } : colour.Ink;
+                var (line, top) = (_lines[i], Head + row * i);
+                var ink = line.IsNow ? colour.OnAccent : colour.Ink;
                 if (line.IsNow) DrawRect(new Rect2(0, top, size.X, row), colour.Accent);
-                else DrawRect(new Rect2(0, top, size.X, 2), colour.Ink with { A = 0.35f });
-                var (font, height) = (line.IsNow ? Design.CondensedBold : Design.CondensedSemiBold, 62);
-                while (height > 34 && HudPaint.WidthOf(font, line.Name, height) > ArrivalAt - 170 - Space) height -= 2;
-                Write(font, Space, top + row * 0.7f, line.Name, height, ink, HorizontalAlignment.Left);
-                Write(Design.Figures, ArrivalAt, top + row * 0.7f, line.Arrival, 62, ink, HorizontalAlignment.Right);
-                Write(Design.Figures, DepartureAt, top + row * 0.7f, line.Departure, 62, ink, HorizontalAlignment.Right);
+                else DrawRect(new Rect2(0, top, size.X, 3), colour.Ink with { A = 0.35f });
+                var (font, height) = (line.IsNow ? Design.CondensedBold : Design.CondensedSemiBold, 96);
+                while (height > 44 && HudPaint.WidthOf(font, line.Name, height) > NameEnds - Space) height -= 2;
+                Write(font, Space, top + row / 2 + height * 0.35f, line.Name, height, ink, HorizontalAlignment.Left);
+                Write(Design.Figures, Right, top + row / 2 + 36, line.Time, 104, ink, HorizontalAlignment.Right);
             }
         }
     }
