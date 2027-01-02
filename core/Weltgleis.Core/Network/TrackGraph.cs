@@ -59,6 +59,8 @@ public sealed class TrackGraph
     public int Count => _points.Count;
     public Point this[int point] => _points[point];
     public IReadOnlyList<int> Neighbours(int point) => _neighbours[point];
+    /// <summary>Whether tracks part at a point, and do not merely cross.</summary>
+    public bool IsSwitch(int point) => _isSwitch[point];
     /// <summary>Height of the top of rail above the scene zero, in metres.</summary>
     public double Height(int point) => _heights.Length == 0 ? 0 : _heights[point];
     /// <summary>The properties of the track between two neighbouring points.</summary>

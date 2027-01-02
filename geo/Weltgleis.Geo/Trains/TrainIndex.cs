@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Weltgleis.Core;
 using System.Text.Json.Serialization;
+using Weltgleis.Core.Sound;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
 
@@ -11,17 +12,22 @@ namespace Weltgleis.Geo.Trains;
 /// <param name="Picture">Name of a picture from the side, beside the index, for vehicles with a model.</param>
 public sealed record LiveryEntry(string Id, string Name, string[] Authors, string License, Paint? Paint, string? Picture, string File, long Size, string Hash);
 
+/// <summary>The sounds of a vehicle, for games that know them.</summary>
+public sealed record SoundsEntry(string File, long Size, string Hash);
+
 /// <summary>A vehicle as the game can download it. It is of use only together with one of its liveries.</summary>
 /// <param name="Format">Of the vehicle. The game skips what is newer than itself.</param>
 /// <param name="MaxSpeed">In m/s.</param>
 /// <param name="Power">In watts, or null without a drive.</param>
+/// <param name="Sounds">Null if it has none of its own.</param>
 public sealed record VehicleEntry(string Id, string Name, string Description, VehicleKind Kind, string[] Authors, string License, int Format,
-    VehicleShape Shape, double? MaxSpeed, double? Power, string File, long Size, string Hash, LiveryEntry[] Liveries)
+    VehicleShape Shape, double? MaxSpeed, double? Power, string File, long Size, string Hash, LiveryEntry[] Liveries, SoundsEntry? Sounds = null)
 {
     [JsonIgnore]
     public bool IsKnownFormat => Format == VehicleInfo.CurrentFormat;
 
     internal bool IsValid => PackChecker.IsId(Id) && Name is not null && Authors is not null && File == PackArchive.NameOf(Id, Hash) && Shape is { IsPossible: true }
+        && (Sounds is null || Sounds.File == PackArchive.NameOf(Id + "_sounds", Sounds.Hash))
         && Liveries is not null && Liveries.All(l => l is { Name: not null, Authors: not null } && PackChecker.IsId(l.Id)
             && l.File == PackArchive.NameOf(VehicleFiles.KeyOf(Id, l.Id), l.Hash) && (l.Paint is null || TrainChecker.IsPaint(l.Paint))
             && (l.Picture is null ? l.Paint is not null : l.Picture.StartsWith(VehicleFiles.KeyOf(Id, l.Id) + "-", StringComparison.Ordinal) && IsPicture(l.Picture)));
@@ -69,11 +75,11 @@ public sealed record TrainIndex(int Format, VehicleEntry[] Vehicles)
     public static TrainIndex Build(string vehicles, string output)
     {
         Directory.CreateDirectory(output);
-        (string File, long Size, string Hash) Archive(string folder, string key)
+        (string File, long Size, string Hash) Archive(string folder, string key, Func<string, bool> isPart)
         {
-            var hash = PackArchive.Hash(folder, VehicleFiles.IsPart);
+            var hash = PackArchive.Hash(folder, isPart);
             var file = PackArchive.NameOf(key, hash);
-            PackArchive.Create(folder, Path.Combine(output, file), VehicleFiles.IsPart);
+            PackArchive.Create(folder, Path.Combine(output, file), isPart);
             return (file, new FileInfo(Path.Combine(output, file)).Length, hash);
         }
 
@@ -84,7 +90,7 @@ public sealed record TrainIndex(int Format, VehicleEntry[] Vehicles)
             var liveries = Directory.EnumerateDirectories(Path.Combine(folder, VehicleInfo.Liveries)).Order(StringComparer.Ordinal).Select(path =>
             {
                 var livery = LiveryInfo.FromJson(File.ReadAllText(Path.Combine(path, LiveryInfo.FileName)));
-                var (name, bytes, checksum) = Archive(path, VehicleFiles.KeyOf(info.Id, livery.Id));
+                var (name, bytes, checksum) = Archive(path, VehicleFiles.KeyOf(info.Id, livery.Id), VehicleFiles.IsPart);
                 string? picture = null;
                 if (File.Exists(Path.Combine(path, VehicleFiles.Left)))
                 {
@@ -94,9 +100,15 @@ public sealed record TrainIndex(int Format, VehicleEntry[] Vehicles)
                 }
                 return new LiveryEntry(livery.Id, livery.Name, livery.Authors, livery.License, livery.Paint, picture, name, bytes, checksum);
             }).ToArray();
-            var (file, size, hash) = Archive(folder, info.Id);
+            var (file, size, hash) = Archive(folder, info.Id, VehicleFiles.IsPart);
+            SoundsEntry? sounds = null;
+            if (File.Exists(Path.Combine(folder, SoundDefinition.FileName)))
+            {
+                var (sound, bytes, checksum) = Archive(folder, info.Id + "_sounds", VehicleFiles.IsSoundPart);
+                sounds = new(sound, bytes, checksum);
+            }
             return new VehicleEntry(info.Id, info.Name, info.Description, info.Kind, info.Authors, info.License, info.Format, VehicleShape.Of(physics),
-                physics.TopSpeed, physics.Drive?.MaxPower, file, size, hash, liveries);
+                physics.TopSpeed, physics.Drive?.MaxPower, file, size, hash, liveries, sounds);
         }).ToArray();
         var index = new TrainIndex(CurrentFormat, entries);
         File.WriteAllText(Path.Combine(output, FileName), index.ToJson());

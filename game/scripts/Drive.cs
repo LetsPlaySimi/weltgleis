@@ -13,6 +13,7 @@ using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
 using Weltgleis.Game.Driving;
+using Weltgleis.Game.Sound;
 using Weltgleis.Game.Touch;
 using Weltgleis.Game.Trains;
 
@@ -35,6 +36,7 @@ public partial class Drive : Node3D
     private readonly IReadOnlyList<PlatformPiece> _platforms;
     private readonly IReadOnlyList<Carriage> _carriages;
     private readonly VehicleModels _models;
+    private readonly SoundFiles _sounds;
     private readonly TrainService _service;
     private readonly Actions _actions;
     private readonly VariableRegistry _registry = new();
@@ -50,13 +52,15 @@ public partial class Drive : Node3D
     private Controls _controls = null!;
     private ApiServer? _api;
     private TrainParticles? _particles;
+    private SoundView? _sound;
+    private DriveProgram? _program;
     private readonly WorldOrigin _origin;
 
     /// <param name="view">The network to drive on, as it is shown.</param>
     /// <param name="service">What the signs of the train say.</param>
-    internal Drive(NetworkView view, IReadOnlyList<Carriage> carriages, VehicleModels models, TrainService service, Actions actions)
+    internal Drive(NetworkView view, IReadOnlyList<Carriage> carriages, VehicleModels models, SoundFiles sounds, TrainService service, Actions actions)
     {
-        (_graph, _platforms, _carriages, _models, _service, _actions) = (view.World.Graph, view.Platforms, carriages, models, service, actions);
+        (_graph, _platforms, _carriages, _models, _sounds, _service, _actions) = (view.World.Graph, view.Platforms, carriages, models, sounds, service, actions);
         _origin = new WorldOrigin(view.Frame, view, this);
         // Before everything that looks where the camera is.
         ProcessPriority = -1;
@@ -96,6 +100,9 @@ public partial class Drive : Node3D
         if (Graphics.Current.Particles != EffectQuality.Off) AddChild(_particles = new TrainParticles(_train, _route, _trainView.Places, Graphics.Current.Particles));
         AddChild(new ResolutionKeeper());
         AddChild(_cameras = new CameraRig(_trainView));
+        // The map knows no joints in the rails. Where the blocks of the signals end there is an insulated one (estimate: at every main signal).
+        if (SoundView.IsOn) AddChild(_sound = new SoundView(_train, _route, _carriages, _sounds, () => _signals.Signals.Where(s => s.IsMain).Select(s => s.RouteDistance).OfType<double>()));
+        _program = DriveProgram.FromCommandLine(_registry, _train, _cameras);
         AddChild(_hud = new Hud(_registry, _train, _route, _signals, new Hud.Actions(
             Map: () => _map.Toggle(),
             Camera: () => _cameras.Toggle(),
@@ -183,6 +190,7 @@ public partial class Drive : Node3D
             if (ViewTour.Ride.Speed is { } speed) _train.SetSpeed(speed);
             if (ViewTour.Ride.Lever is { } lever) (_train.Controls.Key, _train.Controls.ParkingBrake, _train.Controls.Reverser, _train.Controls.CombinedLever) = (DriverKey.On, false, 1, lever);
             if (ViewTour.Ride.Brake is { } brake) _train.Controls.BrakeLever = brake;
+            _program?.Update(step);
             _train.Advance(step);
             _crossings.Update(_train.Position, _train.Length, _train.Speed, step);
         }
@@ -194,6 +202,7 @@ public partial class Drive : Node3D
         _particles?.Update(Math.Min(delta, 0.1), _cameras.InCab);
         _origin.Follow(_trainView.LeadBody.Position);
         _cameras.Update(delta);
+        _sound?.Update(delta, _trainView.LeadBody, _cameras.IsShown, _cameras.InCab, _pause.Visible);
         _hud.Update();
     }
 

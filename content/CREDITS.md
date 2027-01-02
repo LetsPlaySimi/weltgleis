@@ -31,6 +31,23 @@ no manufacturer names and no logos.
 | ../game/assets/sky/evening_4k.hdr | Greg Zaal, Jarod Guest (Poly Haven) | https://polyhaven.com/a/kloppenheim_06_puresky | CC0 1.0 | none |
 | ../game/assets/sky/overcast_4k.hdr | Sergej Majboroda, Jarod Guest (Poly Haven) | https://polyhaven.com/a/overcast_soil_puresky | CC0 1.0 | none |
 | ../game/icon.png, icon_ios.png, splash.png | Weltgleis contributors | own work, the logo of the project | CC BY-SA 4.0 | |
+| ../game/assets/sounds/rolling-slow.ogg | felix.blume | https://freesound.org/people/felix.blume/sounds/237947/ | CC0 1.0 | cut, mono, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/rolling-medium.ogg | udo noll (radio aporee) | https://archive.org/details/aporee_11972_14051 | CC BY-SA 3.0 | cut, mono, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/rolling-fast.ogg | Roy Zuo | https://commons.wikimedia.org/wiki/File:%2820260502%29_Trains_speed_past_Bitterfeld_station.webm | CC BY-SA 4.0 | cut, mono, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/rolling-very-fast.ogg | Roy Zuo | https://commons.wikimedia.org/wiki/File:%2820260502%29_Trains_speed_past_Bitterfeld_station.webm | CC BY-SA 4.0 | cut, mono, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/bridge.ogg | klankbeeld | https://freesound.org/people/klankbeeld/sounds/250924/ | CC BY 4.0 | cut, mono, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/squeal-curve.ogg | cognito perceptu | https://freesound.org/people/cognito%20perceptu/sounds/181868/ | CC0 1.0 | cut, mono, low tones removed, tools/sounds/prepare.sh |
+| ../game/assets/sounds/squeal-stop.ogg | VlatkoBlazek | https://freesound.org/people/VlatkoBlazek/sounds/322886/ | CC BY 4.0 | cut, mono, low tones removed, tools/sounds/prepare.sh |
+| ../game/assets/sounds/squeal-stop-blocks.ogg | benba.croak382 (radio aporee) | https://archive.org/details/aporee_72853_85052 | CC BY 3.0 | cut, mono, low tones removed, tools/sounds/prepare.sh |
+| ../game/assets/sounds/brake-blocks.ogg | fotoralf (radio aporee) | https://archive.org/details/aporee_56681_64844 | CC BY 3.0 | cut, mono, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/air.ogg | benba.croak382 (radio aporee) | https://archive.org/details/aporee_72853_85052 | CC BY 3.0 | cut, mono, low tones removed, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/air-release.wav | totalcult | https://freesound.org/people/totalcult/sounds/388568/ | CC0 1.0 | cut, mono, faded out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/hit-joint.wav | WeenyBeany | https://freesound.org/people/WeenyBeany/sounds/769890/ | CC BY 4.0 | 24 single blows cut out, mono, tools/sounds/prepare.sh |
+| ../game/assets/sounds/hit-switch.wav | klankbeeld | https://freesound.org/people/klankbeeld/sounds/174036/ | CC BY 4.0 | 16 single blows cut out, mono, tools/sounds/prepare.sh |
+| ../game/assets/sounds/hit-cab.wav | fotoralf (radio aporee) | https://archive.org/details/aporee_3530_4822 | CC BY-SA 3.0 | 20 single blows cut out, mono, tools/sounds/prepare.sh |
+| ../game/assets/sounds/cab-rumble.ogg | fotoralf (radio aporee) | https://archive.org/details/aporee_3531_4823 | CC BY-SA 3.0 | cut, only below 260 Hz, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/cab-air.ogg | byewokko (radio aporee) | https://archive.org/details/aporee_45997_52265 | CC BY-SA 3.0 | cut, only above 250 Hz, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/birds.ogg | udo noll (radio aporee) | https://archive.org/details/aporee_44245_50316 | CC BY-SA 3.0 | cut, only above 1100 Hz, tools/sounds/prepare.sh |
 | ../game/assets/fonts/Barlow*.otf | The Barlow Project Authors (Jeremy Tribby) | https://github.com/jpt/barlow | SIL OFL 1.1, see game/assets/fonts/LICENSE.txt | none |
 | ../game/assets/fonts/FontAwesome7Free-Solid.otf | Fonticons, Inc. | https://fontawesome.com | icons CC BY 4.0, font file SIL OFL 1.1 | none |
 | ../game/assets/menu/background.jpg | Weltgleis contributors | own work, the scene game/scenes/MenuScene.tscn with the vehicles of https://github.com/LetsPlaySimi/weltgleis-trains, see docs/menu-picture.md | CC BY-SA 4.0 | |
