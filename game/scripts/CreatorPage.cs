@@ -13,12 +13,17 @@ namespace Weltgleis.Game;
 public partial class CreatorPage(Library library, Action back, Action<string, string> drive) : Page(library, "Route Creator", back)
 {
     private readonly List<NetworkStation> _stops = [];
+    private const int ManyStops = 4;
+    private const float LeastList = 150, LeastStops = 190; // points that the list of stations keeps, and the stations of the route
+
     private readonly JobBar _job = new();
+    private readonly ScrollContainer _stopsRoom = new() { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, ScrollDeadzone = TouchMode.IsOn ? 12 : 0 };
     private RailNetwork _network = new() { Stations = [], Sections = [] };
     private HashSet<NetworkSection> _way = [];
     private RouteInfo? _made;
     private Label _hint = null!;
     private VBoxContainer _chosen = null!, _found = null!;
+    private bool _toLast, _canCreate;
     private LineEdit _search = null!;
     private IconButton _create = null!, _drive = null!;
 
@@ -27,13 +32,14 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
     protected override void Fill()
     {
         _hint = Text();
-        _chosen = new VBoxContainer();
+        _chosen = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _chosen.AddThemeConstantOverride("separation", 6);
+        _stopsRoom.AddChild(_chosen);
         _create = Button(Glyph.Plus, "Create the route", Create, DesignTheme.Primary);
         _drive = Button(Glyph.Play, "Drive it now", () => drive(_made!.Id, _made.Name), DesignTheme.Solid);
         _search = new LineEdit { PlaceholderText = "Find a station", ClearButtonEnabled = true };
         _search.TextChanged += _ => ListStations();
-        foreach (var control in new Control[] { _hint, _chosen, _create, _job, _drive, _search }) Column.AddChild(control);
+        foreach (var control in new Control[] { _hint, _stopsRoom, _create, _job, _drive, _search }) Column.AddChild(control);
         _found = AddList();
 
         _job.Finished += _ => Update();
@@ -55,12 +61,32 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
     {
         _create.Disabled = Job.IsBusy;
         _drive.Visible = !Job.IsBusy && _made is not null;
+        // What has been made needs neither the hint nor to be made again. That leaves more room for the rest.
+        _hint.Visible = _made is null;
+        _create.Visible = _canCreate && _made is null;
+        ShareRoom();
+    }
+
+    /// <summary>The stations of the route take what they need, but leave room for the list below. If that is not enough they scroll.</summary>
+    private void ShareRoom()
+    {
+        _stopsRoom.Visible = _stops.Count > 0;
+        // Together the two always have the room that the buttons and texts leave. If there is none, this shrinks it frame by frame until all fits.
+        var room = _stopsRoom.Size.Y + _found.GetParent<Control>().Size.Y;
+        var height = Mathf.Floor(Math.Min(_chosen.GetCombinedMinimumSize().Y, Math.Max(LeastStops, room - LeastList)));
+        if (_stopsRoom.CustomMinimumSize.Y != height) _stopsRoom.CustomMinimumSize = new Vector2(0, height);
+        else if (_toLast)
+        {
+            _toLast = false;
+            _stopsRoom.ScrollVertical = (int)_chosen.Size.Y;
+        }
     }
 
     private void Add(NetworkStation station)
     {
         if (_stops.Count > 0 && _stops[^1].Id == station.Id) return;
         _stops.Add(station);
+        _toLast = true;
         _made = null;
         _job.Message = "";
         _search.Text = "";
@@ -82,7 +108,8 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
                 Update();
             }, DesignTheme.Small);
             remove.TooltipText = "Remove";
-            _chosen.AddChild(new StopRow(i + 1, what, _stops[i].Name, i == 0, i == _stops.Count - 1, remove));
+            if (_stops.Count >= ManyStops) remove.CustomMinimumSize = new Vector2(52, 52);
+            _chosen.AddChild(new StopRow(i + 1, what, _stops[i].Name, i == 0, i == _stops.Count - 1, _stops.Count >= ManyStops, remove));
         }
 
         var ids = _stops.Select(s => s.Id).ToList();
@@ -90,7 +117,7 @@ public partial class CreatorPage(Library library, Action back, Action<string, st
         var direct = ids.Count > 1 ? _network.Connect(ids, reversing: true) : [];
         var length = way?.Sum(s => s.Length) ?? 0;
         _way = way?.ToHashSet() ?? [];
-        _create.Visible = _stops.Count > 1 && way is not null;
+        _canCreate = _stops.Count > 1 && way is not null;
         _create.Text = $"Create the route (at most {length / 1000:0} km)";
         _hint.Text = _network.Sections.Length == 0 ? "Nothing is downloaded yet. Choose some sections under Route Downloads first."
             : way is null && direct is not null ? "The train would have to change direction on this way, which is not possible yet."

@@ -6,19 +6,21 @@ namespace Weltgleis.Game;
 /// <summary>A station that the route passes, with its number on a line that joins them.</summary>
 public partial class StopRow : HBoxContainer
 {
-    private const float Square = 56, High = 92;
+    private const float Usual = 56, Small = 44; // the square with the number
+    private readonly float _square;
     private readonly int _number;
     private readonly bool _first, _last;
 
-    public StopRow(int number, string what, string name, bool first, bool last, Button remove)
+    /// <param name="tight">Takes less room, for a route with many stations.</param>
+    public StopRow(int number, string what, string name, bool first, bool last, bool tight, Button remove)
     {
-        (_number, _first, _last) = (number, first, last);
-        CustomMinimumSize = new Vector2(0, High);
+        (_number, _first, _last, _square) = (number, first, last, tight ? Small : Usual);
+        CustomMinimumSize = new Vector2(0, tight ? 62 : 92);
         AddThemeConstantOverride("separation", 18);
-        AddChild(new Control { CustomMinimumSize = new Vector2(Square, 0), MouseFilter = MouseFilterEnum.Ignore });
+        AddChild(new Control { CustomMinimumSize = new Vector2(_square, 0), MouseFilter = MouseFilterEnum.Ignore });
         var words = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
         words.AddThemeConstantOverride("separation", 0);
-        words.AddChild(new Label { Text = what, ThemeTypeVariation = DesignTheme.Note });
+        if (!tight) words.AddChild(new Label { Text = what, ThemeTypeVariation = DesignTheme.Note });
         words.AddChild(new Label { Text = name, ThemeTypeVariation = DesignTheme.Strong, ClipText = true, CustomMinimumSize = new Vector2(100, 0) });
         AddChild(words);
         remove.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -30,12 +32,12 @@ public partial class StopRow : HBoxContainer
         var (ink, paper) = (Design.Colour.Ink, Design.Colour.Paper);
         var middle = Size.Y / 2;
         // Across the gap to the next row as well.
-        DrawRect(new Rect2(Square / 2 - 5, _first ? middle : -6, 10, (_first ? 0 : middle + 6) + (_last ? 0 : middle + 6)), ink);
-        DrawRect(new Rect2(0, middle - Square / 2, Square, Square), ink);
-        DrawRect(new Rect2(5, middle - Square / 2 + 5, Square - 10, Square - 10), paper);
+        DrawRect(new Rect2(_square / 2 - 5, _first ? middle : -6, 10, (_first ? 0 : middle + 6) + (_last ? 0 : middle + 6)), ink);
+        DrawRect(new Rect2(0, middle - _square / 2, _square, _square), ink);
+        DrawRect(new Rect2(5, middle - _square / 2 + 5, _square - 10, _square - 10), paper);
         var font = Design.Bold;
         var text = _number.ToString();
-        DrawString(font, new Vector2((Square - font.GetStringSize(text, fontSize: 24).X) / 2, middle + 9), text, fontSize: 24, modulate: ink);
+        DrawString(font, new Vector2((_square - font.GetStringSize(text, fontSize: 24).X) / 2, middle + 9), text, fontSize: 24, modulate: ink);
     }
 }
 
