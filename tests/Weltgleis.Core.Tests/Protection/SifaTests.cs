@@ -83,7 +83,7 @@ public class SifaTests
     }
 
     [Fact]
-    public void ItSaysWhatToDo()
+    public void ItAsksForThePedal()
     {
         var sifa = new Sifa();
         Assert.Null(sifa.Notice);
@@ -91,6 +91,5 @@ public class SifaTests
         Assert.Equal((ProtectionAction.Alive, false), (sifa.Notice!.Action, sifa.Notice.Urgent));
         Run(sifa, 5);
         Assert.True(sifa.Notice!.Urgent);
-        Assert.Contains("lever", sifa.Notice.Advice);
     }
 }

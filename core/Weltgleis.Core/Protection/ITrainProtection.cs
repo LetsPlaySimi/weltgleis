@@ -16,7 +16,8 @@ public enum LampColour { Blue, Yellow, Red, White }
 
 /// <summary>A lamp of a train protection system. It is lit while its variable is not 0.</summary>
 /// <param name="Label">What is written on it.</param>
-public sealed record ProtectionLamp(string Variable, string Label, LampColour Colour);
+/// <param name="Answer">What the driver does about it, or null. It is marked while that is urgent.</param>
+public sealed record ProtectionLamp(string Variable, string Label, LampColour Colour, ProtectionAction? Answer = null);
 
 /// <summary>What a driver can say to a train protection system. The game gives each of them a key and a button.</summary>
 public enum ProtectionAction
@@ -35,12 +36,10 @@ public enum ProtectionAction
 /// <param name="Name">What the driver calls it.</param>
 public sealed record ProtectionControl(ProtectionAction Action, string Variable, string Name);
 
-/// <summary>Something to tell a player who does not know the system.</summary>
-/// <param name="Text">What is going on, in one sentence.</param>
-/// <param name="Advice">What to do, or empty.</param>
-/// <param name="Action">The control that helps now, or null.</param>
+/// <summary>What the system wants from the driver now.</summary>
+/// <param name="Action">The control that helps, or null if only the speed does.</param>
 /// <param name="Urgent">Whether the train brakes or is about to.</param>
-public sealed record ProtectionNotice(string Text, string Advice = "", ProtectionAction? Action = null, bool Urgent = false);
+public sealed record ProtectionNotice(ProtectionAction? Action, bool Urgent);
 
 /// <summary>
 /// Equipment that watches the driver and can stop the train. Every country has its own, so the core knows only this much about it.

@@ -5,105 +5,120 @@ using Weltgleis.Core.Protection;
 using Weltgleis.Core.Units;
 using Weltgleis.Core.Variables;
 using Weltgleis.Game.Style;
-using Weltgleis.Game.Touch;
 
 namespace Weltgleis.Game.Driving;
 
-/// <summary>The lamps of the train protection, the speed it allows, and in words what it wants.</summary>
+/// <summary>
+/// The lamps of the train protection and the speed it allows. A red frame marks what matters now; nothing else appears, so the plate never
+/// changes its size.
+/// </summary>
 internal partial class ProtectionPlate : PanelContainer
 {
-    private const float Side = 64, Gap = 5, NoticeWidth = 560;
+    private const float Side = 64, Gap = 9;
+    private static readonly Color Dark = new("23272e");
 
     private readonly ITrainProtection _protection;
     private readonly VariableRegistry _registry;
     private readonly List<(Lamp Lamp, Variable Variable)> _lamps = [];
     private readonly LimitSign _limit = new(Side);
-    private readonly PanelContainer _box = new();
-    private readonly StyleBoxFlat _style = new() { ContentMarginLeft = 12, ContentMarginRight = 12, ContentMarginTop = 5, ContentMarginBottom = 6 };
-    private readonly Label _notice = new() { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(NoticeWidth, 0) };
+    private readonly Field _limitField = new();
+    private readonly bool _hasLimits;
 
     public ProtectionPlate(ITrainProtection protection, VariableRegistry registry)
     {
         (_protection, _registry) = (protection, registry);
         ThemeTypeVariation = DesignTheme.Hud;
-        Visible = protection.Lamps.Count > 0;
+        _hasLimits = protection.Controls.Any(c => c.Action == ProtectionAction.Release);
     }
 
     public override void _Ready()
     {
-        var column = new VBoxContainer();
-        AddChild(column);
         var row = new HBoxContainer();
         row.AddThemeConstantOverride("separation", (int)Gap);
-        column.AddChild(row);
+        AddChild(row);
         foreach (var lamp in _protection.Lamps)
         {
             var shown = new Lamp(lamp);
             row.AddChild(shown);
             _lamps.Add((shown, _registry[lamp.Variable]));
         }
-        row.AddChild(new Control { CustomMinimumSize = new Vector2(8, 0) });
-        row.AddChild(_limit);
-
-        _box.AddThemeStyleboxOverride("panel", _style);
-        _box.AddChild(_notice);
-        _notice.AddThemeColorOverride("font_color", Colors.White);
-        _notice.AddThemeFontOverride("font", Design.SemiBold);
-        _notice.AddThemeFontSizeOverride("font_size", 20);
-        column.AddChild(_box);
+        if (!_hasLimits) return;
+        _limitField.AddChild(_limit);
+        row.AddChild(_limitField);
     }
 
     public void Update()
     {
-        if (!Visible) return;
-        foreach (var (lamp, variable) in _lamps) lamp.IsLit = variable.Value != 0;
+        var notice = _protection.Notice;
+        var isAnswered = false;
+        foreach (var (lamp, variable) in _lamps)
+        {
+            lamp.IsLit = variable.Value != 0;
+            lamp.IsMarked = notice is { Urgent: true, Action: { } action } && action == lamp.Answer;
+            isAnswered |= lamp.IsMarked;
+        }
+        _limitField.IsMarked = notice is { Urgent: true } && !isAnswered;
         _limit.Visible = _protection.SupervisedSpeed is not null;
         _limit.Value = $"{SpeedConversion.ToKilometresPerHour(_protection.SupervisedSpeed ?? 0):0}";
-        var notice = _protection.Notice;
-        _box.Visible = notice is not null;
-        if (notice is null) return;
-        _style.BgColor = notice.Urgent ? Design.Red : Colors.Transparent;
-        var control = notice.Action is { } action ? _protection.Controls.First(c => c.Action == action) : null;
-        var verb = notice.Advice is "" || notice.Advice.EndsWith('.') ? "Press" : "press";
-        var press = control is null ? "" : $"{verb} {control.Name}{(TouchMode.IsOn ? "" : $" ({ProtectionKeys.NameOf(control.Action)})")}.";
-        _notice.Text = string.Join(" ", new[] { notice.Text, notice.Advice, press }.Where(t => t.Length > 0));
     }
 
-    /// <summary>A lamp as it sits in a cab: a square with words, dark until it is lit.</summary>
-    private sealed partial class Lamp(ProtectionLamp lamp) : Control
+    /// <summary>A dark square that can get a red frame, which is drawn into the gap around it.</summary>
+    private partial class Field : Control
     {
-        private static readonly Color Dark = new("23272e"), Faint = new("7b838c");
-        private bool _isLit;
+        private bool _isMarked;
 
-        public bool IsLit
+        public bool IsMarked
         {
-            set
-            {
-                if (value == _isLit) return;
-                _isLit = value;
-                QueueRedraw();
-            }
+            get => _isMarked;
+            set => Set(ref _isMarked, value);
+        }
+
+        protected virtual Color Back => Dark;
+
+        protected void Set(ref bool field, bool value)
+        {
+            if (value == field) return;
+            field = value;
+            QueueRedraw();
         }
 
         public override Vector2 _GetMinimumSize() => new(Side, Side);
 
         public override void _Draw()
         {
-            var (back, ink) = lamp.Colour switch
-            {
-                LampColour.Blue => (new Color("2a62ff"), Colors.White),
-                LampColour.Yellow => (new Color("ffd21f"), Colors.Black),
-                LampColour.Red => (new Color("e0281c"), Colors.White),
-                _ => (Colors.White, Colors.Black),
-            };
-            DrawRect(new Rect2(Vector2.Zero, Size), _isLit ? back : Dark);
+            if (_isMarked) DrawRect(new Rect2(Vector2.Zero, Size).Grow(Gap / 2), Design.Red);
+            DrawRect(new Rect2(Vector2.Zero, Size), Back);
+        }
+    }
+
+    /// <summary>A lamp as it sits in a cab: a square with words, dark until it is lit.</summary>
+    private sealed partial class Lamp(ProtectionLamp lamp) : Field
+    {
+        private static readonly Color Faint = new("7b838c");
+        private bool _isLit;
+
+        public ProtectionAction? Answer => lamp.Answer;
+        public bool IsLit { set => Set(ref _isLit, value); }
+
+        protected override Color Back => !_isLit ? Dark : lamp.Colour switch
+        {
+            LampColour.Blue => new Color("2a62ff"),
+            LampColour.Yellow => new Color("ffd21f"),
+            LampColour.Red => new Color("e0281c"),
+            _ => Colors.White,
+        };
+
+        public override void _Draw()
+        {
+            base._Draw();
+            var ink = !_isLit ? Faint : lamp.Colour is LampColour.Blue or LampColour.Red ? Colors.White : Colors.Black;
             var words = lamp.Label.Split(' ');
             var (font, size) = (Design.CondensedBold, words.Length > 1 ? 21 : 28);
             var line = size * 1.02f;
             var middle = Size.Y / 2 - line * (words.Length - 1) / 2;
             foreach (var word in words)
             {
-                DrawString(font, new Vector2(0, middle + (font.GetAscent(size) - font.GetDescent(size)) / 2), word, HorizontalAlignment.Center, Size.X, size, _isLit ? ink : Faint);
+                DrawString(font, new Vector2(0, middle + (font.GetAscent(size) - font.GetDescent(size)) / 2), word, HorizontalAlignment.Center, Size.X, size, ink);
                 middle += line;
             }
         }

@@ -68,7 +68,7 @@ public sealed class Pzb
     private bool _active, _passing;
     private double _speed; // km/h
     private double _clock, _endTone, _lampGap, _overTop;
-    private double _brakedFor, _below30, _brakedAt;
+    private double _brakedFor, _below30;
     private bool _mustStop, _again;
     private bool _wasAcknowledge, _releaseUsed, _releasing;
 
@@ -187,7 +187,6 @@ public sealed class Pzb
     {
         if (Braking is not (PzbBraking.None or PzbBraking.TopSpeed)) return;
         Braking = why;
-        _brakedAt = why == PzbBraking.TopSpeed ? _top : Watched ?? 0;
         _brakedFor = _below30 = 0;
         _mustStop = _again = false;
     }
@@ -315,29 +314,11 @@ public sealed class Pzb
         return _close is not null || StartCounts || Leading is not { Acknowledged: true } || Flash;
     }
 
-    public ProtectionNotice? Notice => Braking != PzbBraking.None ? BrakingNotice : !_active ? null
-        : _approaches.Exists(a => !a.Acknowledged) ? new("A signal announces a stop or a low speed.", "", ProtectionAction.Acknowledge, true)
-        : TooFastWarning ? new($"Too fast: this train may run at most {_top - 5:0} km/h.", "Slow down.", null, true)
-        : Watched is { } limit && _speed > limit - 3 && _speed > Slow ? new($"The PZB allows at most {limit:0} km/h here.", "Slow down.", null, true)
-        : !CanLetGo ? null
-        : StartCounts ? new($"Start of the journey: at most {Restricted:0} km/h for the first {StartLength:0} m.", "If the signal allows more:", ProtectionAction.Release)
-        : new($"Still at most {Watched:0} km/h because of the last signal.", "If the next one allows more than 30 km/h:", ProtectionAction.Release);
-
-    private ProtectionNotice BrakingNotice
-    {
-        get
-        {
-            var why = "Forced braking: " + (_again ? "the train did not stop after the last one." : Braking switch
-            {
-                PzbBraking.NotAcknowledged => $"a signal announced a stop or a low speed, and nobody acknowledged it within {TimeToAcknowledge:0} seconds.",
-                PzbBraking.TooFast => $"only {_brakedAt:0} km/h were allowed here because of the last signal.",
-                PzbBraking.ReleasedTooEarly => "the PZB was released although the next signal is not clear.",
-                PzbBraking.PassedStop => "the train passed a signal at stop.",
-                _ => $"this train may run at most {_top - 5:0} km/h.",
-            });
-            return Braking == PzbBraking.TopSpeed ? new(why, "The brake lets go by itself.", null, true)
-                : _speed > ReleasableNow ? new(why, _again ? "Wait until the train stands." : $"Wait until the train is slower than {Releasable:0} km/h.", null, true)
-                : new(why, "", ProtectionAction.Release, true);
-        }
-    }
+    public ProtectionNotice? Notice =>
+        Braking != PzbBraking.None ? new(Braking != PzbBraking.TopSpeed && _speed <= ReleasableNow ? ProtectionAction.Release : null, true)
+        : !_active ? null
+        : _approaches.Exists(a => !a.Acknowledged) ? new(ProtectionAction.Acknowledge, true)
+        : TooFastWarning || _speed > Watched - 3 && _speed > Slow ? new(null, true)
+        : CanLetGo ? new(ProtectionAction.Release, false)
+        : null;
 }

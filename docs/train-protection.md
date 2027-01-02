@@ -11,7 +11,8 @@ first vehicle has a cab at the front has it.
 | Befehl: held down to pass a signal at stop | 4 | | `cab.pzb.override` |
 
 Tablets have buttons for them. Cabs can connect their own controls and lamps, see [api.md](api.md) for all variables. The game shows the
-lamps, the speed that is allowed now, and in words why the train brakes and what to press.
+lamps and the speed that is allowed now. While an answer is urgent, its lamp gets a red frame; while the train is too fast or brakes, the
+allowed speed does. What the buttons are for is in the help (H) and in the pause menu.
 
 ## How it is built
 

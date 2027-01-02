@@ -39,9 +39,5 @@ public sealed class Sifa
         Brakes = _silent >= BrakeAfter - 1e-6;
     }
 
-    public ProtectionNotice? Notice =>
-        Brakes ? new($"Forced braking: the Sifa had no sign of life for {BrakeAfter:0} seconds.",
-            "Put the power lever to zero, then", ProtectionAction.Alive, true)
-        : Lamp ? new("The Sifa asks whether you are awake.", "", ProtectionAction.Alive, Tone)
-        : null;
+    public ProtectionNotice? Notice => Lamp ? new(ProtectionAction.Alive, Tone) : null;
 }

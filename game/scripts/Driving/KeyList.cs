@@ -23,7 +23,7 @@ internal static class KeyList
         (["V", "Backspace", "Esc"], "change the train · start again · pause"),
     ];
 
-    private static readonly (string[] Keys, string What)[] SifaKeys = [(["1"], "Sifa: awake, every 30 seconds")];
+    private static readonly (string[] Keys, string What)[] SifaKeys = [(["1"], "Sifa: awake, every 30 seconds · after its braking: lever to zero first")];
     private static readonly (string[] Keys, string What)[] PzbKeys = [(["2", "3", "4"], "PZB: Wachsam = signal seen · Frei = release · Befehl = pass at stop")];
 
     private const string Camera = "Right mouse button looks around, wheel zooms. In the cab the mouse works the levers.";
@@ -45,7 +45,7 @@ internal static class KeyList
         Menu stops the time. Another train and a new start are there.
         """;
 
-    private const string SifaFingers = "\n\nSifa asks every 30 seconds whether you are awake: tap it.";
+    private const string SifaFingers = "\n\nSifa asks every 30 seconds whether you are awake: tap it.\nAfter a forced braking put the power to zero first.";
 
     private const string PzbFingers = """
 

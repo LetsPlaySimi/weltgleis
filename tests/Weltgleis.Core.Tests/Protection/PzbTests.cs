@@ -704,8 +704,7 @@ public class PzbTests
         ride.Pass(Hz1000, acknowledge: false);
         Assert.Equal(ProtectionAction.Acknowledge, ride.Pzb.Notice!.Action);
         ride.Seconds(5);
-        Assert.Contains("acknowledged", ride.Pzb.Notice!.Text);
-        Assert.Null(ride.Pzb.Notice.Action);
+        Assert.Equal(new ProtectionNotice(null, true), ride.Pzb.Notice);
         ride.Speed = 20;
         ride.Seconds(1);
         Assert.Equal(ProtectionAction.Release, ride.Pzb.Notice!.Action);

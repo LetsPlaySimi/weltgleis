@@ -11,11 +11,11 @@ namespace Weltgleis.Protection.Germany;
 /// <summary>Sifa and PZB 90 in one train.</summary>
 public sealed class GermanProtection : ITrainProtection
 {
-    private static readonly ProtectionLamp SifaLamp = new("cab.sifa.lamp", "Sifa", LampColour.White);
+    private static readonly ProtectionLamp SifaLamp = new("cab.sifa.lamp", "Sifa", LampColour.White, ProtectionAction.Alive);
     private static readonly ProtectionLamp[] PzbLamps =
     [
         new("cab.pzb.lamp_55", "55", LampColour.Blue), new("cab.pzb.lamp_70", "70", LampColour.Blue), new("cab.pzb.lamp_85", "85", LampColour.Blue),
-        new("cab.pzb.lamp_40", "Befehl 40", LampColour.White), new("cab.pzb.lamp_500", "500 Hz", LampColour.Red), new("cab.pzb.lamp_1000", "1000 Hz", LampColour.Yellow),
+        new("cab.pzb.lamp_40", "Befehl 40", LampColour.White), new("cab.pzb.lamp_500", "500 Hz", LampColour.Red), new("cab.pzb.lamp_1000", "1000 Hz", LampColour.Yellow, ProtectionAction.Acknowledge),
     ];
     private static readonly ProtectionControl Pedal = new(ProtectionAction.Alive, "cab.sifa.pedal", "Sifa");
     private static readonly ProtectionControl[] PzbButtons =

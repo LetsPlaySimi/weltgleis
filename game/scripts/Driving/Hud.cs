@@ -231,7 +231,6 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         TractionLock.NoKey => $"No traction: the key is not turned{Hint("K")}",
         TractionLock.ParkingBrake => $"No traction: parking brake{Hint("P")}",
         TractionLock.TrainBrake => $"No traction: train brake applied{Hint("A")}",
-        TractionLock.Protection => "No traction: the train protection brakes",
         TractionLock.NeutralDirection => $"No traction: direction neutral{Hint("PageUp")}",
         TractionLock.NoDrive => $"No traction: no locomotive{Hint("V = other train")}",
         _ => "",

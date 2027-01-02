@@ -18,8 +18,6 @@ internal sealed class ProtectionKeys(ITrainProtection protection, VariableRegist
         _ => (Key.Key4, JoyButton.Invalid),
     };
 
-    public static string NameOf(ProtectionAction action) => OS.GetKeycodeString(Of(action).Key);
-
     // By their place on the keyboard: not every country has the figures without the shift key.
     private static bool IsDown(ProtectionAction action) =>
         Input.IsPhysicalKeyPressed(Of(action).Key) || Of(action).Button is not JoyButton.Invalid and var button && Input.IsJoyButtonPressed(0, button);
