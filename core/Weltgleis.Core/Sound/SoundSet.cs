@@ -39,7 +39,8 @@ internal sealed class Layer
 
     public bool IsHitBy(KnockKind kind) => (_on & 1 << (int)kind) != 0;
 
-    public bool IsFor(string kind) => Source.Only.Length == 0 || Source.Only.Contains(kind);
+    public bool IsFor(SoundingVehicle vehicle) => Source.Only.Length == 0 || Source.Only.Contains(vehicle.Kind)
+        || vehicle.Vehicle.Definition.Drive is not null && Source.Only.Contains("powered");
 
     /// <summary>The loudness as a factor, for the values of <see cref="SoundInput"/>.</summary>
     public float GainAt(ReadOnlySpan<float> values)
@@ -66,7 +67,8 @@ internal sealed class LayerPlayer
     private readonly RunPlayer[] _runs;
     private readonly float[] _gains;
     private Dice _dice;
-    private bool _isThere, _wasSilent = true, _armed = true;
+    private bool _isThere, _wasSilent = true;
+    private bool? _wasAbove;
     private readonly int[] _lately;   // shots that were played last
     private int _shots;
     private double _pause;             // s until the next one by chance
@@ -89,12 +91,11 @@ internal sealed class LayerPlayer
         if (_layer.Source.When is { } when)
         {
             var value = values[(int)when.Input];
-            if (_armed && value > when.Above)
-            {
-                _armed = false;
-                if (_dice.Next() < _layer.Source.Share) Shoot(shots, 0, _layer.GainAt(values) * factor, doppler);
-            }
-            else if (value < when.Below) _armed = true;
+            var above = value > when.Above || value >= when.Below && _wasAbove == true;
+            // How it is at the beginning is nothing that happens.
+            if (_wasAbove is { } before && above != before && above != when.Falls && _dice.Next() < _layer.Source.Share)
+                Shoot(shots, 0, _layer.GainAt(values) * factor, doppler);
+            _wasAbove = above;
         }
         if (_layer.Source.Every is not null && (_pause -= (double)left.Length / _rate) <= 0)
         {
@@ -105,7 +106,11 @@ internal sealed class LayerPlayer
         if (_runs.Length == 0) return;
 
         var gain = _layer.GainAt(values) * factor;
-        if (gain > 0 && _wasSilent) _isThere = _dice.Next() < _layer.Source.Share;
+        if (gain > 0 && _wasSilent)
+        {
+            _isThere = _dice.Next() < _layer.Source.Share;
+            foreach (var run in _runs) run.Again();
+        }
         _wasSilent = gain == 0;
         if (!_isThere) gain = 0;
 
@@ -141,8 +146,9 @@ internal sealed class LayerPlayer
         // None that was just heard.
         while (Array.IndexOf(_lately, which) >= 0) which = (which + 1) % _layer.Shots.Length;
         if (_lately.Length > 0) _lately[_shots++ % _lately.Length] = which;
-        // No two blows are alike: 2 dB louder or quieter, 5 % higher or lower (estimates).
-        shots.Start(_layer.Shots[which], wait, gain * (float)_dice.Next(0.8, 1.25), doppler * _dice.Next(0.95, 1.05));
+        // No two blows are alike: 2 dB louder or quieter (estimate), and a little higher or lower.
+        var vary = _layer.Source.Vary;
+        shots.Start(_layer.Shots[which], wait, gain * (float)_dice.Next(0.8, 1.25), doppler * _dice.Next(1 - vary, 1 + vary));
     }
 
     /// <summary>How much of a run is heard. Two neighbours share the power.</summary>

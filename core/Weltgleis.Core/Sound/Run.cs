@@ -13,6 +13,8 @@ internal sealed class Run
     public Run(SoundRun sound, SoundClip clip)
     {
         (Clip, Shortest, Longest, Fade, Width) = (clip, sound.Shortest, sound.Longest, Math.Min(sound.Fade, 0.8), sound.Width);
+        if (sound.Start > 0 && sound.Start + 2 * Fade > clip.Seconds) throw new InvalidDataException("The recording is shorter than its start.");
+        Start = sound.Start;
         Places = Math.Max(1, (int)(clip.Seconds * Grid));
         HasTrack = sound.Track is not null;
         _hertz = HasTrack ? [.. sound.Track!.Hertz.Select(h => (float)h)] : [1, 1];
@@ -36,6 +38,7 @@ internal sealed class Run
     public double Longest { get; }
     public double Fade { get; }
     public double Width { get; }
+    public double Start { get; }
     public bool HasTrack { get; }
     public int Places { get; }
     /// <summary>The logarithm of the pitch at each place.</summary>
