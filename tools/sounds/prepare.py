@@ -5,7 +5,7 @@ import numpy as np
 from scipy import signal
 from scipy.ndimage import gaussian_filter1d
 
-from kit import RATE, band, blows, cut, finish, less_ringing, load, noise_bed, write
+from kit import RATE, band, blows, cut, even, finish, less_ringing, less_noise, load, noise_bed, pitched, write
 
 FROM, TO = sys.argv[1], sys.argv[2]
 
@@ -79,3 +79,60 @@ write(f"{TO}/birds.ogg", finish(np.concatenate(phrases), 0.05), 7)
 parts = [(26.8, 29.4), (39.3, 41.9), (50.9, 53.2), (56.5, 58.9)]
 quiet = np.stack([noise_bed(cut(night[:, c], parts, 0.3), 120, 9000, 0.4) for c in (0, 1)], 1)
 write(f"{TO}/quiet.ogg", finish(quiet), 6)
+
+# ---- Equipment
+
+
+def edges(x, start=0.003, end=0.1):
+    """Fades in and out, in seconds."""
+    x = x.copy()
+    a, b = int(start * RATE), int(end * RATE)
+    x[:a] *= np.linspace(0, 1, a)
+    x[-b:] *= np.linspace(1, 0, b) ** 2
+    return x
+
+
+def horn(name, a, b, steady, pitch, to):
+    """From the first sound to where it is let go. Behind its beginning it stays equally loud."""
+    x = band(load(FROM, name), 250, 9000)[int(a * RATE):int(b * RATE)]
+    flat = even(x, 0.1)
+    n, m = int(steady * RATE), int(0.1 * RATE)
+    x = x / np.sqrt((x[n:n + m] ** 2).mean()) * np.sqrt((flat[n:n + m] ** 2).mean())
+    u = np.clip((np.arange(len(x)) - n) / m, 0, 1)
+    write(f"{TO}/{to}.wav", finish(edges(pitched(x * (1 - u) + flat * u, pitch), end=0.01), 0.2))
+
+
+# Brought from 380 and 622 Hz to the 370 and 660 Hz of EN 15153-2.
+horn("horn_train-and-passby_leipzig", 4.98, 7.22, 0.25, 370 / 380, "horn-low")
+horn("horn_class-628", 0.3, 2.33, 0.25, 660 / 622, "horn-high")
+horn("horn_class-628", 4.5, 5.95, 0.25, 660 / 597, "horn-high-cab")  # recorded inside
+
+# Doors: the clap is where the door of the game arrives, after 2.5 s when it opens and after 3 s when it closes.
+door = band(load(FROM, "door_open_netherlands"), 80)
+door = cut(less_noise(door, door[int(6.4 * RATE):int(7.6 * RATE)]), [(1.4, 2.35), (3.75, 5.9)])
+write(f"{TO}/door-opens.wav", finish(edges(door, 0.01, 0.2)))
+door = band(load(FROM, "door_mix-3"), 150)
+door = less_noise(door, door[int(59 * RATE):int(60 * RATE)])[int(54.85 * RATE):int(58.6 * RATE)]
+write(f"{TO}/door-closes.wav", finish(edges(door, 0.05, 0.4)))
+
+# Two breakers of buildings, for the one on the roof and the relays in the cab.
+for name, parts in (("switch_breaker-big", [(0.17, 0.75, "main-switch-on"), (1.57, 2.6, "main-switch-off")]),
+                    ("switch_contactor-siemens", [(2.41, 2.8, "cab-switch-on"), (3.42, 3.9, "cab-switch-off")])):
+    x = band(load(FROM, name), 60)
+    for a, b, to in parts:
+        write(f"{TO}/{to}.wav", finish(edges(x[int(a * RATE):int(b * RATE)], end=0.15), 0.06))
+
+# The air compressor of an old multiple unit, and the air that it lets go of when it stops, from one in a workshop.
+pump = band(load(FROM, "air_compressor_et167"), 60, 14000)
+write(f"{TO}/compressor.ogg", finish(even(cut(pump, [(10.4, 18.4), (24.2, 29.3)], 0.3), 0.3)), 7)
+air = band(load(FROM, "air_compressor_workshop"), 300)[int(47.8 * RATE):int(49.8 * RATE)]
+write(f"{TO}/compressor-stops.wav", finish(edges(air, end=0.8)))
+
+# Two wipes in the cab of a locomotive that stands or creeps. At the fast pace they are read 15 % faster.
+cab = band(load(FROM, "cab_freight_moers"), 250, 9000)
+wipes = []
+for begin, quiet in ((311.45, (313.7, 315.0)), (503.4, (501.3, 502.3))):
+    x = less_noise(cab, cab[int(quiet[0] * RATE):int(quiet[1] * RATE)], 0.06, begin - 1, begin + 3)[RATE:]
+    wipes.append(finish(edges(x[:int(1.75 * RATE)], 0.1, 0.35), 0.06))
+write(f"{TO}/wiper-slow.wav", np.concatenate(wipes))
+write(f"{TO}/wiper-fast.wav", np.concatenate([edges(pitched(x, 1.15), end=0.05) for x in wipes]))

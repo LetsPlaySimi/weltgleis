@@ -45,6 +45,22 @@ def band(x, low=None, high=None, order=4):
     return x
 
 
+def less_noise(x, noise, most=0.1, begin=0, end=None):
+    """Lowers what is not clearly louder than a part of the recording that has only the noise."""
+    x = x[int(begin * RATE):None if end is None else int(end * RATE)]
+    f, _, z = signal.stft(x, RATE, nperseg=1024, noverlap=768)
+    usual = np.sqrt((np.abs(signal.stft(noise, RATE, nperseg=1024, noverlap=768)[2]) ** 2).mean(1, keepdims=True))
+    gain = np.clip((np.abs(z) / usual - 1.8) / 2, most, 1)
+    gain = gaussian_filter1d(gaussian_filter1d(gain, 2, axis=1), 1, axis=0)
+    return signal.istft(z * gain, RATE, nperseg=1024, noverlap=768)[1][:len(x)]
+
+
+def pitched(x, factor):
+    """Read faster or slower, which makes it higher or lower."""
+    n = int(len(x) / factor)
+    return signal.resample(np.concatenate([x, np.zeros(RATE)]), int((len(x) + RATE) / factor))[:n]
+
+
 def even(x, seconds):
     """Takes slow changes of the loudness out, such as coming nearer. The game sets the loudness."""
     hop = RATE // 100

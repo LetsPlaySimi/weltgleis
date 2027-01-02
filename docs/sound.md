@@ -8,7 +8,8 @@ vehicles, in their `sounds.json`.
 
 1. `core/Weltgleis.Core/Sound` mixes everything. `TrainSound.Observe` is told once per frame how the train runs. Another thread calls
    `TrainSound.Render` and gets samples for a few **emitters**: the eight bogies nearest to the listener (four on a tablet), one for all
-   bogies ahead of these and one for all behind, each of the first four vehicles with sounds of their own, the cab, and the surroundings.
+   bogies ahead of these and one for all behind, each of the first four vehicles with sounds of their own or a drive, the front of the train, the
+   cab, and the surroundings.
    It makes no garbage while it plays.
 2. `game/scripts/Sound/SoundView.cs` puts a loudspeaker at each emitter and keeps 0.1 s of sound ready, so a slow frame makes no gap.
 3. `Volumes.cs` has the buses: Train (Outside and Inside), Surroundings and Interface. For somebody in the cab, Outside gets dull and
@@ -52,23 +53,29 @@ A layer has **one** of these:
 
 | | |
 |-|-|
-| `runs` | Goes on for as long as needed. Several recordings with `for` are faded into each other by `along` (an input); `stretch` lets them follow it in pitch. `use` names the good parts in seconds, `shortest`, `longest` and `fade` the pieces. |
+| `runs` | Goes on for as long as needed. Several recordings with `for` are faded into each other by `along` (an input); `stretch` lets them follow it in pitch. `use` names the good parts in seconds, `shortest`, `longest` and `fade` the pieces. With `start` it always begins with so many seconds from the beginning of the file, such as the first sound of a horn. |
 | `hits` | Single blows, for every wheelset that passes what `on` names: `joint`, `blade`, `frog`, `crossing`. |
-| `once` | One of these files, either `when` an input rises above a value (`{ "input", "above", "below" }`), or `every` [shortest, longest] seconds by chance. |
+| `once` | One of these files, either `when` an input rises above a value (`{ "input", "above", "below" }`, or with `"falls": true` when it falls below the lower one), or `every` [shortest, longest] seconds by chance. |
 
 And these as needed:
 
 | | |
 |-|-|
-| `at` | `bogies` and `vehicle` (one channel), `cab` and `surroundings` (two channels are possible) |
+| `at` | `bogies`, `vehicle` and `front`, which is that of the train (one channel), `cab` and `surroundings` (two channels are possible) |
 | `volume` | Curves from an input to dB. Several are added. -60 is silent. |
 | `pitch` | A curve to Hz for recordings with a track, otherwise to a factor |
 | `each` | Length of one blow in seconds, when a file has many of them one after the other |
-| `only` | `locomotive`, `coach`, `wagon` |
+| `vary` | How much higher or lower each `hits` and `once` may be by chance, usually 0.05 |
+| `only` | `locomotive`, `coach`, `wagon`, and `powered` for all with a drive |
 | `share` | The share of bogies that have the sound, such as 0.35 of them squealing |
 
 Inputs: `speed` and `wheelSpeed` (m/s), `traction`, `electricBrake` and `effort`, the larger of both (share of the highest force), `cylinderPressure`
 (bar), `brakeApplying`, `brakeReleasing` and `pipeVenting` (bar/s), `curvature` (1/m), `bridge`, `tunnel` and `daylight` (0 to 1).
+For the equipment: `hornLow`, `hornHigh`, `mainSwitch`, `doorsOpening`, `doorsClosing` (0 or 1), `compressor` (its speed, 0 to 1), `wiperSlow` and
+`wiperFast` (1 on the way out, 0 on the way back).
+
+A layer of a vehicle takes the place of a general one **with the same name**. So a vehicle gets its own horn with layers called `low horn`
+and `low horn in the cab`.
 
 ## Adding a sound
 
@@ -100,6 +107,24 @@ line disappears. So does the sound in the game. Above 540 Hz the recording is re
 
 The cab version is the same recording, made duller by as much as the levels in the cab ride differ, with a short echo of a small room.
 
+## Horn, doors, wipers, main switch and compressor
+
+All vehicles share these. "Stand-in" means: a real recording, but of something else.
+
+| Sound | What it is |
+|-|-|
+| Low horn | A train that whistles before Leipzig, 380 Hz, read 3 % slower to the 370 Hz of EN 15153-2. Inside it is the same one, quieter: a stand-in |
+| High horn | The Makrofon of a class 628, 622 Hz outside and 597 Hz in its cab, read 6 and 11 % faster to 660 Hz |
+| Doors close | The driving trailer of an Intercity 2 with its warning tone of 1.9 kHz. The clap comes after 3 s, when the door of the simulation is closed |
+| Doors open | Stand-in: a Dutch train. Its slide is shortened to 2.5 s. The tone of 2.8 kHz in other recordings of Dutch doors is not in it |
+| Main switch | Stand-in: a breaker of a building on the roof, and a contactor in the cab |
+| Compressor | The old Berlin multiple unit ET 167. The recording has neither start nor stop, so it gets faster by 16 % in the first 1.5 s and slower again at the end |
+| Compressor stops | Stand-in: the air of a compressor in a workshop |
+| Wipers | Two wipes from the cab of a freight locomotive in Moers. At the fast pace they are read 15 % faster |
+
+How often a wiper moves is from two cab rides of that channel: every 7.65 s with pauses, each 2.5 s long (Moers), and without pauses every
+1.79 s (<https://www.youtube.com/watch?v=gf07x0HCfLs>, Wunstorf to Lehrte).
+
 ## Numbers
 
 Measured with a class 193 and five coaches on an RTX 2060, in a debug build. "Level" is the RMS in a film at the usual volume, in dB below full scale.
@@ -118,6 +143,6 @@ The blows of a joint in such a film come 0, 90, 280 and 370 ms after the first w
 
 ## What is missing
 
-Motors above 45 km/h, fans and the hum at a standstill, the motors of all other locomotives, diesel engines, horn, wipers, doors, main switch,
-compressor, and the tones of Sifa and PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
+Motors above 45 km/h, fans and the hum at a standstill, the motors of all other locomotives, diesel engines, a
+real main switch of a locomotive, a real low horn from the inside, a modern compressor, and the tones of Sifa and PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
 all sound a little like steel, because the map does not say which are.
