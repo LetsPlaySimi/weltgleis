@@ -47,6 +47,31 @@ public sealed class DriverControls
 
     /// <summary>Locomotive-only air brake, 0 to 1.</summary>
     public double DirectBrake { get; set; }
+
+    /// <summary>Joins the vehicles that need an overhead line to it. Without it they neither pull nor brake electrically.</summary>
+    public bool MainSwitch { get; set; } = true;
+    /// <summary>Whether the compressors may run when the train needs air.</summary>
+    public bool Compressor { get; set; } = true;
+    public bool HornLow { get; set; }
+    public bool HornHigh { get; set; }
+    public WiperMode Wiper { get; set; }
+
+    /// <summary>Lets the passengers open the doors on one side, as seen from the leading cab.</summary>
+    public bool ReleaseDoorsLeft { get; set; }
+    public bool ReleaseDoorsRight { get; set; }
+    /// <summary>Opens all released doors while it is held.</summary>
+    public bool OpenDoors { get; set; }
+    /// <summary>Takes the release back, which closes all doors.</summary>
+    public bool CloseDoors
+    {
+        get;
+        set
+        {
+            field = value;
+            if (value) ReleaseDoorsLeft = ReleaseDoorsRight = false;
+        }
+    }
+
     public bool ParkingBrake { get; set; }
     public bool Sander { get; set; }
     /// <summary>1 forwards, 0 neutral, -1 backwards. Stays neutral while the key is not turned.</summary>

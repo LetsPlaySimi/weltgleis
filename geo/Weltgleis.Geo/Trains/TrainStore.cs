@@ -99,6 +99,8 @@ public sealed class TrainStore(string folder, string own)
                 var info = VehicleInfo.FromJson(File.ReadAllText(Path.Combine(place, VehicleInfo.FileName)));
                 var definition = VehicleDefinition.FromJson(File.ReadAllText(Path.Combine(place, VehicleInfo.PhysicsName)));
                 if (!VehicleShape.Of(definition).IsPossible) throw new JsonException("Impossible measures.");
+                // Published vehicles do not say it yet, and older games refuse what they do not know.
+                if (info.Kind == VehicleKind.Coach) definition = definition with { Doors = definition.Doors ?? Doors.Usual };
                 var there = liveries.Select(l => new StockLivery(LiveryInfo.FromJson(File.ReadAllText(Path.Combine(l, LiveryInfo.FileName))), l))
                     .Where(l => l.Info.Paint is null || TrainChecker.IsPaint(l.Info.Paint)).OrderBy(l => l.Info.Name, StringComparer.CurrentCulture).ToList();
                 var sounds = isOwn ? place : FolderOf(VehicleFiles.SoundsOf(info.Id));

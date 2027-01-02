@@ -38,13 +38,26 @@ public enum SoundInput
     VigilanceTone,
     /// <summary>1 while its horn sounds.</summary>
     ProtectionHorn,
+    /// <summary>1 while the horn is held and has air.</summary>
+    HornLow,
+    HornHigh,
+    /// <summary>1 while the main switch of the train is on.</summary>
+    MainSwitch,
+    /// <summary>Of the vehicle, from 0, standing, to 1, at full speed.</summary>
+    Compressor,
+    /// <summary>1 while doors of the vehicle move.</summary>
+    DoorsOpening,
+    DoorsClosing,
+    /// <summary>1 while the wiper goes to its other end, at the slow or at the fast pace, and 0 on its way back.</summary>
+    WiperSlow,
+    WiperFast,
 }
 
 /// <summary>
-/// Where a sound comes from. That of the cab is only heard inside, and that of the surroundings from everywhere. Warnings are heard in the
-/// cab, and quieter from outside: whoever drives must not miss them.
+/// Where a sound comes from. The front is that of the train. That of the cab is only heard inside, and that of the surroundings from everywhere.
+/// Warnings are heard in the cab, and quieter from outside: whoever drives must not miss them.
 /// </summary>
-public enum SoundPlace { Vehicle, Bogies, Cab, Surroundings, Warnings }
+public enum SoundPlace { Vehicle, Bogies, Cab, Surroundings, Front, Warnings }
 
 /// <summary>What a wheel can hit: a joint between two rails, the tip of a switch blade, the gap where two rails cross.</summary>
 public enum KnockKind { Joint, Blade, Frog, Crossing }
@@ -80,10 +93,13 @@ public sealed record SoundRun
     public double Shortest { get; init; } = 0.7;
     public double Longest { get; init; } = 1.6;
     public double Fade { get; init; } = 0.22;
+    /// <summary>It always begins with this many seconds from the beginning of the file, such as the first sound of a horn. 0 if it can begin anywhere.</summary>
+    public double Start { get; init; }
 }
 
 /// <summary>When a sound starts: as soon as an input is above a value, and then not again before it was below another one.</summary>
-public sealed record SoundTrigger(SoundInput Input, double Above, double Below);
+/// <param name="Falls">The other way round: as soon as it is below, and not again before it was above.</param>
+public sealed record SoundTrigger(SoundInput Input, double Above, double Below, bool Falls = false);
 
 /// <summary>One sound. It has either <see cref="Runs"/>, or <see cref="Hits"/>, or <see cref="Once"/>.</summary>
 public sealed record SoundLayer
@@ -103,6 +119,8 @@ public sealed record SoundLayer
     public double[]? Every { get; init; }
     /// <summary>What decides between several <see cref="Runs"/>.</summary>
     public SoundInput Along { get; init; }
+    /// <summary>How much higher or lower each of <see cref="Hits"/> and <see cref="Once"/> may be by chance, as a share. An estimate.</summary>
+    public double Vary { get; init; } = 0.05;
     /// <summary>In decibels. Several are added up. At -60 and below it is silent.</summary>
     public SoundCurve[] Volume { get; init; } = [];
     /// <summary>In hertz for recordings with a track, otherwise as a factor.</summary>
@@ -111,7 +129,7 @@ public sealed record SoundLayer
     public double Stretch { get; init; }
     /// <summary>The share of all bogies or vehicles that have this sound. It is thrown anew whenever it was silent.</summary>
     public double Share { get; init; } = 1;
-    /// <summary>Only for vehicles of these kinds: locomotive, coach, wagon. For all if left out.</summary>
+    /// <summary>Only for vehicles of these kinds: locomotive, coach, wagon, and powered for all with a drive. For all if left out.</summary>
     public string[] Only { get; init; } = [];
 }
 
@@ -195,6 +213,7 @@ public sealed partial record SoundDefinition
             Here(layer.Hits.Length == 0 || layer.At is SoundPlace.Bogies or SoundPlace.Cab, "only bogies and the cab have hits.");
             Here(layer.Each is null or >= 0.05 and <= 30, "\"each\" is the length of one blow in seconds.");
             Here(layer.Share is > 0 and <= 1, "the share is more than 0 and at most 1.");
+            Here(layer.Vary is >= 0 and <= 0.5, "\"vary\" is between 0 and 0.5.");
             Here(layer.Stretch is >= 0 and <= 0.5, "the stretch is between 0 and 0.5.");
             foreach (var curve in layer.Volume.Append(layer.Pitch).OfType<SoundCurve>()) Here(Curve.IsPossible(curve.Points), "the points of a curve are pairs of numbers, and the first of each grows.");
             Here(layer.Pitch is null || !Curve.IsPossible(layer.Pitch.Points) || layer.Pitch.Points.All(p => p[1] > 0), "a pitch is more than 0.");
@@ -205,6 +224,7 @@ public sealed partial record SoundDefinition
                 File(run.File);
                 Here(i == 0 || run.For > layer.Runs[i - 1].For, "\"for\" has to grow from run to run.");
                 Here(run is { Shortest: >= 0.2, Longest: <= 30, Fade: >= 0.01 } && run.Longest >= run.Shortest && run.Fade < run.Shortest && run.Width is > 0 and <= 1, $"{run.File}: the pieces are not possible.");
+                Here(run.Start is >= 0 and <= 30, $"{run.File}: the start is between 0 and 30 seconds.");
                 Here(run.Use is not null && run.Use.All(u => u is [>= 0, var to] && to > u[0]), $"{run.File}: \"use\" has pairs of seconds, from and to.");
                 Here(run.Track is null || run.Track is { Step: >= 0.01 and <= 1, Hertz.Length: > 1 and < 20000 } && run.Track.Hertz.All(h => h is > 1 and < 20000) && layer.Pitch is not null,
                     $"{run.File}: a track has a step in seconds and frequencies in hertz, and its layer needs a pitch.");

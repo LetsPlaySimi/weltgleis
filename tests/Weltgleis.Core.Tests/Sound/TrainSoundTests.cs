@@ -148,8 +148,8 @@ public class TrainSoundTests
         train.SetSpeed(30);
         var layer = new SoundLayer { Name = "rolling", At = SoundPlace.Bogies, Runs = [new() { File = "a.wav" }], Volume = [new() { Input = SoundInput.Speed, Points = [[0, -60], [30, 0]] }] };
         var sound = Sound(train, Set(layer, Noise(10)), near: 6);
-        // Six bogies, one for all ahead of them and one for all behind, the cab, the warnings and the surroundings.
-        Assert.Equal(11, sound.Emitters.Count);
+        // Six bogies, one for all ahead of them and one for all behind, the front of the train, the cab, the warnings and the surroundings.
+        Assert.Equal(12, sound.Emitters.Count);
         sound.SetKnocks([.. Enumerable.Range(0, 200).Select(i => new Knock(i * 20, KnockKind.Joint))]);
         Run(sound, train, Straight, 2, [0.016], _ => new(200, 10, true, false));
         // The near ones are around the listener, and the others where the most of their sound comes from.
@@ -272,5 +272,98 @@ public class TrainSoundTests
         static SoundLayer Layer(string name) => new() { Name = name, At = SoundPlace.Warnings, Runs = [new() { File = "a.wav" }] };
         static int Players(TrainSimulation train, string own) => new TrainSound(Set(Layer("horn"), Noise(10)), [new(train.Leader, "locomotive", Set(Layer(own), Noise(10)))], Rate, 7).Warnings;
         Assert.Equal((1, 2), (Players(train, "horn"), Players(train, "another")));
+    }
+
+    // ---- Horn, doors, switches
+
+    private static readonly SoundLayer SwitchOff = new()
+    {
+        Name = "switch",
+        At = SoundPlace.Vehicle,
+        Only = ["powered"],
+        Once = ["a.wav"],
+        When = new(SoundInput.MainSwitch, 0.6, 0.4, Falls: true),
+    };
+
+    private static int Peaks(float[] heard) => heard.Count(x => x > 0.05);
+
+    [Fact]
+    public void ASwitchIsHeardWhenItFallsAndNotAtTheBeginning()
+    {
+        foreach (var falls in new[] { true, false })
+        {
+            var train = Rolling(0, 500, TestTrains.Locomotive, TestTrains.Coach);
+            var sound = Sound(train, Set(SwitchOff with { When = SwitchOff.When! with { Falls = falls } }, Click));
+            // Only the locomotive has a drive, although both are called coaches here.
+            var at = Assert.Single(sound.Emitters.Index(), e => e.Item.Place == SoundPlace.Vehicle).Index;
+            Assert.Equal(0, Peaks(Run(sound, train, Straight, 1, [0.016])[at]));
+            train.Controls.MainSwitch = false;
+            Assert.Equal(falls ? 1 : 0, Peaks(Run(sound, train, Straight, 1, [0.016])[at]));
+            train.Controls.MainSwitch = true;
+            Assert.Equal(falls ? 0 : 1, Peaks(Run(sound, train, Straight, 1, [0.016])[at]));
+        }
+    }
+
+    [Fact]
+    public void EveryVehicleWithDoorsIsHeardWhenTheyClose()
+    {
+        var train = Rolling(0, 500, TestTrains.Locomotive, TestTrains.Coach, TestTrains.Coach);
+        var sound = Sound(train, Set(new() { Name = "doors", At = SoundPlace.Bogies, Once = ["a.wav"], When = new(SoundInput.DoorsClosing, 0.6, 0.4) }, Click));
+        train.Controls.ReleaseDoorsRight = true;
+        Assert.Equal(0, Run(sound, train, Straight, 6, [0.016]).Sum(Peaks));
+        train.Controls.CloseDoors = true;
+        Assert.Equal([0, 0, 1, 1, 1, 1], Run(sound, train, Straight, 6, [0.016]).Take(6).Select(Peaks));
+    }
+
+    [Fact]
+    public void AHornBeginsWithItsStartEveryTimeAndStopsWhenItIsLetGo()
+    {
+        // A mark at the beginning of the recording shows that it is heard from there.
+        var clip = Noise(5);
+        for (var i = 2000; i < 2020; i++) clip.Left[i] = 32000;
+        var horn = new SoundLayer
+        {
+            Name = "horn",
+            At = SoundPlace.Front,
+            Runs = [new() { File = "a.wav", Start = 0.5, Use = [[0.6, 5]] }],
+            Volume = [new() { Input = SoundInput.HornLow, Points = [[0, -60], [1, 0]] }],
+        };
+        var train = Rolling(0, 500, TestTrains.Locomotive);
+        var sound = Sound(train, Set(horn, clip));
+        var at = Assert.Single(sound.Emitters.Index(), e => e.Item.Place == SoundPlace.Front).Index;
+        Assert.Equal(0, sound.Emitters[at].Behind);
+        float[] Heard(bool held, double seconds)
+        {
+            train.Controls.HornLow = held;
+            return Run(sound, train, Straight, seconds, [0.01])[at];
+        }
+        int Marks(float[] heard) => heard.Count(x => x > 0.5);
+
+        Assert.Equal(0, Heard(false, 1).Max());
+        Assert.InRange(Marks(Heard(true, 3)), 5, 25);
+        Assert.InRange(Heard(false, 2).Skip(Rate).Max(), 0, 0.001);
+        Assert.InRange(Marks(Heard(true, 1)), 5, 25);
+    }
+
+    [Fact]
+    public void AVehicleCanReplaceAGeneralSound()
+    {
+        var train = Rolling(0, 500, TestTrains.Locomotive);
+        var sound = new TrainSound(Set(SwitchOff, Click), [new(train.Leader, "locomotive", Set(SwitchOff, new(Rate, [20000, 20000, 20000, 20000, 0, 0])))], Rate, 7);
+        var at = sound.Emitters.Index().Single(e => e.Item.Place == SoundPlace.Vehicle).Index;
+        Run(sound, train, Straight, 1, [0.016]);
+        train.Controls.MainSwitch = false;
+        Assert.InRange(Peaks(Run(sound, train, Straight, 1, [0.016])[at]), 3, 5);
+    }
+
+    [Fact]
+    public void EveryWipeIsHeardOnce()
+    {
+        var train = Rolling(0, 500, TestTrains.Locomotive);
+        var sound = Sound(train, Set(new() { Name = "wiper", At = SoundPlace.Cab, Once = ["a.wav"], When = new(SoundInput.WiperFast, 0.6, 0.4) }, Click));
+        var at = sound.Emitters.ToList().FindIndex(e => e.Place == SoundPlace.Cab);
+        Run(sound, train, Straight, 1, [0.016], _ => new(5, 2, true, true));
+        train.Controls.Wiper = WiperMode.Fast;
+        Assert.Equal(6, Peaks(Run(sound, train, Straight, 10, [0.016], _ => new(5, 2, true, true))[at]));
     }
 }

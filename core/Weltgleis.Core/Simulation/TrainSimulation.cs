@@ -6,7 +6,7 @@ using Weltgleis.Core.Vehicles;
 namespace Weltgleis.Core.Simulation;
 
 /// <summary>What keeps the motors from pulling. The numbers are part of the API.</summary>
-public enum TractionLock { None = 0, NeutralDirection = 1, NoCatenary = 2, ParkingBrake = 3, TrainBrake = 4, NoDrive = 5, NoKey = 6, Protection = 8 }
+public enum TractionLock { None = 0, NeutralDirection = 1, NoCatenary = 2, ParkingBrake = 3, TrainBrake = 4, NoDrive = 5, NoKey = 6, MainSwitch = 7, Protection = 8, Doors = 9 }
 
 /// <summary>
 /// A train as a rigid chain of vehicles on a line. The first vehicle leads, and all vehicles with a drive
@@ -23,6 +23,10 @@ public sealed class TrainSimulation
     private const double WheelInertiaShare = 0.2;        // rotating mass as share of vehicle mass
     private const double AfbGain = 0.2;                  // lever travel per m/s of speed error (estimate)
     private const double AfbIntegralGain = 0.03;         // lever travel per m of accumulated error (estimate)
+    private const double CompressorStartTime = 1.5;      // s until it runs at full speed, and until it stands again (estimate)
+
+    /// <summary>Doors can be released up to this speed in m/s, and close by themselves above it. An estimate for "at a standstill".</summary>
+    public const double DoorSpeed = 3 / 3.6;
 
     private readonly Vehicle[] _vehicles;
     private readonly ITrackProfile _track;
@@ -38,7 +42,11 @@ public sealed class TrainSimulation
 
     public TrainSimulation(IEnumerable<CoupledVehicle> consist, ITrackProfile track, double position = 0)
     {
-        _vehicles = consist.Select(v => new Vehicle(v.Definition, v.Turned)).ToArray();
+        _vehicles = consist.Select((v, i) => new Vehicle(v.Definition, v.Turned)
+        {
+            DoorsLeft = v.Definition.Doors is { } left ? new(left, Patience(2 * i)) : null,
+            DoorsRight = v.Definition.Doors is { } right ? new(right, Patience(2 * i + 1)) : null,
+        }).ToArray();
         if (_vehicles.Length == 0) throw new ArgumentException("A train needs at least one vehicle.");
         _track = track;
         Position = position;
@@ -50,6 +58,12 @@ public sealed class TrainSimulation
         }
         Length = length;
         _pipe = new BrakePipe(length, TimeStep);
+        Air = new AirSupply(_vehicles.Count(v => v.Definition.Drive is not null));
+        HasDoors = _vehicles.Any(v => v.DoorsLeft is not null);
+        HasMainSwitch = _vehicles.Any(v => v.Definition.Drive is { NeedsCatenary: true });
+
+        // Passengers do not all press the button at once: 0.3 to 2.3 s, always the same for the same train (estimate).
+        static double Patience(int side) => 0.3 + side * 0.618 % 1 * 2;
     }
 
     public DriverControls Controls { get; } = new();
@@ -60,6 +74,16 @@ public sealed class TrainSimulation
     public RailCondition RailCondition { get; set; }
     /// <summary>What watches the driver, or null.</summary>
     public ITrainProtection? Protection { get; set; }
+    public AirSupply Air { get; }
+    public Wiper Wiper { get; } = new();
+    public bool HasDoors { get; }
+    public bool HasMainSwitch { get; }
+    /// <summary>Whether no door is released and all are closed.</summary>
+    public bool DoorsLocked => !HasDoors || !Controls.ReleaseDoorsLeft && !Controls.ReleaseDoorsRight
+        && _vehicles.All(v => v.DoorsLeft is not { Position: > 0 } && v.DoorsRight is not { Position: > 0 });
+    /// <summary>Whether the horns are heard: they need air.</summary>
+    public bool HornLowSounds => Controls.HornLow && Air.Pressure > AirSupply.HornPressure;
+    public bool HornHighSounds => Controls.HornHigh && Air.Pressure > AirSupply.HornPressure;
 
     /// <summary>What all motors together pull, in N, positive towards increasing distance.</summary>
     public double TractiveForce => _vehicles.Sum(v => v.TractiveForce);
@@ -85,8 +109,10 @@ public sealed class TrainSimulation
     public TractionLock TractionLock =>
         _vehicles.All(v => v.Definition.Drive is null) ? TractionLock.NoDrive
         : !_vehicles.Any(HasSupply) ? TractionLock.NoCatenary
+        : !_vehicles.Any(HasPower) ? TractionLock.MainSwitch
         : Controls.Key != DriverKey.On ? TractionLock.NoKey
         : Protection?.Brakes == true ? TractionLock.Protection
+        : !DoorsLocked ? TractionLock.Doors
         : Controls.ParkingBrake ? TractionLock.ParkingBrake
         : Leader.PipePressure < TractionLockoutPressure ? TractionLock.TrainBrake
         : Controls.Reverser == 0 ? TractionLock.NeutralDirection
@@ -95,6 +121,9 @@ public sealed class TrainSimulation
     /// <summary>Whether a vehicle has motors and power for them.</summary>
     private bool HasSupply(Vehicle vehicle) => vehicle.Definition.Drive is { } drive
         && (!drive.NeedsCatenary || _track.IsElectrifiedAt(Position - vehicle.Offset));
+
+    private bool HasPower(Vehicle vehicle) => HasSupply(vehicle) && IsSwitchedOn(vehicle.Definition.Drive!);
+    private bool IsSwitchedOn(Drive drive) => Controls.MainSwitch || !drive.NeedsCatenary;
 
     public void SetBrakeMode(BrakeMode mode)
     {
@@ -117,7 +146,8 @@ public sealed class TrainSimulation
     private void Step()
     {
         var from = Position;
-        _pipe.Step(Protection?.Brakes == true ? BrakeValvePosition.Emergency : Controls.BrakeValve, Controls.ServiceBrake);
+        var valve = Protection?.Brakes == true ? BrakeValvePosition.Emergency : Controls.BrakeValve;
+        Air.Use(_pipe.Step(valve, Controls.ServiceBrake, Air.Pressure) * Length * AirSupply.PipeVolume);
         var directTarget = Math.Clamp(Controls.DirectBrake, 0, 1) * Distributor.MaxCylinderPressure;
         var directRate = Distributor.MaxCylinderPressure / 1.5 * TimeStep;
         _directPressure += Math.Clamp(directTarget - _directPressure, -directRate, directRate);
@@ -152,6 +182,7 @@ public sealed class TrainSimulation
                 friction = Math.Max(friction, _directPressure / Distributor.MaxCylinderPressure * vehicle.FullBrakeForce);
                 cylinder = Math.Max(cylinder, _directPressure);
             }
+            Air.Use(Math.Max(0, cylinder - vehicle.CylinderPressure) / Distributor.MaxCylinderPressure * AirSupply.CylinderAir);
             vehicle.CylinderPressure = cylinder;
             var parking = Controls.ParkingBrake ? definition.ParkingBrakeForce : 0;
 
@@ -190,6 +221,31 @@ public sealed class TrainSimulation
         Integrate(driving, opposing, inertia);
         StopAtTrackEnds();
         Protection?.Step(TimeStep, from);
+        StepEquipment();
+    }
+
+    /// <summary>Doors, compressors, horns and wipers.</summary>
+    private void StepEquipment()
+    {
+        if (Math.Abs(Speed) > DoorSpeed) Controls.ReleaseDoorsLeft = Controls.ReleaseDoorsRight = false;
+        foreach (var vehicle in _vehicles)
+        {
+            Move(vehicle.DoorsLeft, Controls.ReleaseDoorsLeft);
+            Move(vehicle.DoorsRight, Controls.ReleaseDoorsRight);
+            var runs = Air.NeedsAir && Controls.Compressor && HasPower(vehicle);
+            vehicle.CompressorSpeed = Math.Clamp(vehicle.CompressorSpeed + (runs ? TimeStep : -TimeStep) / CompressorStartTime, 0, 1);
+            Air.Add(vehicle.CompressorSpeed * AirSupply.Delivery * TimeStep);
+        }
+        if (HornLowSounds) Air.Use(AirSupply.LowHornAir * TimeStep);
+        if (HornHighSounds) Air.Use(AirSupply.HighHornAir * TimeStep);
+        Wiper.Step(Controls.Wiper, TimeStep);
+
+        void Move(DoorSide? doors, bool released)
+        {
+            var before = doors?.Motion;
+            doors?.Step(released, Controls.OpenDoors, TimeStep);
+            if (doors is { Motion: not 0 } && doors.Motion != before) Air.Use(AirSupply.DoorAir);
+        }
     }
 
     /// <summary>Buffer stops: the train cannot leave the line.</summary>
@@ -223,6 +279,11 @@ public sealed class TrainSimulation
         foreach (var vehicle in _vehicles)
         {
             if (vehicle.Definition.Drive is not { } drive) continue;
+            if (!IsSwitchedOn(drive))
+            {
+                vehicle.DriveForce = 0;
+                continue;
+            }
             var target = 0.0;
             if (lever > 0 && free && v < drive.MaxSpeed && HasSupply(vehicle))
                 target = lever * drive.MaxTractiveForce;

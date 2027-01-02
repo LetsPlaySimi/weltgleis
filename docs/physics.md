@@ -33,7 +33,8 @@ All vehicles with a drive in a train follow the same lever, each within its own 
 driver sits in the first vehicle, which may be a driving trailer without motors.
 
 There is no traction without an overhead line (except for the diesel), with the parking brake or the train brake
-applied, with the direction in neutral or without the key. `loco.traction_lock` says which of these it is.
+applied, with the direction in neutral, without the key, with the main switch off, or while a door is released or not
+closed. `loco.traction_lock` says which of these it is.
 
 ## Adhesion
 
@@ -70,6 +71,35 @@ The driver's valve sets the pressure in the brake pipe (5 bar = released). Lower
 Each vehicle has a **braked weight** per brake position (G, P, R). The retarding force at full cylinder
 pressure is 0.78 N per kilogram of braked weight. This is calibrated so that a vehicle braked to 80 % stops
 from 120 km/h in about 1000 m [4].
+
+## Compressed air
+
+The main reservoirs of all powered vehicles count as one, joined along the train. Their compressors start together at the lower
+pressure and stop at the upper one. They need the overhead line and the main switch like the motors; a diesel always has power.
+
+| Value | Used | Status |
+| --- | --- | --- |
+| Compressors start / stop | 8.5 / 10 bar | 10 bar is the most allowed in the class 101 [6]. The main reservoir pipe has 8 to 10 bar [7]; 8.5 is a common value within that, not verified |
+| Main reservoir | 800 l for each powered vehicle | sourced: 2 × 400 l in the class 101 [6], 1 × 800 l in the classes 111, 152 and 1216 [7] |
+| Compressor | 2400 l/min | estimate. 1050 l/min in the class 423, up to 5600 l/min for screw compressors [7] |
+| Compressor until at full speed | 1.5 s | estimate |
+| Brake pipe | 0.8 l for each metre | 32 mm inside, a common value, not verified |
+| A full brake application | 25 l for each vehicle | sourced: 13 to 33 l for a freight wagon [7] |
+| Doors of one side of a vehicle, each movement | 20 l | estimate: two cylinders of 50 mm with a stroke of 0.8 m at 6 bar. Many newer doors are electric and use none |
+| Horn, low / high | 1042.3 / 278 l/min at 8 bar, silent below 5 bar | sourced [8] |
+
+Amounts of air are in litres at the pressure of the atmosphere, so `p × V` of the pressure above it. The brake pipe cannot be filled to
+more than the main reservoirs have. Somebody who drives as usual does not notice: a test holds on and releases the brakes of 39 wagons
+again and again and compares the pipe with one that has endless air.
+
+## Doors, main switch and wipers
+
+- There is **no traction until all doors are closed and locked**, as regulation (EU) 1302/2014, 4.2.5.5.7, asks for [9]. Releasing them is enough to lose it.
+- Doors can be released up to 3 km/h (estimate for "at a standstill"). Above that the release falls back and they close.
+- Passengers open released doors 0.3 to 2.3 s later (estimate), everywhere in the train. The driver can also open them all.
+- A door opens in 2.5 s and closes in 3 s, both ± 0.5 s for an electric sliding plug door of a metro [10]. For other vehicles this is an estimate.
+- With the **main switch** off, the motors neither pull nor brake at once, and the air brake takes over. Vehicles with their own engine do not have one.
+- A **wipe** takes 2.5 s slowly and 1.79 s fast, and begins every 7.65 s with pauses: measured in recordings from two cabs, see [sound.md](sound.md).
 
 ## Electric brake and other brakes
 
@@ -119,7 +149,9 @@ vehicle data sheets) is still open.
 - Curve radius comes from the smoothed map geometry and is approximate.
 - The train is rigid: no play or springs in the couplers.
 - Several locomotives share the lever perfectly: no delay on the way to the rear one, no limit on the current they draw together.
-- Brake reservoirs never run empty, so repeated braking cannot exhaust the brake.
+- The brake reservoirs of the vehicles never run empty, so repeated braking cannot exhaust the brake. What they use is taken from the main reservoirs at once.
+- No air leaks, and sand, pantographs, springs and toilets use none. There is no auxiliary compressor: the main switch can always be closed.
+- The main switch stays on when the overhead line ends.
 - No two-stage high-speed braking in position R, no magnetic track brake, no load-dependent braking.
 - Motors do not overheat; tunnels do not add air resistance.
 
@@ -133,3 +165,12 @@ vehicle data sheets) is still open.
    <https://www.scribd.com/document/723230276/UIC-543-Brake-Regulations-Governing-the-Equipment-of-Trailing-Stock>
 4. <https://de.wikipedia.org/wiki/Bremsgewicht>
 5. <https://de.wikipedia.org/wiki/Bombardier_Traxx>, section on the class 245
+6. DB, *Baureihe 101*, data sheet for fire brigades, November 2008:
+   <https://www1.deutschebahn.com/resource/blob/12718476/c7d3c9623e81800290d1c5630b06060e/DB-101_________11-2008-data.pdf>
+7. M. Kache, *Bremsen der Schienenfahrzeuge (Grundlagen)*, TU Dresden lecture, 2020:
+   <https://bildungsportal.sachsen.de/opal/oer/13Vvr3tqzJ0WQ>
+8. Zöllner Signal, *Makrofon*, data sheet, the 370 and 660 Hz horns after EN 15153-2:
+   <https://railway-news.com/wp-content/uploads/2022/07/Zollner-Makrofon-Signal-Horn.pdf>
+9. <https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02014R1302-20250427>, known here only through a summary of the clause
+10. Lecture on metro doors (weak source):
+   <https://www.slideshare.net/slideshow/rs10-level01-door-system-in-mass-rapid-transit-syytempptx/266499587>

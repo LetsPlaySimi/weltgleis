@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
-from scipy.ndimage import gaussian_filter1d, median_filter
+from scipy.ndimage import gaussian_filter1d, median_filter, minimum_filter1d
 
 RATE = 48000
 LEVEL = 0.1  # RMS of everything that goes on for long: -20 dB below full scale
@@ -45,6 +45,42 @@ def band(x, low=None, high=None, order=4):
     return x
 
 
+def less_noise(x, noise, most=0.1, begin=0, end=None):
+    """Lowers what is not clearly louder than a part of the recording that has only the noise."""
+    x = x[int(begin * RATE):None if end is None else int(end * RATE)]
+    f, _, z = signal.stft(x, RATE, nperseg=1024, noverlap=768)
+    usual = np.sqrt((np.abs(signal.stft(noise, RATE, nperseg=1024, noverlap=768)[2]) ** 2).mean(1, keepdims=True))
+    gain = np.clip((np.abs(z) / usual - 1.8) / 2, most, 1)
+    gain = gaussian_filter1d(gaussian_filter1d(gain, 2, axis=1), 1, axis=0)
+    return signal.istft(z * gain, RATE, nperseg=1024, noverlap=768)[1][:len(x)]
+
+
+def pitched(x, factor):
+    """Read faster or slower, which makes it higher or lower."""
+    n = int(len(x) / factor)
+    return signal.resample(np.concatenate([x, np.zeros(RATE)]), int((len(x) + RATE) / factor))[:n]
+
+
+def harmonics(x, pitch, count=14):
+    """How loud each harmonic of a steady tone is, in dB of all of them together, and the exact pitch near the given one."""
+    n = 1 << 18
+    size = np.abs(np.fft.rfft(x * np.hanning(len(x)), n))
+    near = lambda f, width: slice(int(f * (1 - width) * n / RATE), int(f * (1 + width) * n / RATE) + 1)
+    steps = np.arange(pitch * 0.97, pitch * 1.03, 0.1)
+    pitch = steps[np.argmax([sum(np.log(size[int(round(k * f * n / RATE))] + 1e-9) for k in range(1, 9)) for f in steps])]
+    level = np.array([20 * np.log10(size[near(k * pitch, 0.006)].max() + 1e-12) for k in range(1, count + 1)])
+    return pitch, level - 10 * np.log10((10 ** (level / 10)).sum())
+
+
+def toned(x, pitch, change, between=0):
+    """Makes each harmonic louder or quieter by some dB, and what lies between two of them by what lies between, less `between` dB."""
+    n = len(x) + RATE
+    f = np.fft.rfftfreq(n, 1 / RATE)
+    gain = np.interp(f, pitch * np.arange(1, len(change) + 1), change)
+    gain -= between * np.clip((np.abs((f / pitch + 0.5) % 1 - 0.5) * pitch - 8) / 25, 0, 1)
+    return np.fft.irfft(np.fft.rfft(x, n) * 10 ** (gain / 20), n)[:len(x)]
+
+
 def even(x, seconds):
     """Takes slow changes of the loudness out, such as coming nearer. The game sets the loudness."""
     hop = RATE // 100
@@ -61,6 +97,17 @@ def knocks(x, above, most=2.2, span=61):
     gain = np.minimum(1, most * usual / (size + 1e-12))
     gain[f < above] = 1
     return signal.istft(z * gain, RATE, nperseg=1024, noverlap=768)[1][:len(x)]
+
+
+def soft_knocks(x, most, edges=(300, 1200)):
+    """Lowers what is louder than usual by more than `most` dB. Three bands by themselves, so that a deep knock does not hide a swish."""
+    low = [band(x, high=f) for f in edges]
+    hop, out = RATE // 200, 0
+    for part in (low[0], low[1] - low[0], x - low[1]):
+        rms = np.sqrt((part[:len(x) // hop * hop].reshape(-1, hop) ** 2).mean(1) + 1e-12)
+        gain = gaussian_filter1d(minimum_filter1d(np.minimum(1, np.median(rms) * 10 ** (most / 20) / rms), 5), 1)
+        out = out + part * np.interp(np.arange(len(x)), np.arange(len(gain)) * hop + hop / 2, gain)
+    return out
 
 
 def colour(x, pitch, good, low, smooth=0.45, width=0.10):

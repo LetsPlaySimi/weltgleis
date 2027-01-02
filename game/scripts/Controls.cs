@@ -16,6 +16,7 @@ internal partial class Controls(VariableRegistry registry, CameraRig cameras, Hu
     private const double LeverRate = 0.6; // of full travel per second
     private const double BrakeStep = 0.15;
     private const float DeadZone = 0.2f;
+    private bool _low, _high, _open; // what a key holds
 
     private double Get(string name) => registry[name].Value;
     private void Set(string name, double value) => registry[name].TryWrite(value);
@@ -39,6 +40,18 @@ internal partial class Controls(VariableRegistry registry, CameraRig cameras, Hu
         var direct = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0);
         if (direct != 0) Add("cab.direct_brake", direct * LeverRate * delta);
         protection.Update();
+
+        var shift = Input.IsKeyPressed(Key.Shift);
+        Hold("cab.horn.low", Input.IsKeyPressed(Key.T) && !shift || Input.IsJoyButtonPressed(0, JoyButton.X), ref _low);
+        Hold("cab.horn.high", Input.IsKeyPressed(Key.T) && shift, ref _high);
+        Hold("cab.doors.open", Input.IsKeyPressed(Key.U), ref _open);
+    }
+
+    /// <summary>Writes only what changes, because a finger or the mouse may hold it as well.</summary>
+    private void Hold(string name, bool held, ref bool before)
+    {
+        if (held != before) Set(name, held ? 1 : 0);
+        before = held;
     }
 
     private void TrainBrake(double change)
@@ -72,6 +85,11 @@ internal partial class Controls(VariableRegistry registry, CameraRig cameras, Hu
                     case Key.K: Set("cab.key", (Get("cab.key") + 1) % 3); break;
                     case Key.P: Toggle("cab.parking_brake"); break;
                     case Key.G: Toggle("cab.sander"); break;
+                    case Key.B: Toggle("cab.main_switch"); break;
+                    case Key.J: Toggle("cab.compressor"); break;
+                    case Key.I: Toggle("cab.doors.release_left"); break;
+                    case Key.O: Toggle("cab.doors.release_right"); break;
+                    case Key.W: Set("cab.wiper", (Get("cab.wiper") + 1) % 4); break;
                     case Key.L: Set("world.rail_condition", (Get("world.rail_condition") + 1) % 3); break;
                     case Key.C: cameras.Toggle(); break;
                     case Key.M: actions.ToggleMap(); break;

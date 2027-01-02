@@ -22,7 +22,7 @@ internal sealed partial class SoundView : Node3D
 {
     private const float Ahead = 0.1f;            // s that are ready before they are heard
     private const float HalfLoudAt = 15;         // m, where a sound has the loudness of its file
-    private const float BogieHeight = 0.5f, MotorHeight = 1.5f;
+    private const float BogieHeight = 0.5f, MotorHeight = 1.5f, HornHeight = 3.5f;
     private const float CabChange = 0.25f, TunnelChange = 0.6f;     // s
     private const float SurroundingsInCab = -14; // dB
 
@@ -161,7 +161,7 @@ internal sealed partial class SoundView : Node3D
         {
             if (place is null) continue;
             var pose = _route.PoseAt(_train.Position - emitter.Behind);
-            place.Position = Draw.ToTransform(pose).Origin + new Vector3(0, emitter.Place == SoundPlace.Vehicle ? MotorHeight : BogieHeight, 0);
+            place.Position = Draw.ToTransform(pose).Origin + new Vector3(0, emitter.Place switch { SoundPlace.Front => HornHeight, SoundPlace.Vehicle => MotorHeight, _ => BogieHeight }, 0);
         }
     }
 

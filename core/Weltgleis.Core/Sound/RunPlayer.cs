@@ -58,10 +58,16 @@ internal sealed class RunPlayer(Run run, int rate, int seed)
     private int _untilNext, _faded, _fade;
     private float _likeness;
     private double _pitch, _growth; // and how much it changes in a second, as a share
-    private bool _playing;
+    private bool _playing, _again;
 
     /// <summary>Forgets where it was, so that it begins at another place. What was heard lately stays forbidden.</summary>
     public void Stop() => _playing = false;
+
+    /// <summary>Begins with the start of the recording again, if it has one, while the last sound still rings out.</summary>
+    public void Again()
+    {
+        if (_playing && run.Start > 0) (_again, _untilNext) = (true, 0);
+    }
 
     /// <summary>Where it begins next and where it is now, in seconds of the recording. For tests.</summary>
     internal double Second => _now.Place / run.Clip.Rate;
@@ -178,10 +184,12 @@ internal sealed class RunPlayer(Run run, int rate, int seed)
     /// <summary>Goes on to the next piece.</summary>
     private void Begin(bool first, Scratch scratch)
     {
-        var seconds = _dice.Next(run.Shortest, run.Longest);
+        var starts = run.Start > 0 && (first || _again);
+        _again = false;
+        var seconds = starts ? run.Start : _dice.Next(run.Shortest, run.Longest);
         var fade = (int)(run.Fade * rate);
         var ahead = Math.Exp(Math.Clamp(_growth * seconds / 2, -0.3, 0.3));
-        var place = Choose(_pitch * ahead, seconds + 2 * run.Fade, scratch);
+        var place = starts ? 0 : Choose(_pitch * ahead, seconds + 2 * run.Fade, scratch);
         if (!first)
         {
             place = Fit(place, fade, scratch);

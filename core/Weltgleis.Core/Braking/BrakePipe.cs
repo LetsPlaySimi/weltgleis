@@ -29,7 +29,9 @@ public sealed class BrakePipe
 
     public double FrontPressure => _history[_newest];
 
-    public void Step(BrakeValvePosition position, double service)
+    /// <param name="supply">Pressure of the air that fills the pipe.</param>
+    /// <returns>How much the pressure at the front rose.</returns>
+    public double Step(BrakeValvePosition position, double service, double supply = double.PositiveInfinity)
     {
         var current = FrontPressure;
         var next = position switch
@@ -42,8 +44,10 @@ public sealed class BrakePipe
             BrakeValvePosition.Emergency => Toward(current, 0, EmergencyVentRate),
             _ => current,
         };
+        next = Math.Min(next, Math.Max(current, supply));
         _newest = (_newest + 1) % _history.Length;
         _history[_newest] = next;
+        return Math.Max(0, next - current);
     }
 
     /// <summary>Pressure at a distance behind the driver's valve.</summary>
