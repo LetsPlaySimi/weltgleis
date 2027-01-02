@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\core\Weltgleis.Core\Weltgleis.Core.csproj" />
+    <ProjectReference Include="..\..\protection\Weltgleis.Protection.Germany\Weltgleis.Protection.Germany.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="BitMiracle.LibTiff.NET" Version="2.4.660" />

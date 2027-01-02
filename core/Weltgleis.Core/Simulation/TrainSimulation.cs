@@ -1,11 +1,12 @@
 using Weltgleis.Core.Braking;
 using Weltgleis.Core.Physics;
+using Weltgleis.Core.Protection;
 using Weltgleis.Core.Vehicles;
 
 namespace Weltgleis.Core.Simulation;
 
 /// <summary>What keeps the motors from pulling. The numbers are part of the API.</summary>
-public enum TractionLock { None = 0, NeutralDirection = 1, NoCatenary = 2, ParkingBrake = 3, TrainBrake = 4, NoDrive = 5, NoKey = 6 }
+public enum TractionLock { None = 0, NeutralDirection = 1, NoCatenary = 2, ParkingBrake = 3, TrainBrake = 4, NoDrive = 5, NoKey = 6, Protection = 8 }
 
 /// <summary>
 /// A train as a rigid chain of vehicles on a line. The first vehicle leads, and all vehicles with a drive
@@ -57,6 +58,8 @@ public sealed class TrainSimulation
     /// <summary>The vehicle whose motors the displays show: the first with a drive, which is not the leader behind a driving trailer.</summary>
     public Vehicle Motor => _vehicles.FirstOrDefault(v => v.Definition.Drive is not null) ?? Leader;
     public RailCondition RailCondition { get; set; }
+    /// <summary>What watches the driver, or null.</summary>
+    public ITrainProtection? Protection { get; set; }
 
     /// <summary>What all motors together pull, in N, positive towards increasing distance.</summary>
     public double TractiveForce => _vehicles.Sum(v => v.TractiveForce);
@@ -68,6 +71,8 @@ public sealed class TrainSimulation
 
     public double Length { get; }
     public double Mass => _vehicles.Sum(v => v.Definition.Mass);
+    /// <summary>Braked weight in the present brake position as a percentage of the mass, the usual measure of how well a train brakes.</summary>
+    public double BrakedWeightPercentage => _vehicles.Sum(v => v.BrakedWeight) / Mass * 100;
     /// <summary>What the slowest vehicle allows in m/s, or 0 if no vehicle says.</summary>
     public double MaxSpeed => _vehicles.Min(v => v.Definition.TopSpeed) ?? 0;
     /// <summary>Position of the front of the train along the line, in metres.</summary>
@@ -81,6 +86,7 @@ public sealed class TrainSimulation
         _vehicles.All(v => v.Definition.Drive is null) ? TractionLock.NoDrive
         : !_vehicles.Any(HasSupply) ? TractionLock.NoCatenary
         : Controls.Key != DriverKey.On ? TractionLock.NoKey
+        : Protection?.Brakes == true ? TractionLock.Protection
         : Controls.ParkingBrake ? TractionLock.ParkingBrake
         : Leader.PipePressure < TractionLockoutPressure ? TractionLock.TrainBrake
         : Controls.Reverser == 0 ? TractionLock.NeutralDirection
@@ -110,7 +116,8 @@ public sealed class TrainSimulation
 
     private void Step()
     {
-        _pipe.Step(Controls.BrakeValve, Controls.ServiceBrake);
+        var from = Position;
+        _pipe.Step(Protection?.Brakes == true ? BrakeValvePosition.Emergency : Controls.BrakeValve, Controls.ServiceBrake);
         var directTarget = Math.Clamp(Controls.DirectBrake, 0, 1) * Distributor.MaxCylinderPressure;
         var directRate = Distributor.MaxCylinderPressure / 1.5 * TimeStep;
         _directPressure += Math.Clamp(directTarget - _directPressure, -directRate, directRate);
@@ -182,6 +189,7 @@ public sealed class TrainSimulation
 
         Integrate(driving, opposing, inertia);
         StopAtTrackEnds();
+        Protection?.Step(TimeStep, from);
     }
 
     /// <summary>Buffer stops: the train cannot leave the line.</summary>

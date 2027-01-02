@@ -1,10 +1,10 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Weltgleis.Core.Cabin;
-using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Sound;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
+using Weltgleis.Protection.Germany;
 
 namespace Weltgleis.Geo.Trains;
 
@@ -92,7 +92,7 @@ public static partial class TrainChecker
             foreach (var problem in wrong) Need(false, $"{CabDefinition.FileName}: {problem}");
             // Formulas and names of variables show when it is connected to a train.
             if (wrong.Count == 0)
-                foreach (var problem in cab.Languages.Keys.Prepend(null).SelectMany(l => new Cab(cab.In(l), WorldVariables.Example()).Problems).Distinct()) Need(false, $"{CabDefinition.FileName}: {problem}");
+                foreach (var problem in cab.Languages.Keys.Prepend(null).SelectMany(l => new Cab(cab.In(l), GermanProtection.Example()).Problems).Distinct()) Need(false, $"{CabDefinition.FileName}: {problem}");
             foreach (var picture in cab.Pictures())
             {
                 if (!File.Exists(Path.Combine(folder, picture))) Need(false, $"{picture} is missing.");
@@ -118,7 +118,7 @@ public static partial class TrainChecker
             {
                 try
                 {
-                    _ = new Sign(sign, WorldVariables.Example());
+                    _ = new Sign(sign, GermanProtection.Example());
                 }
                 catch (CabException e)
                 {

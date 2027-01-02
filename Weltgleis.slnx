@@ -11,6 +11,9 @@
   <Folder Name="/geo/">
     <Project Path="geo/Weltgleis.Geo/Weltgleis.Geo.csproj" />
   </Folder>
+  <Folder Name="/protection/">
+    <Project Path="protection/Weltgleis.Protection.Germany/Weltgleis.Protection.Germany.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Weltgleis.Core.Tests/Weltgleis.Core.Tests.csproj" />
   </Folder>

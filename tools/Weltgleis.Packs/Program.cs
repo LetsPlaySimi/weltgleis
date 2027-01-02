@@ -1,4 +1,4 @@
-using Weltgleis.Core.Simulation;
+using Weltgleis.Protection.Germany;
 using Weltgleis.Geo.Packs;
 using Weltgleis.Geo.Trains;
 
@@ -26,7 +26,7 @@ switch (args)
         Console.WriteLine($"{vehicles.Length} vehicles in {vehicles.Sum(v => v.Liveries.Length)} liveries, {vehicles.Sum(v => v.Size + v.Liveries.Sum(l => l.Size)) / 1e6:0.0} MB");
         return 0;
     case ["variables"]:
-        foreach (var v in WorldVariables.Example().All)
+        foreach (var v in GermanProtection.Example().All)
             Console.WriteLine($"{v.Name,-36} {v.Kind.ToString().ToLowerInvariant(),-8} {v.Unit,-9} {(v.IsWritable ? $"can be set, {v.Minimum:0.##} to {v.Maximum:0.##}" : "")}".TrimEnd());
         return 0;
     default:

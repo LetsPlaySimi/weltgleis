@@ -1,4 +1,5 @@
 using Weltgleis.Core.Network;
+using Weltgleis.Core.Protection;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
@@ -19,7 +20,8 @@ public static class WorldVariables
     }
 
     /// <summary>All variables that exist on every line, connected to a train that never moves. For checking descriptions of cabs.</summary>
-    public static VariableRegistry Example()
+    /// <param name="protections">Train protection systems that add their own.</param>
+    public static VariableRegistry Example(params ReadOnlySpan<Func<TrainSimulation, ITrainProtection>> protections)
     {
         var nodes = Enumerable.Range(0, 100).Select(i => new NodeData(i + 1, 0, -20 * i)).ToArray();
         var graph = new TrackGraph(new NetworkData
@@ -57,6 +59,7 @@ public static class WorldVariables
         SignalVariables.Register(registry, new Interlocking(line, rules), train);
         CrossingVariables.Register(registry, new LevelCrossings(line), train);
         Register(registry, () => 0, () => false, () => 0);
+        foreach (var protection in protections) protection(train).Register(registry);
         return registry;
     }
 }
