@@ -187,6 +187,9 @@ public partial class TouchTest(string directory) : Node
         await Save("11-pause");
         await Tap("Main menu");
         await Until("the main menu is back", () => FindButton("Play") is not null, 30);
+        await Tap("Settings");
+        await Seconds(0.5);
+        await Save("12-settings");
     }
 
     // ---- Checking
