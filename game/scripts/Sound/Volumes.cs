@@ -54,7 +54,7 @@ internal static class Volumes
         var outside = AudioServer.GetBusIndex(Outside);
         AudioServer.AddBusEffect(outside, _dull = new AudioEffectLowPassFilter { CutoffHz = NotDullAbove, Db = AudioEffectFilter.FilterDB.Filter12Db });
         AudioServer.AddBusEffect(outside, _echo = new AudioEffectReverb { RoomSize = 0.85f, Damping = 0.35f, Hipass = 0.1f, Dry = 1, Wet = 0 });
-        // Nothing may clip, however much happens at once. It has nothing to do in an ordinary drive.
+        // Nothing may clip, however much happens at once. In an ordinary drive it only takes the tips off the loudest blows.
         AudioServer.AddBusEffect(0, new AudioEffectHardLimiter { CeilingDb = -1 });
         Hear(0, 0);
         Apply();

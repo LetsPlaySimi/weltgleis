@@ -193,6 +193,28 @@ public class TrainSoundTests
     }
 
     [Fact]
+    public void BirdsSingNowAndThenAndNoPhraseComesAgainSoon()
+    {
+        var train = TestTrains.Train(Straight);
+        // Ten phrases of one second, each with its own level.
+        var phrases = new SoundClip(Rate, [.. Enumerable.Range(0, 10).SelectMany(i => Enumerable.Range(0, Rate).Select(k => (short)(Math.Sin(2 * Math.PI * (300 + 100 * i) * k / Rate) * 9000)))]);
+        var layer = new SoundLayer { Name = "birds", At = SoundPlace.Surroundings, Once = ["a.wav"], Each = 1, Every = [2, 6] };
+        var sound = Sound(train, Set(layer, phrases));
+        var heard = Run(sound, train, Straight, 200, [0.016])[sound.Emitters.Count - 1];
+        var (pitches, begins) = (new List<int>(), new List<double>());
+        for (var i = 1; i < heard.Length - Rate; i++)
+        {
+            if (heard[i] == 0) continue;
+            begins.Add((double)i / Rate);
+            pitches.Add((int)Math.Round((heard.Skip(i).Take(Rate / 2).Zip(heard.Skip(i + 1)).Count(p => p.First < 0 && p.Second >= 0) * 2 - 300) / 100.0));
+            i += (int)(1.2 * Rate);
+        }
+        Assert.InRange(begins.Count, 200 / 6, 200 / 2);
+        Assert.All(begins.Zip(begins.Skip(1)), p => Assert.InRange(p.Second - p.First, 1.9, 6.1));
+        for (var i = 1; i < pitches.Count; i++) Assert.NotEqual(pitches[i - 1], pitches[i]);
+    }
+
+    [Fact]
     public void TheSoundsOfTheCabAreOnlyThereInside()
     {
         var train = TestTrains.Train(Straight);

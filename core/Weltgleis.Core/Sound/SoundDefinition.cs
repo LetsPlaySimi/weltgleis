@@ -89,9 +89,11 @@ public sealed record SoundLayer
     public KnockKind[] On { get; init; } = [];
     /// <summary>Length of a blow in seconds, if a file has many of them one after the other.</summary>
     public double? Each { get; init; }
-    /// <summary>Files of which one is played when <see cref="When"/> says so.</summary>
+    /// <summary>Files of which one is played when <see cref="When"/> says so, or after a pause as in <see cref="Every"/>.</summary>
     public string[] Once { get; init; } = [];
     public SoundTrigger? When { get; init; }
+    /// <summary>The shortest and the longest time from one to the next, in seconds. For sounds that come by chance, such as birds.</summary>
+    public double[]? Every { get; init; }
     /// <summary>What decides between several <see cref="Runs"/>.</summary>
     public SoundInput Along { get; init; }
     /// <summary>In decibels. Several are added up. At -60 and below it is silent.</summary>
@@ -180,7 +182,8 @@ public sealed partial record SoundDefinition
 
             Here((layer.Runs.Length > 0 ? 1 : 0) + (layer.Hits.Length > 0 ? 1 : 0) + (layer.Once.Length > 0 ? 1 : 0) == 1, "a layer needs either runs, or hits, or once.");
             Here(layer.Hits.Length > 0 == layer.On.Length > 0, "hits need \"on\", which says what the wheels hit, and nothing else does.");
-            Here(layer.Once.Length > 0 == layer.When is not null, "once needs \"when\", and nothing else does.");
+            Here((layer.When is null ? 0 : 1) + (layer.Every is null ? 0 : 1) == (layer.Once.Length > 0 ? 1 : 0), "once needs either \"when\" or \"every\", and nothing else does.");
+            Here(layer.Every is null || layer.Every is [>= 1, var longest] && longest >= layer.Every[0], "\"every\" has the shortest and the longest time in seconds, at least 1.");
             Here(layer.When is null || layer.When.Above > layer.When.Below, "\"above\" has to be more than \"below\".");
             Here(layer.Hits.Length == 0 || layer.At is SoundPlace.Bogies or SoundPlace.Cab, "only bogies and the cab have hits.");
             Here(layer.Each is null or >= 0.05 and <= 30, "\"each\" is the length of one blow in seconds.");

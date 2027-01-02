@@ -69,7 +69,7 @@ godot-mono --path game
 train together on a track: click vehicles or drag them there, turn them around, change their livery. The front is on the left. V changes
 the train while driving. Without any downloads there are a few plain test vehicles. How to bring in your own 3D models is described
 in [docs/train-format.md](docs/train-format.md), and how to make levers, buttons and screens in a cab work in
-[docs/cab-format.md](docs/cab-format.md).
+[docs/cab-format.md](docs/cab-format.md). Sounds are in [docs/sound.md](docs/sound.md).
 
 C changes to the cab. There the mouse drags the levers and presses the buttons, also those of the screens.
 

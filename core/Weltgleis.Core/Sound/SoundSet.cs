@@ -59,19 +59,26 @@ internal sealed class Layer
 /// <summary>A sound at one place of a train: what it does at the moment.</summary>
 internal sealed class LayerPlayer
 {
+    private const double RingOut = 0.12; // s
+
+    private readonly int _rate;
     private readonly Layer _layer;
     private readonly RunPlayer[] _runs;
     private readonly float[] _gains;
     private Dice _dice;
     private bool _isThere, _wasSilent = true, _armed = true;
-    private int _lastShot = -1;
+    private readonly int[] _lately;   // shots that were played last
+    private int _shots;
+    private double _pause;             // s until the next one by chance
 
     public LayerPlayer(Layer layer, int rate, int seed)
     {
-        _layer = layer;
+        (_layer, _rate) = (layer, rate);
         _dice = new Dice((ulong)seed);
         _runs = [.. layer.Runs.Select((r, i) => new RunPlayer(r, rate, seed * 31 + i))];
         _gains = new float[_runs.Length];
+        _lately = [.. Enumerable.Repeat(-1, Math.Min(layer.Shots.Length / 2, 8))];
+        _pause = NextPause();
     }
 
     /// <summary>Adds the next samples.</summary>
@@ -89,6 +96,12 @@ internal sealed class LayerPlayer
             }
             else if (value < when.Below) _armed = true;
         }
+        if (_layer.Source.Every is not null && (_pause -= (double)left.Length / _rate) <= 0)
+        {
+            _pause = NextPause();
+            // Somewhere, now near and now far: up to 10 dB quieter (estimate).
+            Shoot(shots, 0, _layer.GainAt(values) * factor * (float)_dice.Next(0.3, 1), doppler);
+        }
         if (_runs.Length == 0) return;
 
         var gain = _layer.GainAt(values) * factor;
@@ -99,7 +112,8 @@ internal sealed class LayerPlayer
         double along = values[(int)_layer.Source.Along];
         for (var i = 0; i < _runs.Length; i++)
         {
-            var wanted = gain * Weight(i, along);
+            // Nothing real is cut off at once: it rings out (estimate).
+            var wanted = Math.Max(gain * Weight(i, along), _gains[i] * (float)Math.Exp(-left.Length / (RingOut * _rate)));
             if (wanted < 1e-5f) wanted = 0;
             if (wanted == 0 && _gains[i] == 0)
             {
@@ -118,13 +132,15 @@ internal sealed class LayerPlayer
         if (_layer.Source.Hits.Length > 0 && _layer.IsHitBy(kind)) Shoot(shots, wait, _layer.GainAt(values) * factor, doppler);
     }
 
+    private double NextPause() => _layer.Source.Every is [var shortest, var longest] ? _dice.Next(shortest, longest) : 0;
+
     private void Shoot(ShotPlayer shots, int wait, float gain, double doppler)
     {
         if (gain < 1e-4f) return;
         var which = _dice.Below(_layer.Shots.Length);
-        // Never the same twice in a row.
-        if (which == _lastShot) which = (which + 1) % _layer.Shots.Length;
-        _lastShot = which;
+        // None that was just heard.
+        while (Array.IndexOf(_lately, which) >= 0) which = (which + 1) % _layer.Shots.Length;
+        if (_lately.Length > 0) _lately[_shots++ % _lately.Length] = which;
         // No two blows are alike: 2 dB louder or quieter, 5 % higher or lower (estimates).
         shots.Start(_layer.Shots[which], wait, gain * (float)_dice.Next(0.8, 1.25), doppler * _dice.Next(0.95, 1.05));
     }

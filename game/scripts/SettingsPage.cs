@@ -4,12 +4,13 @@ using System.Linq;
 using Godot;
 using Weltgleis.Core.Interface;
 using Weltgleis.Core.Looks;
+using Weltgleis.Game.Sound;
 using Weltgleis.Game.Style;
 
 namespace Weltgleis.Game;
 
 /// <summary>
-/// How the game looks: light or dark, and what the player can choose about the graphics — a level for everything, or
+/// How the game looks and sounds: light or dark, how loud, and what the player can choose about the graphics — a level for everything, or
 /// each thing on its own.
 /// </summary>
 public partial class SettingsPage(Library library, Action back, Action restyle) : Page(library, "Settings", back, PageLayout.Wide)
@@ -33,7 +34,7 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
             restyle();
         }));
 
-        Column.AddChild(Text("Graphics. A change shows with the next route that you open; the game does not have to be started again."));
+        Column.AddChild(Text("Sound changes at once. A change of the graphics shows with the next route that you open; the game does not have to be started again."));
         var list = AddList();
         var all = new VBoxContainer();
         all.AddThemeConstantOverride("separation", 28);
@@ -42,6 +43,8 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         room.AddChild(all);
         list.AddChild(room);
 
+        AddSound(all);
+        all.AddChild(new Label { Text = "Graphics", ThemeTypeVariation = DesignTheme.Heading });
         _level.Chosen += i => Change(_ => GraphicsSettings.Of((GraphicsPreset)i) with { VSync = Graphics.Current.VSync, Realism = Graphics.Current.Realism });
         _update.Add(s => _level.Level = s.Preset is { } preset ? (int)preset : -1);
         all.AddChild(_level);
@@ -113,6 +116,35 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
             "Neutral leaves the picture as it is. Costs nothing that can be measured.");
     }
 
+    private readonly List<Action<SoundSettings>> _updateSound = [];
+
+    private void AddSound(VBoxContainer all)
+    {
+        all.AddChild(new Label { Text = "Sound", ThemeTypeVariation = DesignTheme.Heading });
+        var columns = Side(all);
+        var (first, second) = (Group(columns, "", 0), Group(columns, ""));
+        var mute = SwitchOf("No sound at all");
+        mute.Toggled += on => ChangeSound(s => s with { Muted = on });
+        _updateSound.Add(s => mute.SetPressedNoSignal(s.Muted));
+        Row(first, mute, "");
+        Volume(first, "Everything", s => s.All, (s, v) => s with { All = v });
+        Volume(second, "Train", s => s.Train, (s, v) => s with { Train = v });
+        Volume(second, "Surroundings", s => s.Surroundings, (s, v) => s with { Surroundings = v }, "Birds by day, while the train is slow.");
+        Volume(first, "Messages", s => s.Interface, (s, v) => s with { Interface = v }, "For tones of the game itself. There are none yet.");
+    }
+
+    private void Volume(VBoxContainer rows, string text, Func<SoundSettings, int> get, Func<SoundSettings, int, SoundSettings> set, string about = "")
+    {
+        int[] values = [0, 20, 40, 60, 80, 100];
+        Row(rows, LineOf(text, values, v => v == 0 ? "Off" : $"{v} %", i => ChangeSound(s => set(s, values[i])), select => _updateSound.Add(s => select(Array.IndexOf(values, get(s))))), about);
+    }
+
+    private void ChangeSound(Func<SoundSettings, SoundSettings> change)
+    {
+        Volumes.Change(change(Volumes.Current));
+        Update();
+    }
+
     private static string Describe(GraphicsSettings settings) => settings.Realism switch
     {
         _ when !settings.Light => "Needs \"Sky and light\".",
@@ -135,6 +167,7 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
     {
         var settings = Graphics.Current;
         foreach (var update in _update) update(settings);
+        foreach (var update in _updateSound) update(Volumes.Current);
         _effect.Text = !settings.AnyDetail && !settings.Light ? "Everything has its plain look. Models and textures then make no difference."
             : settings.Preset switch
             {
@@ -197,10 +230,16 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         rows.AddChild(row);
     }
 
-    private void Switch(VBoxContainer rows, string text, Func<GraphicsSettings, bool> get, Func<GraphicsSettings, bool, GraphicsSettings> set, string about = "")
+    private static CheckButton SwitchOf(string text)
     {
         var box = new CheckButton { Text = text, FocusMode = FocusModeEnum.None };
         box.AddThemeFontOverride("font", Design.Medium);
+        return box;
+    }
+
+    private void Switch(VBoxContainer rows, string text, Func<GraphicsSettings, bool> get, Func<GraphicsSettings, bool, GraphicsSettings> set, string about = "")
+    {
+        var box = SwitchOf(text);
         box.Toggled += on =>
         {
             if (on != get(Graphics.Current)) Change(s => set(s, on));
@@ -209,7 +248,12 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         Row(rows, box, about);
     }
 
-    private void Choice<T>(VBoxContainer rows, string text, T[] values, Func<T, string> name, Func<GraphicsSettings, T> get, Func<GraphicsSettings, T, GraphicsSettings> set, string about = "")
+    private void Choice<T>(VBoxContainer rows, string text, T[] values, Func<T, string> name, Func<GraphicsSettings, T> get, Func<GraphicsSettings, T, GraphicsSettings> set, string about = "") =>
+        Row(rows, LineOf(text, values, name, i => Change(s => set(s, values[i])), select => _update.Add(s => select(Array.IndexOf(values, get(s))))), about);
+
+    /// <param name="choose">Is told the number of the value that the player has chosen.</param>
+    /// <param name="bind">Is given what marks the value with a number, or none of them for -1.</param>
+    private static HBoxContainer LineOf<T>(string text, T[] values, Func<T, string> name, Action<int> choose, Action<Action<int>> bind)
     {
         var line = new HBoxContainer();
         line.AddChild(new Label { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center });
@@ -218,22 +262,21 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         {
             var options = new OptionButton { FocusMode = FocusModeEnum.None, ThemeTypeVariation = DesignTheme.Small, SizeFlagsVertical = SizeFlags.ShrinkCenter };
             foreach (var value in values) options.AddItem(name(value));
-            options.ItemSelected += i => Change(s => set(s, values[i]));
-            _update.Add(s => options.Selected = Array.IndexOf(values, get(s)));
+            options.ItemSelected += i => choose((int)i);
+            bind(at => options.Selected = at);
             line.AddChild(options);
         }
         else
         {
-            var blocks = Segments(values.Select(name).ToArray(), -1, i => Change(s => set(s, values[i])));
+            var blocks = Segments(values.Select(name).ToArray(), -1, choose);
             // A number from a changed file that is not in the list leaves all of them unmarked.
-            _update.Add(s =>
+            bind(at =>
             {
-                var at = Array.IndexOf(values, get(s));
                 for (var i = 0; i < values.Length; i++) blocks.GetChild<Button>(i).SetPressedNoSignal(i == at);
             });
             line.AddChild(blocks);
         }
-        Row(rows, line, about);
+        return line;
     }
 
     /// <summary>What an effect does and costs, below its control.</summary>
