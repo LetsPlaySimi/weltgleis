@@ -26,7 +26,7 @@ Switches are 0 or 1. The kind `text` has a string as its value and cannot be wri
 `cab.brake_lever` is the same valve as one lever: -1 release, 0 running, up to 1 service, 2 emergency.
 `world.rail_condition`: 0 dry, 1 wet, 2 leaves.
 `loco.traction_lock`: why the motors would not pull, 0 nothing, 1 direction neutral, 2 no overhead line, 3 parking brake,
-4 train brake applied, 5 no vehicle with a drive, 6 key not turned, 7 main switch off, 8 doors released or not closed.
+4 train brake applied, 5 no vehicle with a drive, 6 key not turned, 7 main switch off, 9 doors released or not closed.
 `cab.key`: 0 out, 1 inserted, 2 turned. Only a turned key lets `cab.reverser` leave neutral, and it can only be moved in
 neutral. Both can only be moved up to 5 km/h.
 
@@ -36,7 +36,8 @@ neutral. Both can only be moved up to 5 km/h.
 `cab.horn.low`, `cab.horn.high`: 1 while the horn is held.
 `cab.wiper`: 0 off, 1 with pauses, 2 slow, 3 fast. `cab.wiper.position` is the place of the blade, from 0 at rest to 1 at the other end.
 `cab.doors.release_left`, `cab.doors.release_right`: 1 lets the passengers open the doors on that side, as seen from the leading cab. Only at a
-standstill and with a vehicle that has doors; taking it back is always possible. `cab.doors.open` opens all released doors while it is 1,
+standstill and with a vehicle that has doors; taking it back is always possible. `cab.doors.release` is both in one: 0 none, 1 left,
+2 right, 3 both. `cab.doors.open` opens all released doors while it is 1,
 `cab.doors.close` takes both releases back, which closes the doors.
 `train.doors.left`, `train.doors.right`: how far the doors are open at most, from 0 to 1. `train.doors.locked` is 1 when none is released and all are closed.
 

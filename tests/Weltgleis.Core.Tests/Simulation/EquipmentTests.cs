@@ -90,6 +90,18 @@ public class EquipmentTests
     }
 
     [Fact]
+    public void OneSwitchCanReleaseBothSides()
+    {
+        var (train, registry) = Setup();
+        foreach (var (value, left, right) in new[] { (1, true, false), (3, true, true), (2, false, true), (0, false, false) })
+        {
+            Assert.True(registry["cab.doors.release"].TryWrite(value));
+            Assert.Equal((left, right), (train.Controls.ReleaseDoorsLeft, train.Controls.ReleaseDoorsRight));
+            Assert.Equal(value, registry["cab.doors.release"].Value);
+        }
+    }
+
+    [Fact]
     public void ATrainWithoutPassengersHasNoDoors()
     {
         var (train, registry) = Setup(TestTrains.Locomotive, TestTrains.Wagon);

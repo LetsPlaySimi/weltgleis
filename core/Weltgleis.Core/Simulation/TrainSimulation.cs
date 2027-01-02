@@ -5,7 +5,7 @@ using Weltgleis.Core.Vehicles;
 namespace Weltgleis.Core.Simulation;
 
 /// <summary>What keeps the motors from pulling. The numbers are part of the API.</summary>
-public enum TractionLock { None = 0, NeutralDirection = 1, NoCatenary = 2, ParkingBrake = 3, TrainBrake = 4, NoDrive = 5, NoKey = 6, MainSwitch = 7, Doors = 8 }
+public enum TractionLock { None = 0, NeutralDirection = 1, NoCatenary = 2, ParkingBrake = 3, TrainBrake = 4, NoDrive = 5, NoKey = 6, MainSwitch = 7, Doors = 9 }
 
 /// <summary>
 /// A train as a rigid chain of vehicles on a line. The first vehicle leads, and all vehicles with a drive

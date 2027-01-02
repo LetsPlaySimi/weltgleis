@@ -40,12 +40,12 @@ way and is a longer example, with two screens and three pages.
 {
   "format": 1,
   "variables": [
-    { "name": "wipers", "max": 2 }
+    { "name": "fan", "max": 2 }
   ],
   "controls": [
     { "part": "lever_power", "kind": "lever", "name": "Power", "variable": "cab.combined_lever", "positions": [0],
       "turn": { "axis": "x", "points": [[-1, -40], [0, 0], [1, 40]] } },
-    { "part": "switch_wipers", "kind": "switch", "name": "Wipers", "variable": "cab.own.wipers", "positions": [0, 1, 2],
+    { "part": "switch_fan", "kind": "switch", "name": "Fan", "variable": "cab.own.fan", "positions": [0, 1, 2],
       "turn": { "axis": "z", "points": [[0, 0], [2, 90]] } },
     { "part": "button_sand", "kind": "button", "name": "Sand",
       "press": [{ "set": "cab.sander" }], "release": [{ "set": "cab.sander", "to": "0" }],
@@ -109,7 +109,7 @@ be chosen once the key is turned. A cab without one is ready from the beginning.
 
 ### Variables of the cab itself
 
-`variables` are for things that the simulation knows nothing about, such as wipers or a reading light. They are called `cab.own.<name>`
+`variables` are for things that the simulation knows nothing about, such as a fan or a reading light. They are called `cab.own.<name>`
 everywhere else and have `min` (0), `max` (1), `start` (0), `unit` and `whole` (true: only whole numbers).
 
 ### Screens

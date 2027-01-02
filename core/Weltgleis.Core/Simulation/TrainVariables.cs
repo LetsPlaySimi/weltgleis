@@ -45,6 +45,9 @@ public static class TrainVariables
             v => controls.ReleaseDoorsLeft = v != 0, 0, 1, () => controls.ReleaseDoorsLeft || Stands()));
         registry.Add(new Variable("cab.doors.release_right", VariableKind.Switch, "", () => controls.ReleaseDoorsRight ? 1 : 0,
             v => controls.ReleaseDoorsRight = v != 0, 0, 1, () => controls.ReleaseDoorsRight || Stands()));
+        // Both sides in one value, for cabs with one switch for them.
+        registry.Add(new Variable("cab.doors.release", VariableKind.Integer, "", () => (controls.ReleaseDoorsLeft ? 1 : 0) + (controls.ReleaseDoorsRight ? 2 : 0),
+            v => (controls.ReleaseDoorsLeft, controls.ReleaseDoorsRight) = (((int)v & 1) != 0, ((int)v & 2) != 0), 0, 3, () => controls.ReleaseDoorsLeft || controls.ReleaseDoorsRight || Stands()));
         Flag("cab.doors.open", () => controls.OpenDoors, v => controls.OpenDoors = v);
         Flag("cab.doors.close", () => controls.CloseDoors, v => controls.CloseDoors = v);
         bool IsSlow() => Math.Abs(train.Speed) <= DriverControls.LockSpeed;
