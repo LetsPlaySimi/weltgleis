@@ -66,6 +66,7 @@ no manufacturer names and no logos.
 | ../game/assets/sounds/wiper-slow.ogg | Soundholder | https://freesound.org/people/Soundholder/sounds/425395/ | CC BY 3.0 | 6 single wipes cut out, mono, from 90 Hz to 6 kHz, knocks at the ends lowered, 13 % slower, tools/sounds/prepare.sh |
 | ../game/assets/sounds/wiper-fast.ogg | Soundholder | https://freesound.org/people/Soundholder/sounds/425395/ | CC BY 3.0 | 6 single wipes cut out, mono, from 90 Hz to 6 kHz, knocks at the ends lowered, tools/sounds/prepare.sh |
 | ../game/assets/fonts/Barlow*.otf | The Barlow Project Authors (Jeremy Tribby) | https://github.com/jpt/barlow | SIL OFL 1.1, see game/assets/fonts/LICENSE.txt | none |
+| ../game/assets/fonts/DINishCondensed-*.ttf | The DINish Project Authors | https://github.com/playbeing/dinish | SIL OFL 1.1, see game/assets/fonts/LICENSE.txt | none |
 | ../game/assets/fonts/FontAwesome7Free-Solid.otf | Fonticons, Inc. | https://fontawesome.com | icons CC BY 4.0, font file SIL OFL 1.1 | none |
 | ../game/assets/menu/background.jpg | Weltgleis contributors | own work, the scene game/scenes/MenuScene.tscn with the vehicles of https://github.com/LetsPlaySimi/weltgleis-trains, see docs/menu-picture.md | CC BY-SA 4.0 | |
 | ../game/assets/menu/logo.png | Weltgleis contributors | own work, the logo of the project | CC BY-SA 4.0 | scaled down |

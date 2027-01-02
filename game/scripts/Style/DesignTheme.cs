@@ -110,7 +110,7 @@ internal static class DesignTheme
         theme.SetTypeVariation(Sign, "PanelContainer");
         theme.SetStylebox("panel", Sign, SignBox(c));
         theme.SetTypeVariation(Hud, "PanelContainer");
-        theme.SetStylebox("panel", Hud, Box(Design.Plate, Colors.Transparent, 0, 20, 10));
+        theme.SetStylebox("panel", Hud, Box(Driving.HudPaint.Back, Colors.Transparent, 0, 20, 10));
         theme.SetTypeVariation(Framed, "PanelContainer");
         theme.SetStylebox("panel", Framed, Box(c.Paper, c.Ink, w, w, w));
         theme.SetTypeVariation(Card, "PanelContainer");

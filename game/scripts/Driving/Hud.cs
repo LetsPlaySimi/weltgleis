@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Weltgleis.Core.Braking;
+using Weltgleis.Core.Interface;
 using Weltgleis.Core.Physics;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
@@ -15,8 +16,8 @@ using Weltgleis.Game.Touch;
 namespace Weltgleis.Game.Driving;
 
 /// <summary>
-/// What is shown over the world while driving, as little as possible: speed, limit and the next signal. Everything else
-/// comes when it matters, or with the button "Values". It looks the same in both appearances.
+/// What is shown over the world while driving, as little as possible: the speed and the track ahead. Everything else comes when it
+/// matters, or with the button "Values". It looks the same in both appearances.
 /// </summary>
 public partial class Hud(VariableRegistry registry, TrainSimulation train, RouteLine route,
     Interlocking signals, Hud.Actions actions) : CanvasLayer
@@ -25,23 +26,15 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     public sealed record Actions(Action Map, Action Camera, Action Pause, Func<bool> IsInCab, Func<bool> IsPaused);
 
     private const float Edge = 20;
-    private static readonly Color Faint = new(1, 1, 1, 0.3f);
     private const double ToolsStay = 3, HintStays = 10, RefusalStays = 4, Approaching = 1500; // s, s, s, m
 
-    private readonly HBoxContainer _strip = new(), _tools = new(), _levers = new();
-    private readonly PanelContainer _stripPlate = Plate(), _leverPlate = Plate(), _stopPlate = Plate(), _valuesPlate = Plate(), _help = new() { ThemeTypeVariation = DesignTheme.Card, Visible = false };
-    private readonly Label _speed = Number(66), _unit = Small("km/h"), _nextDistance = Number(32), _signalDistance = Number(32);
-    private readonly PanelContainer _speedBox = new();
-    private readonly StyleBoxFlat _tooFast = new() { BgColor = Colors.Transparent, ContentMarginLeft = 10, ContentMarginRight = 10 };
-    private readonly LimitSign _limit = new(62), _next = new(46);
-    private readonly SignalLamp _lamp = new();
-    private HBoxContainer _nextPair = null!, _signalPair = null!;
-    private Label _signalUnit = null!;
+    private readonly HBoxContainer _tools = new();
+    private readonly PanelContainer _valuesPlate = new() { ThemeTypeVariation = DesignTheme.Hud }, _help = new() { ThemeTypeVariation = DesignTheme.Card, Visible = false };
+    private readonly SpeedDial _dial = new(SpeedConversion.ToKilometresPerHour(train.MaxSpeed));
+    private readonly TrackPlate _track = new(train.Protection, registry);
     private readonly VBoxContainer _warnings = new();
     private readonly List<(PanelContainer Plate, StyleBoxFlat Style, Label Text)> _chips = [];
-    private readonly LeverGauge _gauge = new();
-    private readonly Label _leverValue = Small(), _pipe = Number(32), _cylinder = Number(32), _stopName = Text(20), _stopDistance = Number(28), _credit = Small(), _hint = Small();
-    private ProtectionPlate? _protection;
+    private readonly Label _credit = Small(), _hint = Small();
     private readonly GridContainer _values = new() { Columns = 2 };
     private readonly Dictionary<string, Label> _rows = [];
     private Button _valuesButton = null!;
@@ -54,53 +47,6 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
 
     public override void _Ready()
     {
-        // ---- Speed, limit and signal
-        _strip.AddThemeConstantOverride("separation", 26);
-        _speedBox.AddThemeStyleboxOverride("panel", _tooFast);
-        var speed = new HBoxContainer();
-        speed.AddThemeConstantOverride("separation", 8);
-        Hold(_speed, "888");
-        _unit.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
-        speed.AddChild(_speed);
-        speed.AddChild(_unit);
-        _speedBox.AddChild(speed);
-        _strip.AddChild(_speedBox);
-        _strip.AddChild(_limit);
-        (_nextPair, _) = Pair(_next, _nextDistance);
-        (_signalPair, _signalUnit) = Pair(_lamp, _signalDistance);
-        _strip.AddChild(_nextPair);
-        _strip.AddChild(_signalPair);
-        _stripPlate.AddChild(_strip);
-
-        // ---- Lever and brake, while they do something
-        _levers.AddThemeConstantOverride("separation", 26);
-        var lever = new VBoxContainer();
-        var head = new HBoxContainer();
-        head.AddChild(Small("Lever"));
-        _leverValue.AddThemeFontOverride("font", Design.Figures);
-        Hold(_leverValue, "AFB 888   +8.88");
-        _leverValue.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        head.AddChild(_leverValue);
-        lever.AddChild(head);
-        lever.AddChild(_gauge);
-        _levers.AddChild(lever);
-        _levers.AddChild(Column("Pipe", _pipe, "bar"));
-        _levers.AddChild(Column("Cylinder", _cylinder, "bar"));
-        _leverPlate.AddChild(_levers);
-
-        // ---- Where the train stops
-        var stop = new HBoxContainer();
-        stop.AddThemeConstantOverride("separation", 14);
-        var flag = Text(20);
-        (flag.Text, flag.VerticalAlignment) = (Glyph.Flag, VerticalAlignment.Center);
-        flag.AddThemeFontOverride("font", Design.Icons);
-        stop.AddChild(flag);
-        _stopName.VerticalAlignment = VerticalAlignment.Center;
-        Hold(_stopDistance, "-888 m");
-        stop.AddChild(_stopName);
-        stop.AddChild(_stopDistance);
-        _stopPlate.AddChild(stop);
-
         // ---- All values
         _values.AddThemeConstantOverride("h_separation", 24);
         _values.AddThemeConstantOverride("v_separation", 0);
@@ -134,9 +80,8 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
             label.AddThemeConstantOverride("outline_size", 4);
         }
         _help.AddChild(KeyList.Make(train.Protection));
-        if (train.Protection is { Lamps.Count: > 0 } protection) AddChild(_protection = new ProtectionPlate(protection, registry) { MouseFilter = Control.MouseFilterEnum.Ignore });
 
-        foreach (var control in new Control[] { _credit, _hint, _stripPlate, _warnings, _leverPlate, _stopPlate, _valuesPlate, _tools, _help })
+        foreach (var control in new Control[] { _credit, _hint, _dial, _track, _warnings, _valuesPlate, _tools, _help })
         {
             control.MouseFilter = Control.MouseFilterEnum.Ignore;
             AddChild(control);
@@ -151,8 +96,6 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     public void ToggleValues() => _valuesPlate.Visible = !_valuesPlate.Visible;
 
     // ---- Pieces
-
-    private static PanelContainer Plate() => new() { ThemeTypeVariation = DesignTheme.Hud };
 
     private static Label Text(int size)
     {
@@ -170,56 +113,6 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         label.AddThemeFontOverride("font", Design.Medium);
         label.AddThemeColorOverride("font_color", new Color(1, 1, 1, 0.85f));
         return label;
-    }
-
-    private static Label Number(int size)
-    {
-        var label = Text(size);
-        label.AddThemeFontOverride("font", Design.Figures);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        return label;
-    }
-
-    /// <summary>Gives a label the room for its longest text, so that what stands around it stays in its place.</summary>
-    private static void Hold(Label label, string longest)
-    {
-        label.CustomMinimumSize = new Vector2(Mathf.Ceil(label.GetThemeFont("font").GetStringSize(longest, fontSize: label.GetThemeFontSize("font_size")).X), 0);
-        label.HorizontalAlignment = HorizontalAlignment.Right;
-    }
-
-    /// <summary>A sign and how far away it is, always with the room for four digits.</summary>
-    private static (HBoxContainer Pair, Label Unit) Pair(Control sign, Label number)
-    {
-        var pair = new HBoxContainer();
-        pair.AddThemeConstantOverride("separation", 12);
-        pair.AddChild(sign);
-        var value = new HBoxContainer();
-        value.AddThemeConstantOverride("separation", 6);
-        Hold(number, "8888");
-        value.AddChild(number);
-        var unit = Small("m");
-        unit.VerticalAlignment = VerticalAlignment.Center;
-        Hold(unit, "km");
-        unit.HorizontalAlignment = HorizontalAlignment.Left;
-        value.AddChild(unit);
-        pair.AddChild(value);
-        return (pair, unit);
-    }
-
-    private static VBoxContainer Column(string name, Label number, string unit)
-    {
-        var column = new VBoxContainer();
-        column.AddThemeConstantOverride("separation", 0);
-        column.AddChild(Small(name));
-        var value = new HBoxContainer();
-        value.AddThemeConstantOverride("separation", 6);
-        Hold(number, "88.8");
-        value.AddChild(number);
-        var label = Small(unit);
-        label.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
-        value.AddChild(label);
-        column.AddChild(value);
-        return column;
     }
 
     private Button Tool(string glyph, Action pressed)
@@ -269,6 +162,16 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         return !train.HasDoors ? "none" : left || right ? $"released {(left && right ? "on both sides" : left ? "left" : "right")}" : train.DoorsLocked ? "closed" : "closing";
     }
 
+    /// <summary>What the levers do, in a word or two.</summary>
+    private string Levers(Func<string, double> value)
+    {
+        var (lever, cylinder) = (train.Controls.CombinedLever, value("loco.brake.cylinder_pressure"));
+        return cylinder > 0.05 ? $"Brake {cylinder:0.0} bar"
+            : lever < -0.001 || value("loco.brake.pipe_pressure") < 4.85 ? "Brake"
+            : train.Controls.AfbSpeed > 0 ? $"AFB {value("cab.afb.speed_kmh"):0}"
+            : lever > 0.001 ? "Power" : "";
+    }
+
     public override void _Process(double delta)
     {
         _age += delta;
@@ -292,21 +195,15 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         var values = _valuesPlate.Visible;
         var cab = actions.IsInCab();
 
-        // ---- Speed, limit and signal
-        var (speed, limit) = (V("loco.speed_kmh"), V("track.speed_limit_kmh"));
-        _speed.Text = $"{speed:0}";
-        _tooFast.BgColor = limit > 0 && speed > limit + 3 ? Design.Red : Colors.Transparent;
-        _limit.Value = limit > 0 ? $"{limit:0}" : "–";
-        var drop = route.NextSpeedDrop(train.Position) is var (at, then) && at - train.Position < Approaching ? (Distance: at - train.Position, Speed: then * 3.6) : default((double Distance, double Speed)?);
-        // What is not there is faint. If it went away, everything beside it would jump.
-        _nextPair.Modulate = drop is null ? Faint : Colors.White;
-        (_next.Value, _nextDistance.Text) = drop is { } d ? ($"{d.Speed:0}", $"{Math.Max(0, d.Distance):0}") : ("–", "–");
+        // ---- Speed, and what comes
+        var limit = V("track.speed_limit_kmh");
+        var drop = route.NextSpeedDrop(train.Position) is var (at, then) ? (Speed: then * 3.6, Distance: Math.Max(0, at - train.Position)) : default((double Speed, double Distance)?);
         var signal = signals.NextMain(train.Position);
-        _signalPair.Modulate = signal is null ? Faint : Colors.White;
-        _lamp.State = signal?.State;
-        var toSignal = V("track.signal.next.distance");
-        (_signalDistance.Text, _signalUnit.Text) = signal is null ? ("–", "m") : toSignal < 9999.5 ? ($"{toSignal:0}", "m") : ($"{toSignal / 1000:0.0}", "km");
-
+        _dial.Show(new SpeedDial.Reading(V("loco.speed_kmh"), limit, drop is { Distance: < Approaching } near ? near.Speed : null, controls.CombinedLever, Levers(V)));
+        _track.Show(new TrackPlate.Ahead(
+            drop is { Distance: < DisplayLayout.Reach } ? drop : null,
+            signal is null ? default((Indication?, double)?) : (signal.State, V("track.signal.next.distance")),
+            route.StationNear(route.Destination), V("track.stop.distance")));
 
         // ---- Warnings
         var chip = 0;
@@ -314,44 +211,29 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         {
             if (chip == _chips.Count) AddChip();
             var (plate, style, label) = _chips[chip++];
-            (plate.Visible, style.BgColor, label.Text) = (true, colour, text);
+            (plate.Visible, label.Text) = (true, text);
+            if (style.BgColor == colour) return;
+            style.BgColor = colour;
+            label.AddThemeColorOverride("font_color", colour == HudPaint.Amber ? Colors.Black : Colors.White);
         }
-        if (V("track.signal.passed_at_stop") is > 0 and var passed) Warn($"Signal passed at stop: {passed:0}", Design.Red);
+        if (V("track.signal.passed_at_stop") is > 0 and var passed) Warn($"Signal passed at stop: {passed:0}", HudPaint.Red);
         if (_refused?.CanWrite == true) _refused = null;
-        if (Refused() is { Length: > 0 } locked) Warn(locked, Design.Amber);
-        if (NoTraction() is { Length: > 0 } why) Warn(why, Design.Amber);
-        if (V("loco.wheel_slip") != 0) Warn("Wheel slip", Design.Amber);
-        if (controls.ParkingBrake) Warn("Parking brake", Design.Plate);
-        if (controls.Sander) Warn("Sand", Design.Plate);
-        if (!train.DoorsLocked) Warn($"Doors {Doors()}", Design.Plate);
-        if (train.HasMainSwitch && !controls.MainSwitch) Warn("Main switch off", Design.Plate);
-        if (V("train.main_reservoir_pressure") is < AirSupply.HornPressure + 1 and var air) Warn($"Little air: {air:0.0} bar", Design.Amber);
-        if (controls.Wiper != WiperMode.Off) Warn($"Wipers: {controls.Wiper.ToString().ToLowerInvariant()}", Design.Plate);
-        if (controls.Reverser < 0) Warn("Backwards", Design.Plate);
-        if (train.RailCondition != RailCondition.Dry) Warn($"Rails {train.RailCondition.ToString().ToLowerInvariant()}", Design.Plate);
+        if (Refused() is { Length: > 0 } locked) Warn(locked, HudPaint.Amber);
+        if (NoTraction() is { Length: > 0 } why) Warn(why, HudPaint.Amber);
+        if (V("loco.wheel_slip") != 0) Warn("Wheel slip", HudPaint.Amber);
+        if (controls.ParkingBrake) Warn("Parking brake", HudPaint.Back);
+        if (controls.Sander) Warn("Sand", HudPaint.Back);
+        if (!train.DoorsLocked) Warn($"Doors {Doors()}", HudPaint.Back);
+        if (train.HasMainSwitch && !controls.MainSwitch) Warn("Main switch off", HudPaint.Back);
+        if (V("train.main_reservoir_pressure") is < AirSupply.HornPressure + 1 and var air) Warn($"Little air: {air:0.0} bar", HudPaint.Amber);
+        if (controls.Wiper != WiperMode.Off) Warn($"Wipers: {controls.Wiper.ToString().ToLowerInvariant()}", HudPaint.Back);
+        if (controls.Reverser < 0) Warn("Backwards", HudPaint.Back);
+        if (train.RailCondition != RailCondition.Dry) Warn($"Rails {train.RailCondition.ToString().ToLowerInvariant()}", HudPaint.Back);
         for (var i = chip; i < _chips.Count; i++) _chips[i].Plate.Visible = false;
-
-        _protection?.Update();
-
-        // ---- Lever and brake
-        var (pipe, cylinder) = (V("loco.brake.pipe_pressure"), V("loco.brake.cylinder_pressure"));
-        var braking = pipe < 4.85 || cylinder > 0.05;
-        var lever = controls.CombinedLever;
-        // The levers of the cab and of the desk show it themselves.
-        _leverPlate.Visible = values || !cab && !TouchMode.IsOn && (Math.Abs(lever) > 0.001 || braking || controls.AfbSpeed > 0);
-        _gauge.Value = (float)lever;
-        _leverValue.Text = controls.AfbSpeed > 0 ? $"AFB {V("cab.afb.speed_kmh"):0}   {lever:+0.00;-0.00;0.00}" : $"{lever:+0.00;-0.00;0.00}";
-        (_pipe.Text, _cylinder.Text) = ($"{pipe:0.0}", $"{cylinder:0.0}");
-
-        // ---- Where the train stops
-        var toStop = V("track.stop.distance");
-        _stopPlate.Visible = values || Math.Abs(toStop) < Approaching;
-        _stopName.Text = route.StationNear(route.Destination);
-        _stopDistance.Text = Math.Abs(toStop) < 1000 ? $"{toStop:0} m" : $"{toStop / 1000:0.0} km";
 
         if (values) UpdateValues(V, signal is null ? "none ahead" : $"{signal.AspectName}{(signal.SlowSpeedKmh > 0 ? $" ({signal.SlowSpeedKmh:0} km/h)" : "")} in {V("track.signal.next.distance"):0} m");
         _hint.Visible = !TouchMode.IsOn && !cab && _age < HintStays;
-        Arrange(cab);
+        Arrange();
     }
 
     private void UpdateValues(Func<string, double> value, string signal)
@@ -385,7 +267,8 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     private void AddChip()
     {
         var style = new StyleBoxFlat { ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 6, ContentMarginBottom = 6 };
-        var (plate, label) = (new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore }, Text(20));
+        var (plate, label) = (new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore }, Text(21));
+        label.AddThemeFontOverride("font", HudPaint.Plain);
         plate.AddThemeStyleboxOverride("panel", style);
         // Each as wide as its own words, so that none changes when another one comes or goes.
         plate.AddChild(label);
@@ -393,58 +276,32 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         _chips.Add((plate, style, label));
     }
 
-    /// <summary>Outside, the display stands at the bottom; in the cab and on a tablet at the top, where no levers are.</summary>
-    private void Arrange(bool cab)
+    /// <summary>The display stands at the bottom; on a tablet at the top, because there the buttons are at the bottom.</summary>
+    private void Arrange()
     {
         var safe = TouchMode.Margins(GetWindow());
         var size = GetViewport().GetVisibleRect().Size;
         var (left, top) = (safe.Left + Edge, safe.Top + Edge);
         var (right, bottom) = (size.X - safe.Right - Edge, size.Y - safe.Bottom - Edge);
-        foreach (var control in new Control[] { _credit, _hint, _stripPlate, _warnings, _leverPlate, _stopPlate, _valuesPlate, _tools, _help }) control.ResetSize();
-        _protection?.ResetSize();
+        foreach (var control in new Control[] { _credit, _hint, _warnings, _valuesPlate, _tools, _help }) control.ResetSize();
 
         _tools.Position = new Vector2(right - _tools.Size.X, top);
-        var below = top; // the next free place at the top left
-        var credit = new Vector2(right - _credit.Size.X, bottom - _credit.Size.Y + 12);
-        _warnings.Alignment = BoxContainer.AlignmentMode.Begin;
-        foreach (var (plate, _, _) in _chips) plate.SizeFlagsHorizontal = cab && !TouchMode.IsOn ? Control.SizeFlags.ShrinkEnd : Control.SizeFlags.ShrinkBegin;
+        _dial.Position = new Vector2(left, TouchMode.IsOn ? top : bottom - _dial.Size.Y);
+        _track.Position = _dial.Position + _track.Beside;
+        foreach (var (plate, _, _) in _chips) plate.SizeFlagsHorizontal = TouchMode.IsOn ? Control.SizeFlags.ShrinkEnd : Control.SizeFlags.ShrinkBegin;
         if (TouchMode.IsOn)
         {
-            _stripPlate.Position = new Vector2(left, top);
-            below = _stripPlate.Position.Y + _stripPlate.Size.Y + 8;
-            // Between the buttons and the levers of the desk.
-            credit.X = (size.X - _credit.Size.X) / 2;
+            // Between the buttons and the levers of the desk, and the warnings below the row at the top.
+            _credit.Position = new Vector2((size.X - _credit.Size.X) / 2, bottom - _credit.Size.Y + 12);
+            _warnings.Position = new Vector2(right - _warnings.Size.X, top + 72 + 8);
+            _valuesPlate.Position = new Vector2(left + 540, _track.Position.Y + _track.Size.Y + 8);
         }
-        else if (cab)
+        else
         {
-            _stripPlate.Position = new Vector2(right - _stripPlate.Size.X, top + 56 + Edge);
-            credit.X = left;
+            _credit.Position = new Vector2(right - _credit.Size.X, bottom - _credit.Size.Y + 12);
+            _warnings.Position = new Vector2(left, _dial.Position.Y - _warnings.Size.Y - 16);
+            _valuesPlate.Position = new Vector2(left, top);
         }
-        else _stripPlate.Position = new Vector2(left, bottom - _stripPlate.Size.Y);
-        _credit.Position = credit;
-
-        // Next to the speed, and the warnings on its other side.
-        var (strip, protection) = (_stripPlate.GetRect(), _protection?.Size ?? Vector2.Zero);
-        if (_protection is not null)
-        {
-            _protection.Position = TouchMode.IsOn ? new Vector2(left, below) : cab ? new Vector2(right - protection.X, strip.End.Y + 8) : new Vector2(left, strip.Position.Y - protection.Y - 8);
-            if (TouchMode.IsOn) below += protection.Y + 8;
-            strip = strip.Merge(_protection.GetRect());
-        }
-
-        if (_stopPlate.Visible)
-        {
-            _stopPlate.Position = new Vector2(left, below);
-            below += _stopPlate.Size.Y + 8;
-        }
-        if (_valuesPlate.Visible) _valuesPlate.Position = new Vector2(left, below);
-
-        var warnings = cab && !TouchMode.IsOn
-            ? new Vector2(right - _warnings.Size.X, strip.End.Y + 8)
-            : TouchMode.IsOn ? new Vector2(Math.Max(left, strip.End.X + 8), top)
-            : new Vector2(left, strip.Position.Y - _warnings.Size.Y - 8);
-        _warnings.Position = warnings;
-        _leverPlate.Position = new Vector2(right - _leverPlate.Size.X, TouchMode.IsOn ? top + 72 + Edge : credit.Y - _leverPlate.Size.Y - 6);
         _hint.Position = new Vector2((size.X - _hint.Size.X) / 2, top);
         _help.Position = ((size - _help.Size) / 2).Round();
     }
