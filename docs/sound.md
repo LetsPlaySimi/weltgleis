@@ -104,7 +104,15 @@ To hear or measure a drive, let it run by itself and film it. Godot writes the s
 
 The recording is the start of 193 550, whose whine is a clean line from 200 to 540 Hz. How high it is at which speed was measured in
 a cab ride of another class 193: 480 Hz at 6.4 km/h, 618 Hz at 14 km/h and 800 Hz from 35 km/h to about 45 km/h, where the
-line disappears. So does the sound in the game. Above 540 Hz the recording is read up to 1.5 times faster.
+line disappears.
+
+From there on the motors have another line, which begins at about 380 Hz and grows evenly with the speed: 8.2 Hz for each km/h. In three
+accelerations of that ride it is always 1.27 times as high as the line of the gears, which is 600 Hz at 93 km/h. It is there when the locomotive pulls or brakes with its
+motors, as loud as the first one up to about 66 km/h, and gets weaker after that, while the gears stay. In the game both are layers of their own
+with the same recording (`motors above 45 km/h` and `gears`), so the sound of pulling does not stop when the first line does. Faster than 93 km/h
+is an estimate. The motors fade more slowly than in the cab ride, where the driver also took back the power.
+
+Above 540 Hz the recording is read faster, 1.5 times for the first line and 1.8 times for the motors at 120 km/h.
 
 The cab version is the same recording, made duller by as much as the levels in the cab ride differ, with a short echo of a small room.
 
@@ -178,6 +186,6 @@ The blows of a joint in such a film come 0, 90, 280 and 370 ms after the first w
 
 ## What is missing
 
-Motors above 45 km/h, fans and the hum at a standstill, the motors of all other locomotives, diesel engines, a
+A recording of a class 193 that pulls at more than 45 km/h, fans and the hum at a standstill, the motors of all other locomotives, diesel engines, a
 real main switch of a locomotive, a wiper of a locomotive without noise, a low horn from the inside, a German Sifa, and the spoken words and the rattle of some PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
 all sound a little like steel, because the map does not say which are.
