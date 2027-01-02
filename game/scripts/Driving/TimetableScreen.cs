@@ -11,7 +11,7 @@ internal partial class TimetableScreen : ColorRect
 {
     public sealed record Actions(Action Restart, Action ChangeTrain, Action Leave);
 
-    private static readonly (string Name, int Width)[] Columns = [("Stop", 0), ("Planned", 110), ("Arrived", 110), ("Planned", 110), ("Left", 110), ("Late", 80)];
+    private static readonly (string Name, int Width)[] Columns = [("Stop", 0), ("Arrive", 110), ("Arrived", 110), ("Leave", 110), ("Left", 110), ("Late", 80)];
 
     private readonly Journey _journey;
     private readonly Actions _actions;
@@ -95,7 +95,7 @@ internal partial class TimetableScreen : ColorRect
                 3 => (Clock(call.Plan.Departure), null),
                 4 => (Clock(call.Departure), null),
                 _ => (late > 0 ? $"+{late}" : "", Design.Red),
-            }, call == _journey.Next || call == _journey.Here && !isFinished ? DesignTheme.Strong : ""));
+            }, !isFinished && call == (_journey.Here ?? _journey.Next) ? DesignTheme.Strong : ""));
         }
         list.AddChild(Rule());
         var faults = _journey.Faults();
@@ -103,14 +103,15 @@ internal partial class TimetableScreen : ColorRect
         foreach (var fault in faults)
         {
             var line = new HBoxContainer();
-            line.AddChild(new Label { Text = fault.Text, SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = TextServer.AutowrapMode.WordSmart });
+            line.AddChild(new Label { Text = fault.Text, SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis });
             line.AddChild(new Label { Text = $"−{fault.Points}", ThemeTypeVariation = DesignTheme.Strong });
             list.AddChild(line);
         }
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, ScrollDeadzone = TouchMode.IsOn ? 12 : 0 };
         scroll.AddChild(list);
-        scroll.CustomMinimumSize = new Vector2(0, Math.Min(list.GetCombinedMinimumSize().Y + 8, 560));
         inner.AddChild(scroll);
+        // Only now it has its letters, and so its size.
+        scroll.CustomMinimumSize = new Vector2(0, Math.Min(list.GetCombinedMinimumSize().Y + 8, 560));
 
         // ---- What to do next
         var buttons = new HBoxContainer();
