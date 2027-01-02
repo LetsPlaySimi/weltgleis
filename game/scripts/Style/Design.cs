@@ -23,8 +23,8 @@ internal static class Design
     private static readonly Palette Dark = new(Colors.Black, Colors.White, new("ffd100"), Colors.Black, new("ffd100"), Colors.Black, 2);
 
     public static readonly Color Green = new("007d32"), Amber = new("f07800"), Red = new("d20a0a"), Diesel = new("9a5b20");
-    /// <summary>Plates and buttons over the game.</summary>
-    public static readonly Color Plate = new(0, 0, 0, 0.6f), Tool = new(0, 0, 0, 0.5f);
+    /// <summary>Buttons over the game.</summary>
+    public static readonly Color Tool = new(0, 0, 0, 0.5f);
 
     private static readonly Dictionary<string, FontFile> Fonts = [];
     private static FontVariation? _figures;
@@ -35,6 +35,9 @@ internal static class Design
     public static FontFile Bold => Load("Barlow-Bold");
     public static FontFile CondensedSemiBold => Load("BarlowSemiCondensed-SemiBold");
     public static FontFile CondensedBold => Load("BarlowSemiCondensed-Bold");
+    /// <summary>The lettering of signs and instruments, for the display over the game.</summary>
+    public static FontFile Din => Load("DINishCondensed-Medium", "ttf");
+    public static FontFile DinBold => Load("DINishCondensed-Bold", "ttf");
     public static FontFile Icons => Load("FontAwesome7Free-Solid");
 
     /// <summary>Numbers that change keep their width in it.</summary>
@@ -48,11 +51,11 @@ internal static class Design
 
     private static string FilePath => ProjectSettings.GlobalizePath("user://interface.json");
 
-    private static FontFile Load(string name)
+    private static FontFile Load(string name, string kind = "otf")
     {
         if (Fonts.TryGetValue(name, out var font)) return font;
-        Fonts[name] = font = GD.Load<FontFile>($"res://assets/fonts/{name}.otf");
-        // Barlow has Latin letters only, and station names come from everywhere.
+        Fonts[name] = font = GD.Load<FontFile>($"res://assets/fonts/{name}.{kind}");
+        // They have Latin letters only, and station names come from everywhere.
         font.Fallbacks = [ThemeDB.FallbackFont];
         return font;
     }
