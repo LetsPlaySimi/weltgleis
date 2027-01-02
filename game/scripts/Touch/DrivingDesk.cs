@@ -40,6 +40,14 @@ public partial class DrivingDesk : Control
         _views.Add(new Key("Desk", Toggle) { Sign = Glyph.Keys, IsLit = () => IsShown });
         _views.Add(new Key("Menu", actions.Menu) { Sign = Glyph.Pause });
 
+        _keys.Add(Held("Horn", "cab.horn.low"));
+        _keys.Add(Held("High horn", "cab.horn.high"));
+        _keys.Add(Switch("Main switch", "cab.main_switch"));
+        _keys.Add(Switch("Compressor", "cab.compressor"));
+        _keys.Add(Switch("Doors left", "cab.doors.release_left"));
+        _keys.Add(Switch("Doors right", "cab.doors.release_right"));
+        _keys.Add(Held("Open doors", "cab.doors.open"));
+        _keys.Add(new Key("", () => Set("cab.wiper", (Get("cab.wiper") + 1) % 4)) { Text = () => $"Wipers: {((WiperMode)(int)Get("cab.wiper")).ToString().ToLowerInvariant()}", IsLit = () => Get("cab.wiper") > 0 });
         _keys.Add(new Key("", () => Set("cab.key", (Get("cab.key") + 1) % 3))
         {
             Text = () => (DriverKey)(int)Get("cab.key") switch { DriverKey.Out => "Key: out", DriverKey.Inserted => "Key: in", _ => "Key: on" },
@@ -75,7 +83,9 @@ public partial class DrivingDesk : Control
     private bool CanWrite(string name) => _registry[name].CanWrite;
 
     private Key Switch(string text, string variable) =>
-        new(text, () => Set(variable, Get(variable) == 0 ? 1 : 0)) { IsLit = () => Get(variable) != 0 };
+        new(text, () => Set(variable, Get(variable) == 0 ? 1 : 0)) { IsLit = () => Get(variable) != 0, CanUse = () => CanWrite(variable) };
+
+    private Key Held(string text, string variable) => new(text, () => Set(variable, 1)) { Release = () => Set(variable, 0), IsLit = () => Get(variable) != 0 };
 
     private bool IsShown => _actions.IsInCab() ? _shownInside : _shownOutside;
 
@@ -106,7 +116,8 @@ public partial class DrivingDesk : Control
 
         var shown = IsShown;
         foreach (var part in _keys.Concat(_levers)) part.Visible = shown;
-        const int columns = 4, rows = 3;
+        const int columns = 4;
+        var rows = (_keys.Sum(k => k is Key { IsWide: true } ? 2 : 1) + columns - 1) / columns;
         var place = 0;
         foreach (var key in _keys)
         {
@@ -155,6 +166,7 @@ public partial class DrivingDesk : Control
         public Func<bool> CanUse { get; init; } = () => true;
         public Color Colour { get; init; } = Usual;
         public bool IsWide { get; init; }
+        public Action? Release { get; init; }
         /// <summary>A sign of the icon font that stands for the text.</summary>
         public string Sign { get; init; } = "";
 
@@ -166,7 +178,11 @@ public partial class DrivingDesk : Control
         }
 
         public void MoveTo(Vector2 place) { }
-        public void LetGo() => _down = false;
+        public void LetGo()
+        {
+            _down = false;
+            Release?.Invoke();
+        }
 
         public override void _Draw()
         {

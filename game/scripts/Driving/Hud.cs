@@ -103,7 +103,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         // ---- All values
         _values.AddThemeConstantOverride("h_separation", 24);
         _values.AddThemeConstantOverride("v_separation", 0);
-        foreach (var name in new[] { "Train", "Lever", "AFB", "Traction", "Brake", "Pipe", "Gradient", "Next stop", "Speed limit", "Signal", "Line", "Rail", "Remote cab", "In the background" })
+        foreach (var name in new[] { "Train", "Lever", "AFB", "Traction", "Brake", "Pipe", "Air", "Doors", "Gradient", "Next stop", "Speed limit", "Signal", "Line", "Rail", "Remote cab", "In the background" })
         {
             var (key, value) = (Small(name), Text(18));
             key.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin;
@@ -230,6 +230,10 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         TractionLock.ParkingBrake => $"No traction: parking brake{Hint("P")}",
         TractionLock.TrainBrake => $"No traction: train brake applied{Hint("A")}",
         TractionLock.NeutralDirection => $"No traction: direction neutral{Hint("PageUp")}",
+        TractionLock.MainSwitch => $"No traction: main switch off{Hint("B")}",
+        TractionLock.Doors when train.Controls.ReleaseDoorsLeft => $"No traction: doors released{Hint("I = close")}",
+        TractionLock.Doors when train.Controls.ReleaseDoorsRight => $"No traction: doors released{Hint("O = close")}",
+        TractionLock.Doors => "No traction: doors not closed yet",
         TractionLock.NoDrive => $"No traction: no locomotive{Hint("V = other train")}",
         _ => "",
     };
@@ -241,8 +245,16 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         "cab.reverser" => $"Direction: only below {SpeedConversion.ToKilometresPerHour(DriverControls.LockSpeed):0} km/h{Hint("D = brake")}",
         "cab.key" when train.Controls.Reverser != 0 => $"Key: direction to neutral first{Hint(train.Controls.Reverser > 0 ? "PageDown" : "PageUp")}",
         "cab.key" => $"Key: only below {SpeedConversion.ToKilometresPerHour(DriverControls.LockSpeed):0} km/h{Hint("D = brake")}",
+        "cab.main_switch" => "Main switch: this train has none",
+        "cab.doors.release" or "cab.doors.release_left" or "cab.doors.release_right" => train.HasDoors ? $"Doors: only at a standstill{Hint("D = brake")}" : "Doors: this train has none",
         _ => "",
     };
+
+    private string Doors()
+    {
+        var (left, right) = (train.Controls.ReleaseDoorsLeft, train.Controls.ReleaseDoorsRight);
+        return !train.HasDoors ? "none" : left || right ? $"released {(left && right ? "on both sides" : left ? "left" : "right")}" : train.DoorsLocked ? "closed" : "closing";
+    }
 
     public override void _Process(double delta)
     {
@@ -295,6 +307,10 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         if (V("loco.wheel_slip") != 0) Warn("Wheel slip", Design.Amber);
         if (controls.ParkingBrake) Warn("Parking brake", Design.Plate);
         if (controls.Sander) Warn("Sand", Design.Plate);
+        if (!train.DoorsLocked) Warn($"Doors {Doors()}", Design.Plate);
+        if (train.HasMainSwitch && !controls.MainSwitch) Warn("Main switch off", Design.Plate);
+        if (V("train.main_reservoir_pressure") is < AirSupply.HornPressure + 1 and var air) Warn($"Little air: {air:0.0} bar", Design.Amber);
+        if (controls.Wiper != WiperMode.Off) Warn($"Wipers: {controls.Wiper.ToString().ToLowerInvariant()}", Design.Plate);
         if (controls.Reverser < 0) Warn("Backwards", Design.Plate);
         if (train.RailCondition != RailCondition.Dry) Warn($"Rails {train.RailCondition.ToString().ToLowerInvariant()}", Design.Plate);
         for (var i = chip; i < _chips.Count; i++) _chips[i].Plate.Visible = false;
@@ -334,6 +350,8 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         _rows["Traction"].Text = $"{value("train.traction_force") / 1000:0} kN, E-brake {value("train.dynamic_brake_force") / 1000:0} kN";
         _rows["Brake"].Text = $"{brake}{(controls.ParkingBrake ? ", parking brake" : "")}{(controls.Sander ? ", sand" : "")}";
         _rows["Pipe"].Text = $"{value("loco.brake.pipe_pressure"):0.00} bar, cylinder {value("loco.brake.cylinder_pressure"):0.00} bar";
+        _rows["Air"].Text = $"{value("train.main_reservoir_pressure"):0.0} bar, compressor {(value("train.compressor") > 0 ? "runs" : controls.Compressor ? "ready" : "off")}";
+        _rows["Doors"].Text = Doors();
         _rows["Gradient"].Text = $"{value("track.gradient_permille"):0;-0;0} ‰";
         _rows["Next stop"].Text = $"{value("track.stop.distance"):0.0} m";
         var limit = value("track.speed_limit_kmh");
