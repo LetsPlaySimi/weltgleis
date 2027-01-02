@@ -16,6 +16,7 @@ using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Packs;
 using Weltgleis.Geo.Trains;
+using Weltgleis.Game.Sound;
 using Weltgleis.Game.Trains;
 
 namespace Weltgleis.Game;
@@ -38,6 +39,7 @@ public sealed class Library
     public TrainStore Trains { get; } = new(User("trains"), Main.Option("--vehicles") ?? User("my-vehicles"));
     public VehicleModels Models { get; } = new();
     public SidePictures Pictures { get; } = new();
+    public SoundFiles Sounds { get; } = new();
 
     public Library() => Tiles = new MapTiles(User("cache/map"), Addresses.MapTiles);
 
@@ -166,6 +168,11 @@ public sealed class Library
     public static IReadOnlyDictionary<string, Texture2D> CabPictures(Carriage carriage, CabDefinition cab) => cab.Pictures()
         .Select(p => (Name: p, Image: VehicleModels.Picture(Path.Combine(carriage.Vehicle.Folder!, p)))).Where(p => p.Image is not null)
         .ToDictionary(p => p.Name, p => (Texture2D)ImageTexture.CreateFromImage(p.Image!));
+
+    // ---- Sounds
+
+    /// <summary>The description of the sounds that all vehicles have in common.</summary>
+    internal static string SoundsOfAll() => Text("sounds.json");
 
     // ---- Signals and looks
 

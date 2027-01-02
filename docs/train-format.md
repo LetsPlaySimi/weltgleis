@@ -10,6 +10,7 @@ vehicles/class-101/
   vehicle.json                 name, kind, authors, licence
   physics.json                 mass, brakes, drive and measures, see vehicle-format.md
   cab.json, cab/               what the levers and screens in the cab do, see cab-format.md (can be left out)
+  sounds.json, sounds/         how it sounds, see sound.md (can be left out)
   liveries/
     wb-traffic-red/
       livery.json              name, authors, licence
@@ -155,8 +156,8 @@ With a model there is no `paint`.
 
 1. A pull request in weltgleis-trains is checked by a GitHub Action, and a person looks at it.
 2. Another action runs `Weltgleis.Packs build-trains`. It makes an archive of each vehicle with its model (`<vehicle>-<hash>.zip`)
-   and of each livery (`<vehicle>.<livery>-<hash>.zip`), puts the pictures from the left beside them, writes an `index.json`, and uploads
-   all of it to the release `trains`.
+   and of each livery (`<vehicle>.<livery>-<hash>.zip`), and of the sounds of a vehicle (`<vehicle>_sounds-<hash>.zip`), puts the
+   pictures from the left beside them, writes an `index.json`, and uploads all of it to the release `trains`.
 3. "Train Downloads" in the main menu reads the index and shows everything in it with a picture. A livery is downloaded together with
    its vehicle, unless that is there already. Archives with another hash than in the index are thrown away.
 4. Opening the page also updates what is on the computer, and deletes what is gone from the index.

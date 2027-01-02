@@ -13,6 +13,7 @@
 | `tools/` | Command line tools. | importer, pack checker |
 
 What the things beside the line are made of, and why no two places look the same, is described in [models.md](models.md).
+How it sounds is described in [sound.md](sound.md).
 How the game gets onto an iPad and is driven with fingers is described in [ipad.md](ipad.md).
 
 ## Principles

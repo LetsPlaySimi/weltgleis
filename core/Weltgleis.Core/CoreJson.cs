@@ -6,6 +6,7 @@ using Weltgleis.Core.Interface;
 using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
+using Weltgleis.Core.Sound;
 using Weltgleis.Core.Vehicles;
 
 namespace Weltgleis.Core;
@@ -21,6 +22,8 @@ namespace Weltgleis.Core;
 [JsonSerializable(typeof(LookStyle))]
 [JsonSerializable(typeof(NetworkData))]
 [JsonSerializable(typeof(NetworkOverrides))]
+[JsonSerializable(typeof(SoundDefinition))]
+[JsonSerializable(typeof(SoundSettings))]
 [JsonSerializable(typeof(StationStyle))]
 [JsonSerializable(typeof(SignalRules))]
 [JsonSerializable(typeof(VehicleDefinition))]

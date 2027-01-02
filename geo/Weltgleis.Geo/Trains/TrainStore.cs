@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Weltgleis.Core;
 using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Sound;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
 
@@ -12,7 +13,8 @@ public sealed record StockLivery(LiveryInfo Info, string? Folder);
 /// <summary>A vehicle that can be put into a train, with the liveries that are there for it.</summary>
 /// <param name="Folder">Where its files are, or null if it comes with the game and has none.</param>
 /// <param name="Own">Whether somebody is working on it, so it is not from the internet.</param>
-public sealed record StockVehicle(VehicleInfo Info, VehicleDefinition Definition, IReadOnlyList<StockLivery> Liveries, string? Folder, bool Own = false)
+/// <param name="Sounds">The folder with its sounds.json, or null if it has no sounds of its own.</param>
+public sealed record StockVehicle(VehicleInfo Info, VehicleDefinition Definition, IReadOnlyList<StockLivery> Liveries, string? Folder, bool Own = false, string? Sounds = null)
 {
     /// <summary>The file with the model, or null if the vehicle has none.</summary>
     public string? Model => Folder is not null && Path.Combine(Folder, VehicleFiles.Model) is var file && File.Exists(file) ? file : null;
@@ -99,7 +101,8 @@ public sealed class TrainStore(string folder, string own)
                 if (!VehicleShape.Of(definition).IsPossible) throw new JsonException("Impossible measures.");
                 var there = liveries.Select(l => new StockLivery(LiveryInfo.FromJson(File.ReadAllText(Path.Combine(l, LiveryInfo.FileName))), l))
                     .Where(l => l.Info.Paint is null || TrainChecker.IsPaint(l.Info.Paint)).OrderBy(l => l.Info.Name, StringComparer.CurrentCulture).ToList();
-                return there.Count > 0 ? new(info, definition, there, place, isOwn) : null;
+                var sounds = isOwn ? place : FolderOf(VehicleFiles.SoundsOf(info.Id));
+                return there.Count > 0 ? new(info, definition, there, place, isOwn, File.Exists(Path.Combine(sounds, SoundDefinition.FileName)) ? sounds : null) : null;
             }
             catch (Exception e) when (e is JsonException or IOException or InvalidOperationException or FormatException or UnauthorizedAccessException)
             {
@@ -117,7 +120,16 @@ public sealed class TrainStore(string folder, string own)
     {
         if (!PackChecker.IsId(vehicle) || !PackChecker.IsId(livery)) return;
         Delete(VehicleFiles.KeyOf(vehicle, livery));
-        if (!Keys().Any(k => k.StartsWith(vehicle + ".", StringComparison.Ordinal))) Delete(vehicle);
+        if (!Keys().Any(k => k.StartsWith(vehicle + ".", StringComparison.Ordinal)))
+        {
+            Delete(vehicle);
+            RemoveSounds(vehicle);
+        }
+    }
+
+    internal void RemoveSounds(string vehicle)
+    {
+        if (PackChecker.IsId(vehicle)) Delete(VehicleFiles.SoundsOf(vehicle));
     }
 
     /// <summary>The checksum of what is here under a name, or null if there is nothing.</summary>
@@ -139,8 +151,9 @@ public sealed class TrainStore(string folder, string own)
         if (Directory.Exists(fresh)) Directory.Delete(fresh, recursive: true);
         try
         {
-            PackArchive.Extract(archive, fresh, hash, VehicleFiles.IsPart, VehicleFiles.LargestArchive);
+            PackArchive.Extract(archive, fresh, hash, key.StartsWith(VehicleFiles.SoundsOf(""), StringComparison.Ordinal) ? VehicleFiles.IsSoundPart : VehicleFiles.IsPart, VehicleFiles.LargestArchive);
             Delete(key);
+            Directory.CreateDirectory(Path.GetDirectoryName(FolderOf(key))!);
             Directory.Move(fresh, FolderOf(key));
             Write(FolderOf(key) + MarkEnd, hash);
         }
@@ -174,7 +187,7 @@ public sealed class TrainStore(string folder, string own)
 
     private void Delete(string key)
     {
-        File.Delete(FolderOf(key) + MarkEnd);
+        if (File.Exists(FolderOf(key) + MarkEnd)) File.Delete(FolderOf(key) + MarkEnd);
         if (Directory.Exists(FolderOf(key))) Directory.Delete(FolderOf(key), recursive: true);
     }
 

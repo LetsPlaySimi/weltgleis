@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Weltgleis.Core.Cabin;
 using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Sound;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo.Packs;
 
@@ -55,6 +56,7 @@ public static partial class TrainChecker
         var hasModel = File.Exists(Path.Combine(folder, VehicleFiles.Model));
         var languages = CheckCab(model);
         CheckSigns(info.Signs, model);
+        CheckSounds();
         Need(physics.TopSpeed is not null, "physics.json does not say how fast the vehicle may run (maxSpeed).");
 
         var liveries = new DirectoryInfo(Path.Combine(folder, VehicleInfo.Liveries));
@@ -127,6 +129,44 @@ public static partial class TrainChecker
             Need(signs.Length == 0 || File.Exists(Path.Combine(folder, VehicleFiles.Model)), $"Signs are of no use without a {VehicleFiles.Model}.");
         }
 
+        void CheckSounds()
+        {
+            if (!File.Exists(Path.Combine(folder, SoundDefinition.FileName)))
+            {
+                Need(!Directory.Exists(Path.Combine(folder, SoundDefinition.Folder)), $"The folder {SoundDefinition.Folder} is of no use without a {SoundDefinition.FileName}.");
+                return;
+            }
+            if (Load(folder, SoundDefinition.FileName, text => SoundDefinition.FromJson(text, strict: true), problems) is not { } sounds) return;
+            var wrong = sounds.Problems();
+            foreach (var problem in wrong) Need(false, $"{SoundDefinition.FileName}: {problem}");
+            if (wrong.Count > 0) return;
+            foreach (var name in sounds.Files.Keys) CheckSound(name);
+            var all = new DirectoryInfo(Path.Combine(folder, SoundDefinition.Folder));
+            if (!all.Exists) return;
+            foreach (var file in all.EnumerateFiles().Where(f => !sounds.Files.ContainsKey(f.Name))) Need(false, $"{SoundDefinition.Folder}/{file.Name} is not in {SoundDefinition.FileName}.");
+            Need(SizeOf(all) <= VehicleFiles.LargestSounds, $"All sounds together are larger than {VehicleFiles.LargestSounds / 1_000_000} MB.");
+        }
+
+        void CheckSound(string name)
+        {
+            var file = new FileInfo(Path.Combine(folder, SoundDefinition.Folder, name));
+            if (!file.Exists || file.Length > VehicleFiles.LargestSounds)
+            {
+                Need(false, $"{SoundDefinition.Folder}/{name} is {(file.Exists ? $"larger than {VehicleFiles.LargestSounds / 1_000_000} MB" : "missing")}.");
+                return;
+            }
+            var bytes = File.ReadAllBytes(file.FullName);
+            try
+            {
+                if (file.Extension == ".wav") _ = SoundClip.FromWav(bytes);
+                else Need(bytes.Length > 64 && bytes.AsSpan(0, 4).SequenceEqual("OggS"u8) && bytes.AsSpan(0, 64).IndexOf("vorbis"u8) > 0, $"{SoundDefinition.Folder}/{name} is not an OGG Vorbis file.");
+            }
+            catch (InvalidDataException e)
+            {
+                Need(false, $"{SoundDefinition.Folder}/{name}: {e.Message}");
+            }
+        }
+
         long SizeOf(DirectoryInfo place) => place.EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length);
 
         // The content of a file that is fine by itself, or null.
@@ -196,11 +236,15 @@ public static partial class TrainChecker
     private static void CheckFiles(DirectoryInfo folder, List<string> problems)
     {
         if (!PackChecker.IsId(folder.Name)) problems.Add($"{folder.Name}: ids may only have small letters, digits and single hyphens.");
-        Look(folder, "", [VehicleInfo.FileName, VehicleInfo.PhysicsName, VehicleFiles.Model, CabDefinition.FileName, "README.md"], below => below is VehicleInfo.Liveries or "cab");
+        Look(folder, "", [VehicleInfo.FileName, VehicleInfo.PhysicsName, VehicleFiles.Model, CabDefinition.FileName, SoundDefinition.FileName, "README.md"], below => below is VehicleInfo.Liveries or "cab" or SoundDefinition.Folder);
         var pictures = new DirectoryInfo(Path.Combine(folder.FullName, "cab"));
         if (problems.Count == 0 && pictures.Exists)
             foreach (var entry in pictures.EnumerateFileSystemInfos())
                 if (entry.LinkTarget is not null || entry is DirectoryInfo || !CabDefinition.IsPicture($"cab/{entry.Name}")) problems.Add($"cab/{entry.Name} does not belong there. Pictures for screens are called like cab/arrow.png.");
+        var sounds = new DirectoryInfo(Path.Combine(folder.FullName, SoundDefinition.Folder));
+        if (problems.Count == 0 && sounds.Exists)
+            foreach (var entry in sounds.EnumerateFileSystemInfos())
+                if (entry.LinkTarget is not null || entry is DirectoryInfo || !SoundDefinition.IsFile(entry.Name)) problems.Add($"{SoundDefinition.Folder}/{entry.Name} does not belong there. Sounds are called like motor.wav or motor.ogg.");
         var liveries = new DirectoryInfo(Path.Combine(folder.FullName, VehicleInfo.Liveries));
         if (problems.Count > 0 || !liveries.Exists) return;
         Look(liveries, VehicleInfo.Liveries + "/", [], PackChecker.IsId);

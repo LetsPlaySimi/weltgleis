@@ -1,0 +1,123 @@
+# Sound
+
+Everything you hear is a real recording with a free licence. Recordings are cut, filtered, evened out, read faster or slower and mixed.
+Nothing is made by an oscillator or by generated noise. Authors and licences are in [CREDITS.md](../content/CREDITS.md) and, for
+vehicles, in their `sounds.json`.
+
+## How it works
+
+1. `core/Weltgleis.Core/Sound` mixes everything. `TrainSound.Observe` is told once per frame how the train runs. Another thread calls
+   `TrainSound.Render` and gets samples for a few **emitters**: the eight bogies nearest to the listener (four on a tablet), one for all
+   bogies ahead of these and one for all behind, each of the first four vehicles with sounds of their own, the cab, and the surroundings.
+   It makes no garbage while it plays.
+2. `game/scripts/Sound/SoundView.cs` puts a loudspeaker at each emitter and keeps 0.1 s of sound ready, so a slow frame makes no gap.
+3. `Volumes.cs` has the buses: Train (Outside and Inside), Surroundings and Interface. For somebody in the cab, Outside gets dull and
+   16 dB quieter. In a tunnel it echoes. A limiter on the master keeps everything below -1 dB.
+
+**No loops.** A recording that plays for long is taken apart into pieces of about a second (`RunPlayer`). It picks a place that fits, joins
+it where the waves match, and avoids the last three pieces completely and older ones most of the time. A recording of a motor
+comes with a *track*, its pitch at every moment. Then only places with nearly the right pitch are taken, and read so much faster or slower
+that the pitch is exact.
+
+**Wheels hit** joints, switches and crossings one wheelset after the other. Where that is follows from the track (`TrackKnocks`): at the
+blades, and where the two tracks are 1.435 m apart. Joints in the rails are not in the map, so there is one at every main signal
+(estimate). The time of each blow is calculated to the sample.
+
+**Doppler** is only for a listener beside the track, and calculated in the core. Godot's own would hear a jump whenever the world is moved.
+
+## sounds.json
+
+The same format is used for what all vehicles share ([content/sounds/sounds.json](../content/sounds/sounds.json), files in
+`game/assets/sounds`) and for one vehicle (`sounds.json` and the folder `sounds/` beside its `physics.json`). Comments are allowed.
+
+```
+{
+  "format": 1,
+  "files": {
+    "motor.wav": { "author": "...", "source": "https://...", "license": "CC-BY-SA-4.0", "changes": "cut, mono" }
+  },
+  "layers": [
+    { "name": "motors", "at": "vehicle",
+      "runs": [{ "file": "motor.wav", "track": { "step": 0.05, "hertz": [200, 201, ...] } }],
+      "pitch": { "input": "wheelSpeed", "points": [[0, 200], [9.9, 800]] },
+      "volume": [{ "input": "effort", "points": [[0.01, -60], [1, 0]] }] }
+  ]
+}
+```
+
+A file is called like `motor-cab.ogg`: OGG Vorbis, or WAV with 16 bits. Licences are `CC0-1.0`, `CC-BY-...` and `CC-BY-SA-...` with 2.0, 2.5, 3.0 or
+4.0, or without a number where the source names none. All sounds of a vehicle together have at most 20 MB.
+
+A layer has **one** of these:
+
+| | |
+|-|-|
+| `runs` | Goes on for as long as needed. Several recordings with `for` are faded into each other by `along` (an input); `stretch` lets them follow it in pitch. `use` names the good parts in seconds, `shortest`, `longest` and `fade` the pieces. |
+| `hits` | Single blows, for every wheelset that passes what `on` names: `joint`, `blade`, `frog`, `crossing`. |
+| `once` | One of these files, either `when` an input rises above a value (`{ "input", "above", "below" }`), or `every` [shortest, longest] seconds by chance. |
+
+And these as needed:
+
+| | |
+|-|-|
+| `at` | `bogies` and `vehicle` (one channel), `cab` and `surroundings` (two channels are possible) |
+| `volume` | Curves from an input to dB. Several are added. -60 is silent. |
+| `pitch` | A curve to Hz for recordings with a track, otherwise to a factor |
+| `each` | Length of one blow in seconds, when a file has many of them one after the other |
+| `only` | `locomotive`, `coach`, `wagon` |
+| `share` | The share of bogies that have the sound, such as 0.35 of them squealing |
+
+Inputs: `speed` and `wheelSpeed` (m/s), `traction`, `electricBrake` and `effort`, the larger of both (share of the highest force), `cylinderPressure`
+(bar), `brakeApplying`, `brakeReleasing` and `pipeVenting` (bar/s), `curvature` (1/m), `bridge`, `tunnel` and `daylight` (0 to 1).
+
+## Adding a sound
+
+1. Find a recording with a free licence on the page where its author published it. The "Public Domain Mark" is not a licence.
+2. Cut it with a script in `tools/sounds`, so that others can do it again. Long sounds get -20 dB RMS; the volume belongs into `sounds.json`.
+3. Write the file and the layer into `sounds.json`. For the game itself also add a line to `content/CREDITS.md`; a test compares them.
+   New WAV files need `compress/mode=0` in their `.import`.
+4. Check a vehicle with `dotnet run --project tools/Weltgleis.Packs -- check-trains <folder>`.
+
+All files here were made with
+
+    tools/sounds/prepare.sh RECORDINGS game
+    tools/sounds/prepare.sh RECORDINGS class-193 ../weltgleis-trains/vehicles/class-193
+
+where `RECORDINGS` is a folder with the originals.
+
+To hear or measure a drive, let it run by itself and film it. Godot writes the sound into the same file:
+
+    godot-mono --path game --fixed-fps 30 --write-movie drive.avi -- --route <id> \
+      --program "0:view=cab;1:cab.combined_lever=1;60:cab.combined_lever=-0.5;100:quit"
+
+`--no-sound` starts without any.
+
+## The class 193
+
+The recording is the start of 193 550, whose whine is a clean line from 200 to 540 Hz. How high it is at which speed was measured in
+a cab ride of another class 193: 480 Hz at 6.4 km/h, 618 Hz at 14 km/h and 800 Hz from 35 km/h to about 45 km/h, where the
+line disappears. So does the sound in the game. Above 540 Hz the recording is read up to 1.5 times faster.
+
+The cab version is the same recording, made duller by as much as the levels in the cab ride differ, with a short echo of a small room.
+
+## Numbers
+
+Measured with a class 193 and five coaches on an RTX 2060, in a debug build. "Level" is the RMS in a film at the usual volume, in dB below full scale.
+
+| | |
+|-|-|
+| Work | 13 loudspeakers take 2.2 % of one processor core; 0 gaps in 150 s, also at 8 frames per second |
+| Frame rate, high graphics, without waiting for the screen | 103 with sound, 102 without, so no difference that can be measured |
+| Files | 6.4 MB for the game, 4.3 MB for the class 193; about 60 MB in memory |
+| Level outside, 18 m from the locomotive | pulling at 8 to 26 km/h -27 to -30, rolling at 56 km/h -35, at 120 km/h -24 |
+| Level in the cab | pulling at 8 to 26 km/h -24 to -28, rolling at 56 km/h -33, at 120 km/h -25 |
+| Loudest sample | -4.9, where the limiter takes the tips off blows at switches |
+
+Rolling gets 9 dB louder when the speed doubles. In the real cab ride, pulling is 7 to 12 dB(A) louder than rolling at 93 km/h; in the game it is 8 and 7 dB(A) louder than rolling at 95 and 120 km/h.
+The blows of a joint in such a film come 0, 90, 280 and 370 ms after the first wheelset. For axles 3.0 m and bogies 9.5 m apart it should be 0, 89, 282 and 371 ms at 121 km/h.
+
+## What is missing
+
+Motors above 45 km/h, fans and the hum at a standstill, the motors of all other locomotives, diesel engines, horn, wipers, doors, main switch,
+compressor, and the tones of Sifa and PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
+all sound a little like steel, because the map does not say which are.

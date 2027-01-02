@@ -23,6 +23,8 @@ public partial class CameraRig : Node3D
     }
 
     public bool InCab { get; private set; }
+    /// <summary>Whether its picture is shown, and not that of a camera beside the line.</summary>
+    public bool IsShown => _camera.Current;
 
     /// <summary>Turns the view to where it is wanted, in degrees. The last number is the angle of view in the cab and the distance outside.</summary>
     public void Look(bool cab, float yaw, float pitch, float? reach)

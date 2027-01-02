@@ -35,6 +35,8 @@ public sealed class RouteLine : ILine
     public IReadOnlyList<int> Points => _points;
     public double Start => 0;
     public double End => _distances[^1];
+    /// <summary>Distance along the route of one of <see cref="Points"/>.</summary>
+    public double DistanceOf(int index) => _distances[index];
     /// <summary>Distance along the route where the destination is.</summary>
     public double Destination => _distances[_destination];
     public int DestinationPoint => _points[_destination];

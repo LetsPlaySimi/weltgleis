@@ -1,0 +1,140 @@
+// The sounds that all vehicles have in common. See docs/sound.md. The recordings are in game/assets/sounds.
+// Speeds are in m/s, volumes in dB. Rolling gets 9 dB louder when the speed doubles (UIC,
+// https://www.uic.org/IMG/pdf/erri-summary_noise-research.pdf). All other volumes are estimates, balanced by measuring.
+{
+  "format": 1,
+  "files": {
+    "rolling-slow.ogg": { "author": "felix.blume", "source": "https://freesound.org/people/felix.blume/sounds/237947/", "license": "CC0-1.0",
+      "changes": "cut, mono, knocks and tones lowered, evened out" },
+    "rolling-medium.ogg": { "author": "udo noll (radio aporee)", "source": "https://archive.org/details/aporee_11972_14051", "license": "CC-BY-SA-3.0",
+      "changes": "cut, mono, knocks and tones lowered, evened out" },
+    "rolling-fast.ogg": { "author": "Roy Zuo", "source": "https://commons.wikimedia.org/wiki/File:%2820260502%29_Trains_speed_past_Bitterfeld_station.webm", "license": "CC-BY-SA-4.0",
+      "changes": "cut, mono, knocks and tones lowered, evened out" },
+    "rolling-very-fast.ogg": { "author": "Roy Zuo", "source": "https://commons.wikimedia.org/wiki/File:%2820260502%29_Trains_speed_past_Bitterfeld_station.webm", "license": "CC-BY-SA-4.0",
+      "changes": "cut, mono, knocks and tones lowered, evened out" },
+    "bridge.ogg": { "author": "klankbeeld", "source": "https://freesound.org/people/klankbeeld/sounds/250924/", "license": "CC-BY-4.0",
+      "changes": "cut, mono, knocks and tones lowered, evened out" },
+    "squeal-curve.ogg": { "author": "cognito perceptu", "source": "https://freesound.org/people/cognito%20perceptu/sounds/181868/", "license": "CC0-1.0",
+      "changes": "cut, mono, low tones removed" },
+    "squeal-stop.ogg": { "author": "VlatkoBlazek", "source": "https://freesound.org/people/VlatkoBlazek/sounds/322886/", "license": "CC-BY-4.0",
+      "changes": "cut, mono, low tones removed" },
+    "squeal-stop-blocks.ogg": { "author": "benba.croak382 (radio aporee)", "source": "https://archive.org/details/aporee_72853_85052", "license": "CC-BY-3.0",
+      "changes": "cut, mono, low tones removed" },
+    "brake-blocks.ogg": { "author": "fotoralf (radio aporee)", "source": "https://archive.org/details/aporee_56681_64844", "license": "CC-BY-3.0",
+      "changes": "cut, mono, knocks and tones lowered, evened out" },
+    "air.ogg": { "author": "benba.croak382 (radio aporee)", "source": "https://archive.org/details/aporee_72853_85052", "license": "CC-BY-3.0",
+      "changes": "cut, mono, low tones removed, evened out" },
+    "air-release.wav": { "author": "totalcult", "source": "https://freesound.org/people/totalcult/sounds/388568/", "license": "CC0-1.0",
+      "changes": "cut, mono, faded out" },
+    "hit-joint.wav": { "author": "WeenyBeany", "source": "https://freesound.org/people/WeenyBeany/sounds/769890/", "license": "CC-BY-4.0",
+      "changes": "24 single blows cut out, mono" },
+    "hit-switch.wav": { "author": "klankbeeld", "source": "https://freesound.org/people/klankbeeld/sounds/174036/", "license": "CC-BY-4.0",
+      "changes": "16 single blows cut out, mono, ringing tones lowered" },
+    "hit-cab.wav": { "author": "fotoralf (radio aporee)", "source": "https://archive.org/details/aporee_3530_4822", "license": "CC-BY-SA-3.0",
+      "changes": "20 single blows cut out, mono, ringing tones lowered" },
+    "cab-rumble.ogg": { "author": "fotoralf (radio aporee)", "source": "https://archive.org/details/aporee_3531_4823", "license": "CC-BY-SA-3.0",
+      "changes": "cut, only below 260 Hz, evened out" },
+    "cab-air.ogg": { "author": "byewokko (radio aporee)", "source": "https://archive.org/details/aporee_45997_52265", "license": "CC-BY-SA-3.0",
+      "changes": "cut, only above 250 Hz, knocks and tones lowered, evened out" },
+    "birds.ogg": { "author": "udo noll (radio aporee)", "source": "https://archive.org/details/aporee_44245_50316", "license": "CC-BY-SA-3.0",
+      "changes": "7 single phrases cut out, only above 1250 Hz, the noise behind them lowered" },
+    "quiet.ogg": { "author": "udo noll (radio aporee)", "source": "https://archive.org/details/aporee_44245_50316", "license": "CC-BY-SA-3.0",
+      "changes": "cut, knocks and tones lowered, evened out" }
+  },
+  "layers": [
+    // The speeds of the recordings are estimated from the rhythm of the wagons and the tone colour.
+    { "name": "rolling", "at": "bogies", "along": "speed", "stretch": 0.15,
+      "runs": [
+        { "file": "rolling-slow.ogg", "for": 9, "shortest": 1, "longest": 2.5, "fade": 0.4 },
+        { "file": "rolling-medium.ogg", "for": 17, "shortest": 1, "longest": 2.5, "fade": 0.4 },
+        { "file": "rolling-fast.ogg", "for": 31, "shortest": 1, "longest": 2.5, "fade": 0.4 },
+        { "file": "rolling-very-fast.ogg", "for": 43, "shortest": 0.8, "longest": 1.8, "fade": 0.4 }
+      ],
+      "volume": [
+        { "input": "speed", "points": [[0.1, -60], [1, -44], [2.8, -33], [5.6, -24], [11.1, -15], [22.2, -6], [33.3, -1], [44.4, 3], [55.6, 6], [66.7, 8]] },
+        { "input": "tunnel", "points": [[0, 0], [1, 3]] }
+      ] },
+    // The map does not say which bridges are of steel, so this is a little of it on all of them.
+    { "name": "bridge", "at": "bogies",
+      "runs": [{ "file": "bridge.ogg", "shortest": 0.8, "longest": 1.8, "fade": 0.4 }],
+      "volume": [
+        { "input": "bridge", "points": [[0, -60], [0.05, -30], [1, 0]] },
+        { "input": "speed", "points": [[0.5, -60], [2.8, -35], [5.6, -26], [11.1, -17], [22.2, -8], [44.4, 1], [66.7, 6]] }
+      ] },
+    // Blows get 6 dB louder when the speed doubles (estimate), so they stand out most when a train creeps through a station.
+    { "name": "joints", "at": "bogies", "hits": ["hit-joint.wav"], "each": 0.3, "on": ["joint"],
+      "volume": [{ "input": "speed", "points": [[0.3, -34], [1, -25], [2.8, -16], [5.6, -10], [11.1, -4], [22.2, 1], [33.3, 4], [66.7, 8]] }] },
+    { "name": "blades", "at": "bogies", "hits": ["hit-switch.wav"], "each": 0.3, "on": ["blade"],
+      "volume": [{ "input": "speed", "points": [[0.3, -40], [1, -31], [2.8, -22], [5.6, -16], [11.1, -10], [22.2, -4], [33.3, 0], [66.7, 5]] }] },
+    { "name": "switches", "at": "bogies", "hits": ["hit-switch.wav"], "each": 0.3, "on": ["frog", "crossing"],
+      "volume": [{ "input": "speed", "points": [[0.3, -32], [1, -23], [2.8, -14], [5.6, -8], [11.1, -3], [22.2, 1], [33.3, 4], [66.7, 8]] }] },
+    // Wheels squeal in curves of less than about 300 m, and not all of them.
+    { "name": "curve squeal", "at": "bogies", "share": 0.35,
+      "runs": [{ "file": "squeal-curve.ogg", "shortest": 1.2, "longest": 3, "fade": 0.4 }],
+      "volume": [
+        { "input": "curvature", "points": [[0.0031, -60], [0.0036, -24], [0.005, -4], [0.01, 0]] },
+        { "input": "speed", "points": [[0.8, -60], [2.5, -12], [6, -6], [12, -6], [17, -20], [20, -60]] }
+      ] },
+
+    // ---- Brakes
+    { "name": "brake blocks", "at": "bogies", "only": ["wagon"],
+      "runs": [{ "file": "brake-blocks.ogg", "shortest": 1, "longest": 2.5, "fade": 0.4 }],
+      "volume": [
+        { "input": "cylinderPressure", "points": [[0.15, -60], [0.4, -18], [3.8, 0]] },
+        { "input": "speed", "points": [[0.2, -60], [1, -18], [4, -8], [12, -4], [40, 2]] }
+      ] },
+    { "name": "brake discs", "at": "bogies", "only": ["locomotive", "coach"],
+      "runs": [{ "file": "brake-blocks.ogg", "shortest": 1, "longest": 2.5, "fade": 0.4 }],
+      "volume": [
+        { "input": "cylinderPressure", "points": [[0.15, -60], [0.4, -18], [3.8, 0]] },
+        { "input": "speed", "points": [[0.2, -60], [1, -26], [4, -18], [12, -15], [40, -9]] }
+      ] },
+    { "name": "squeal before the stop, blocks", "at": "bogies", "only": ["wagon"], "share": 0.5,
+      "runs": [{ "file": "squeal-stop-blocks.ogg", "shortest": 0.8, "longest": 2, "fade": 0.3 }],
+      "volume": [
+        { "input": "cylinderPressure", "points": [[0.2, -60], [0.6, -12], [3.8, 0]] },
+        { "input": "speed", "points": [[0.05, -60], [0.25, -6], [1, -5], [3, -12], [6, -30], [7, -60]] }
+      ] },
+    { "name": "squeal before the stop, discs", "at": "bogies", "only": ["locomotive", "coach"], "share": 0.25,
+      "runs": [{ "file": "squeal-stop.ogg", "shortest": 0.8, "longest": 2, "fade": 0.3 }],
+      "volume": [
+        { "input": "cylinderPressure", "points": [[0.2, -60], [0.6, -12], [3.8, 0]] },
+        { "input": "speed", "points": [[0.05, -60], [0.25, -14], [1, -13], [2.5, -20], [4, -36], [5, -60]] }
+      ] },
+    { "name": "air goes in", "at": "bogies",
+      "runs": [{ "file": "air.ogg", "shortest": 1, "longest": 3, "fade": 0.4 }],
+      "volume": [{ "input": "brakeApplying", "points": [[0.03, -60], [0.1, -34], [1, -20], [4, -14]] }] },
+    { "name": "air goes out", "at": "bogies",
+      "runs": [{ "file": "air.ogg", "shortest": 1, "longest": 3, "fade": 0.4 }],
+      "volume": [{ "input": "brakeReleasing", "points": [[0.015, -60], [0.04, -34], [0.25, -16], [2, -8]] }] },
+    { "name": "brake lets go", "at": "bogies", "once": ["air-release.wav"], "when": { "input": "brakeReleasing", "above": 0.1, "below": 0.01 },
+      "volume": [{ "input": "brakeReleasing", "points": [[0.1, -20], [1, -10]] }] },
+
+    // ---- In the cab
+    { "name": "rumble", "at": "cab",
+      "runs": [{ "file": "cab-rumble.ogg", "shortest": 2, "longest": 5, "fade": 0.6 }],
+      "volume": [{ "input": "speed", "points": [[0.2, -60], [1, -28], [2.8, -21], [5.6, -15], [11.1, -10], [22.2, -5], [33.3, -2], [66.7, 3]] }] },
+    { "name": "air and wheels", "at": "cab",
+      "runs": [{ "file": "cab-air.ogg", "shortest": 1.5, "longest": 4, "fade": 0.6 }],
+      "volume": [
+        { "input": "speed", "points": [[1, -60], [5.6, -36], [11.1, -27], [22.2, -18], [33.3, -12], [44.4, -8], [66.7, -3]] },
+        { "input": "tunnel", "points": [[0, 0], [1, 4]] }
+      ] },
+    { "name": "joints in the cab", "at": "cab", "hits": ["hit-cab.wav"], "each": 0.35, "on": ["joint", "frog", "crossing"],
+      "volume": [{ "input": "speed", "points": [[0.3, -32], [1, -24], [2.8, -16], [5.6, -11], [11.1, -6], [22.2, -2], [33.3, 0], [66.7, 3]] }] },
+    { "name": "brake valve", "at": "cab",
+      "runs": [{ "file": "air.ogg", "shortest": 1, "longest": 3, "fade": 0.4 }],
+      "volume": [{ "input": "pipeVenting", "points": [[0.02, -60], [0.1, -34], [1, -20], [10, -10]] }] },
+
+    // ---- Around the line
+    // A nightingale, one phrase now and then.
+    { "name": "birds", "at": "surroundings", "once": ["birds.ogg"], "each": 5.5, "every": [7, 40],
+      "volume": [
+        { "input": "daylight", "points": [[0, -60], [1, -10]] },
+        { "input": "speed", "points": [[0, 0], [8, -4], [20, -16], [30, -60]] }
+      ] },
+    { "name": "quiet", "at": "surroundings",
+      "runs": [{ "file": "quiet.ogg", "shortest": 1.2, "longest": 2.4, "fade": 0.5 }],
+      "volume": [{ "input": "speed", "points": [[0, -24], [8, -28], [20, -40], [30, -60]] }] }
+  ]
+}

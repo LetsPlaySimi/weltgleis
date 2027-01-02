@@ -31,6 +31,7 @@ public sealed class TrainDownloader(TrainStore store, ServiceAddresses addresses
         // What was taken off the list goes, for example because somebody had no right to publish it.
         foreach (var (vehicle, livery) in store.Liveries())
             if (!index.Vehicles.Any(v => v.Id == vehicle && v.Liveries.Any(l => l.Id == livery))) store.Remove(vehicle, livery);
+        foreach (var vehicle in index.Vehicles.Where(v => v.Sounds is null)) store.RemoveSounds(vehicle.Id);
         return true;
     }
 
@@ -83,5 +84,6 @@ public sealed class TrainDownloader(TrainStore store, ServiceAddresses addresses
 
     private IEnumerable<(string Key, string File, string Hash)> Missing(VehicleEntry vehicle, LiveryEntry livery) =>
         new[] { (vehicle.Id, vehicle.File, vehicle.Hash), (VehicleFiles.KeyOf(vehicle.Id, livery.Id), livery.File, livery.Hash) }
+            .Concat(vehicle.Sounds is { } sounds ? [(VehicleFiles.SoundsOf(vehicle.Id), sounds.File, sounds.Hash)] : [])
             .Where(p => store.HashOf(p.Item1) != p.Item3);
 }

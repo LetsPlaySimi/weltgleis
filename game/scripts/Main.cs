@@ -9,6 +9,7 @@ using Weltgleis.Core.Network;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Geo;
 using Weltgleis.Geo.Packs;
+using Weltgleis.Game.Sound;
 using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 using Weltgleis.Game.Trains;
@@ -20,7 +21,7 @@ namespace Weltgleis.Game;
 /// "--" skip the menu: --route ID (with --edit in the editor). It takes the train of the last time,
 /// or a test train with --coaches N, --diesel or --electric. Others: --lan, --port N, --screenshots DIR, --graphics LEVEL (simple, low, medium, high, ultra, cinematic or a file, for this start only),
 /// --wear X (the state of all vehicles, from 0 for new to 1 for neglected), --vehicles DIR (vehicles to work on, instead of my-vehicles in the user folder), --take-pictures (of them, then quits),
-/// --showcase (see <see cref="Models.Showcase"/>), --touch (the mouse is a finger, see <see cref="TouchMode"/>), --touch-test DIR (see <see cref="TouchTest"/>), --views LIST (see <see cref="ViewTour"/>), --check (quits as soon as the route is open).
+/// --showcase (see <see cref="Models.Showcase"/>), --touch (the mouse is a finger, see <see cref="TouchMode"/>), --touch-test DIR (see <see cref="TouchTest"/>), --views LIST (see <see cref="ViewTour"/>), --program LIST (see <see cref="DriveProgram"/>), --no-sound, --check (quits as soon as the route is open).
 /// </summary>
 public partial class Main : Node
 {
@@ -41,6 +42,7 @@ public partial class Main : Node
         Design.Apply();
         TouchMode.SetUp(GetWindow());
         Graphics.Apply(GetViewport());
+        Volumes.SetUp();
         if (ViewTour.IsStill) Engine.TimeScale = 0;
         GD.Print("Weltgleis started."); // the export check in CI looks for this line
         if (Option("--touch-test") is { } pictures) AddChild(new TouchTest(pictures));
@@ -66,6 +68,7 @@ public partial class Main : Node
         _library.Models.Clear();
         Graphics.Forget();
         Design.Forget();
+        Volumes.Forget();
     }
 
     /// <summary>Takes the missing pictures of own vehicles, as the train builder does.</summary>
@@ -249,7 +252,7 @@ public partial class Main : Node
             screen.Say("Getting the train ready", canSkip: false);
             await Background.Run(() => _library.Models.Prepare(train, Background.Ending));
         }
-        Show(new Drive(_view, train, _library.Models, _library.Service, new Drive.Actions(
+        Show(new Drive(_view, train, _library.Models, _library.Sounds, _library.Service, new Drive.Actions(
             // Deferred, because the drive that asks for this goes away.
             Restart: () => Callable.From(() => { _ = StartDrive(); }).CallDeferred(),
             ChangeTrain: () => Callable.From(ChangeTrain).CallDeferred(),

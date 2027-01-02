@@ -329,6 +329,60 @@ public sealed class TrainPackTests : IDisposable
         Assert.Null(vehicle.Model);
     }
 
+    private const string Motor = """
+        { "format": 1, "files": { "motor.wav": { "author": "Somebody", "source": "here", "license": "CC-BY-3.0", "changes": "none" } },
+          "layers": [{ "name": "motors", "at": "vehicle", "runs": [{ "file": "motor.wav" }] }] }
+        """;
+
+    [Fact]
+    public async Task SoundsHaveAnArchiveOfTheirOwn()
+    {
+        Vehicle("loco", liveries: ["red"]);
+        var silent = Assert.Single(TrainIndex.Build(Source, Output).Vehicles);
+        Assert.Null(silent.Sounds);
+        Write("loco/sounds.json", Motor);
+        Write("loco/sounds/motor.wav", Sound.SoundFileTests.Wav(new short[1000]));
+        Assert.Empty(TrainChecker.Check(Path.Combine(Source, "loco")));
+        TrainIndex.Build(Source, Output);
+        var store = new TrainStore(Path.Combine(_folder, "player"), Path.Combine(_folder, "own"));
+        using var downloader = new TrainDownloader(store, new ServiceAddresses(), new Release(Output));
+        await downloader.RefreshAsync(default);
+        var loco = Assert.Single(store.Index.Vehicles);
+        // Older versions of the game refuse archives with files that they do not know, so nothing of that may change for them.
+        Assert.Equal((silent.File, silent.Hash), (loco.File, loco.Hash));
+        await downloader.DownloadAsync([(loco, loco.Liveries[0])], new Silent(), default);
+        var vehicle = Assert.Single(store.Vehicles());
+        Assert.True(File.Exists(Path.Combine(vehicle.Sounds!, "sounds", "motor.wav")));
+        Assert.Empty(downloader.Outdated());
+
+        // They go when the vehicle loses them.
+        File.Delete(Path.Combine(Source, "loco", "sounds.json"));
+        TrainIndex.Build(Source, Output);
+        await downloader.RefreshAsync(default);
+        Assert.Null(Assert.Single(store.Vehicles()).Sounds);
+    }
+
+    [Fact]
+    public void SoundsAreChecked()
+    {
+        string Check() => string.Join("\n", TrainChecker.Check(Path.Combine(Source, "loco")));
+        Vehicle("loco", liveries: ["red"]);
+        Write("loco/sounds/motor.wav", Sound.SoundFileTests.Wav(new short[1000]));
+        Assert.Contains("of no use without a sounds.json", Check());
+        Write("loco/sounds.json", Motor);
+        Assert.Equal("", Check());
+        Write("loco/sounds.json", Motor.Replace("motor.wav", "other.wav"));
+        Assert.Contains("other.wav is missing", Check());
+        Assert.Contains("motor.wav is not in sounds.json", Check());
+        Write("loco/sounds.json", Motor.Replace("vehicle", "moon"));
+        Assert.Contains("sounds.json", Check());
+        Write("loco/sounds.json", Motor);
+        Write("loco/sounds/motor.wav", "no sound");
+        Assert.Contains("not a WAV file", Check());
+        Write("loco/sounds/Motor 2.wav", "no sound");
+        Assert.Contains("does not belong there", Check());
+    }
+
     [Fact]
     public void TheLastTrainIsRemembered()
     {

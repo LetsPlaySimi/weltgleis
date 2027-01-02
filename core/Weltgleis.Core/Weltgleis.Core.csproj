@@ -13,5 +13,6 @@
   <ItemGroup>
     <!-- The one of .NET 10 forgets the usual values of init-only properties when it works without reflection. -->
     <PackageReference Include="System.Text.Json" Version="11.0.1" />
+    <InternalsVisibleTo Include="Weltgleis.Core.Tests" />
   </ItemGroup>
 </Project>
