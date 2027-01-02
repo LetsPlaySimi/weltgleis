@@ -131,11 +131,14 @@ Measured with a class 193 and five coaches on an RTX 2060, in a debug build. "Le
 
 | | |
 |-|-|
-| Work | 13 loudspeakers take 2.2 % of one processor core; 0 gaps in 150 s, also at 8 frames per second |
+| Work | 14 loudspeakers take 1.4 to 1.8 % of one processor core; 0 gaps in 110 s. With 13 it was 2.2 % in another drive; 0 gaps in 150 s, also at 8 frames per second |
 | Frame rate, high graphics, without waiting for the screen | 103 with sound, 102 without, so no difference that can be measured |
-| Files | 6.4 MB for the game, 4.3 MB for the class 193; about 60 MB in memory |
+| Files | 9.0 MB for the game, 4.3 MB for the class 193; about 60 MB in memory |
 | Level outside, 18 m from the locomotive | pulling at 8 to 26 km/h -27 to -30, rolling at 56 km/h -35, at 120 km/h -24 |
 | Level in the cab | pulling at 8 to 26 km/h -24 to -28, rolling at 56 km/h -33, at 120 km/h -25 |
+| Horn, low / high | -19 / -20 outside, 14 m from the locomotive, -22 / -21 in the cab. Strongest tones 738 Hz, the second of 370 Hz, and 662 Hz |
+| Doors, wiper | -28 when doors close, 20 m from the locomotive; -33 for the wiper in the cab |
+| Compressor | -27 to -29 outside, -44 in the cab at a standstill, where it is otherwise -62 |
 | Loudest sample | -4.9, where the limiter takes the tips off blows at switches |
 
 Rolling gets 9 dB louder when the speed doubles. In the real cab ride, pulling is 7 to 12 dB(A) louder than rolling at 93 km/h; in the game it is 8 and 7 dB(A) louder than rolling at 95 and 120 km/h.
