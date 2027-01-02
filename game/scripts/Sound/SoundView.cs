@@ -42,6 +42,8 @@ internal sealed partial class SoundView : Node3D
     private double _movieTime;
     private float _inCab, _inTunnel;
     private int _rate, _space;
+    private double _made, _worked; // s of sound, and how long they took
+    private int _early;            // gaps of the first second, before everything runs
 
     /// <param name="joints">Places on the route with joints in the rails.</param>
     public SoundView(TrainSimulation train, RouteLine route, IReadOnlyList<Carriage> carriages, SoundFiles files, Func<IEnumerable<double>> joints)
@@ -185,6 +187,7 @@ internal sealed partial class SoundView : Node3D
         var ready = _space - most;
         var wanted = Math.Min(Math.Min((int)(Ahead * _rate) - ready, least), TrainSound.MostFrames);
         if (wanted < 128) return;
+        var begin = Stopwatch.GetTimestamp();
         _sound!.Render(wanted, (_isMovie ? _movieTime : Clock) + (double)ready / _rate);
         foreach (var (emitter, _, playback) in _speakers)
         {
@@ -192,7 +195,12 @@ internal sealed partial class SoundView : Node3D
             for (var i = 0; i < wanted; i++) _frames[i] = new Vector2(left[i], right[i]);
             playback.PushBuffer(_frames.AsSpan(0, wanted));
         }
+        if (_made < 1) _early = Gaps();
+        _made += (double)wanted / _rate;
+        _worked += Stopwatch.GetElapsedTime(begin).TotalSeconds;
     }
+
+    private int Gaps() => _speakers.Sum(s => s.Playback.GetSkips());
 
     public override void _ExitTree()
     {
@@ -200,6 +208,8 @@ internal sealed partial class SoundView : Node3D
         _ends = true;
         // The loudspeakers go away with this node, so nobody may push into them any more.
         _feeding?.Wait();
+        if (Main.Option("--program") is not null && _made > 0)
+            GD.Print(FormattableString.Invariant($"Sound: {_speakers.Count} loudspeakers, {_made:0.0} s made in {_worked:0.00} s, {Gaps() - _early} gaps."));
         Volumes.Hear(0, 0);
     }
 }
