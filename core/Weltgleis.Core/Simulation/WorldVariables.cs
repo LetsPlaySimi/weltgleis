@@ -1,6 +1,7 @@
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Protection;
 using Weltgleis.Core.Signalling;
+using Weltgleis.Core.Timetables;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
 using Weltgleis.Core.Vehicles;
@@ -58,6 +59,7 @@ public static class WorldVariables
         var rules = new SignalRules { Format = SignalRules.CurrentFormat, Name = "Example", SlowSpeedKmh = 40, DigitUnitKmh = 10, Types = [] };
         SignalVariables.Register(registry, new Interlocking(line, rules), train);
         CrossingVariables.Register(registry, new LevelCrossings(line), train);
+        TimetableVariables.Register(registry, () => null);
         Register(registry, () => 0, () => false, () => 0);
         foreach (var protection in protections) protection(train).Register(registry);
         return registry;

@@ -17,7 +17,10 @@ namespace Weltgleis.Game.Driving;
 internal sealed partial class TrackPlate : Control
 {
     /// <summary>What comes, with distances in metres.</summary>
-    public readonly record struct Ahead((double Speed, double Distance)? Limit, (Indication? State, double Distance)? Signal, string Stop, double StopDistance);
+    public readonly record struct Ahead((double Speed, double Distance)? Limit, (Indication? State, double Distance)? Signal, string Stop, double StopDistance, Times? Times);
+
+    /// <summary>The time now and the one at the stop, and how many minutes the train is late. Only with a timetable.</summary>
+    public readonly record struct Times(string Now, string Stop, int Late);
 
     private sealed class Lamp(ProtectionLamp lamp, Variable variable, float place, float width)
     {
@@ -31,7 +34,7 @@ internal sealed partial class TrackPlate : Control
 
     // In points. The plate begins at the curve of the speedometer and fades out at its end.
     private const float Hollow = SpeedDial.Radius + 9, FadeFrom = 603, Fades = 250, Wide = FadeFrom + Fades;
-    private const float Line = 58, Last = 623, Bright = 543, LineEnd = 703, Apart = 62;
+    private const float Line = 58, Last = 623, Bright = 543, LineEnd = 703, Apart = 62, TimeAt = 18;
     private const float LampTop = 99, LampHeight = 25, LampGap = 8;
     private const int Letters = 17;
 
@@ -134,14 +137,26 @@ internal sealed partial class TrackPlate : Control
         for (var i = 0; i < places.Length; i++) places[i] = first + (Last - first) * DisplayLayout.Along(things[i].Distance);
         DisplayLayout.Spread(places, Apart, first, Last);
 
+        // Above the line the time: now where the train is, and the planned one at the stop.
+        if (_ahead.Times is { } times) HudPaint.Write(this, HudPaint.Plain, new Vector2(_start, TimeAt), times.Now, Letters, Colors.White, HorizontalAlignment.Left);
+
         for (var i = 0; i < things.Count; i++)
         {
             var x = Mathf.Round((float)places[i]);
             HudPaint.Write(this, HudPaint.Plain, new Vector2(x, Line + 23), DisplayLayout.Write(things[i].Distance), Letters, Colors.White);
             if (things[i].Kind == Kind.Limit) HudPaint.Board(this, new Vector2(x, Line - 17), $"{_ahead.Limit!.Value.Speed:0}", 28);
             else if (things[i].Kind == Kind.Signal) DrawSignal(x, _ahead.Signal!.Value.State);
-            else DrawStop(x, i == 0 ? _start + 20 : (float)places[i - 1] + 20, i == things.Count - 1 ? Wide - 60 : (float)places[i + 1] - 20);
+            else if (_ahead.Times is { } planned) DrawTime(x, planned);
+            if (things[i].Kind == Kind.Stop) DrawStop(x, i == 0 ? _start + 20 : (float)places[i - 1] + 20, i == things.Count - 1 ? Wide - 60 : (float)places[i + 1] - 20);
         }
+    }
+
+    private void DrawTime(float x, Times times)
+    {
+        // Right above the board, but never over the clock.
+        x = Math.Max(x - 9, _start + 48);
+        HudPaint.Write(this, HudPaint.Strong, new Vector2(x, TimeAt), times.Stop, Letters, Colors.White, HorizontalAlignment.Left);
+        if (times.Late > 0) HudPaint.Write(this, HudPaint.Strong, new Vector2(x + HudPaint.WidthOf(HudPaint.Strong, times.Stop, Letters) + 7, TimeAt), $"+{times.Late}", Letters, HudPaint.Amber, HorizontalAlignment.Left);
     }
 
     private void DrawSignal(float x, Indication? state)

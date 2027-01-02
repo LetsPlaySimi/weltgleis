@@ -10,7 +10,7 @@ namespace Weltgleis.Game;
 internal partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, ProtectionKeys protection, Controls.Actions actions) : Node
 {
     /// <summary>Things outside the train that keys can do.</summary>
-    public sealed record Actions(Action ChangeTrain, Action Restart, Action ToggleMap,
+    public sealed record Actions(Action ChangeTrain, Action Restart, Action ToggleMap, Action ToggleTimetable,
         Action HoldNextSignal, Action Escape);
 
     private const double LeverRate = 0.6; // of full travel per second
@@ -93,6 +93,7 @@ internal partial class Controls(VariableRegistry registry, CameraRig cameras, Hu
                     case Key.L: Set("world.rail_condition", (Get("world.rail_condition") + 1) % 3); break;
                     case Key.C: cameras.Toggle(); break;
                     case Key.M: actions.ToggleMap(); break;
+                    case Key.Tab: actions.ToggleTimetable(); break;
                     case Key.N: actions.HoldNextSignal(); break;
                     case Key.V: actions.ChangeTrain(); break;
                     case Key.H: hud.ToggleHelp(); break;

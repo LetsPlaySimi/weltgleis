@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Timetables;
 using Weltgleis.Core.Units;
 using Weltgleis.Core.Vehicles;
 using Weltgleis.Game.Style;
@@ -21,6 +22,9 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
 
     private static readonly (string Name, VehicleKind? Kind)[] Kinds =
         [("All", null), ("Locomotives", VehicleKind.Locomotive), ("Coaches", VehicleKind.Coach), ("Wagons", VehicleKind.Wagon)];
+
+    private static readonly (string Name, StopPattern Pattern)[] Timetables =
+        [("Chosen stations", StopPattern.Chosen), ("Every station", StopPattern.Every), ("None", StopPattern.Free)];
 
     private readonly TrainStrip _strip = new(library.Pictures);
     private readonly Label _route = Text(), _problem = new();
@@ -102,6 +106,11 @@ public partial class TrainPage(Library library, Action back, Action<IReadOnlyLis
         var empty = Button("Empty the track", () => _strip.Show([]));
         empty.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         end.AddChild(empty);
+        end.AddChild(new Label { Text = "Timetable", ThemeTypeVariation = DesignTheme.Note, SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        var timetable = Segments(Timetables.Select(t => t.Name).ToArray(), Array.FindIndex(Timetables, t => t.Pattern == Design.Settings.Stops),
+            i => Design.Change(Design.Settings with { Stops = Timetables[i].Pattern }));
+        timetable.TooltipText = "Where the train calls: where the route was made to stop, at every platform, or you drive as you like.";
+        end.AddChild(timetable);
         end.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         _problem.AddThemeColorOverride("font_color", Colors.Black);
         _problem.AddThemeFontOverride("font", Design.SemiBold);

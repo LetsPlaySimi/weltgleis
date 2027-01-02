@@ -134,6 +134,15 @@ public partial class TouchTest(string directory) : Node
         await Save("07-levers");
         await MoveControl(drive, "cab.combined_lever", 0);
 
+        if (drive.PlaceOf("Timetable") is not null)
+        {
+            await TapControl(drive, "Timetable");
+            Check("a tap on the tablet opens the timetable", drive.IsTimetableOpen);
+            await Save("08-timetable");
+            await Tap("Continue");
+            Check("and the drive goes on", !drive.IsTimetableOpen);
+        }
+
         await Tap(DeskPlace("Desk"));
         if (Value("cab.parking_brake") != 0) await Tap(DeskPlace("Park brake"));
         Check("the parking brake is released", Value("cab.parking_brake") == 0);

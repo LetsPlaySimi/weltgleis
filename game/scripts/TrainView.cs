@@ -7,6 +7,7 @@ using Weltgleis.Core.Cabin;
 using Weltgleis.Core.Looks;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Timetables;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
 using Weltgleis.Core.Vehicles;
@@ -172,7 +173,8 @@ public partial class TrainView : Node3D
         LeadBody.GetNode<Node3D>("Shell").Visible = !inside || _hasOwnCab;
     }
 
-    public void Update(double delta)
+    /// <param name="isCovered">Whether something lies over the whole picture.</param>
+    public void Update(double delta, bool isCovered)
     {
         foreach (var unit in _units)
         {
@@ -191,6 +193,7 @@ public partial class TrainView : Node3D
             foreach (var wheelset in unit.Wheelsets) wheelset.RotateX(unit.Vehicle.Turned && unit.HasModel ? angle : -angle);
         }
 
+        _cab.IsCovered = isCovered;
         _cab.Update(delta);
         _signs.Update(delta);
     }
@@ -249,6 +252,9 @@ public partial class TrainView : Node3D
                 Transform = CatenaryView.Between(from, to, 0.07f),
             });
     }
+
+    /// <summary>See <see cref="CabView.PlaceTablet"/>.</summary>
+    public void PlaceTablet(Journey journey, string name, Action open) => _cab.PlaceTablet(journey, name, open);
 
     public bool IsLeverAt(Vector2 mouse) => _cab.IsLeverAt(mouse);
 

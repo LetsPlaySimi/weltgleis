@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Godot;
 using Weltgleis.Core.Cabin;
+using Weltgleis.Core.Timetables;
 using Weltgleis.Game.Touch;
 
 namespace Weltgleis.Game.Cabin;
@@ -20,8 +21,11 @@ public partial class CabView : Node3D
     /// <summary>A part that moves: its place at rest, and what its position is now.</summary>
     private sealed record Mover(Node3D Node, Transform3D Rest, Motion? Turn, Motion? Slide, Func<double> Value);
 
-    /// <summary>What the mouse can point at. Either a control or a screen.</summary>
-    private sealed record Target(MeshInstance3D Mesh, TriangleMesh Shape, Cab.Control? Control, Mover? Mover, ScreenView? Screen);
+    /// <summary>What the mouse can point at. Either a control, a screen, or something that is opened by a click.</summary>
+    private sealed record Target(MeshInstance3D Mesh, TriangleMesh Shape, Cab.Control? Control, Mover? Mover, ScreenView? Screen, Opening? Opening = null);
+
+    /// <param name="Name">Appears beside the mouse.</param>
+    private sealed record Opening(string Name, Action Open);
 
     private sealed record Hit(Target Target, Vector3 Local, Vector3 Global);
 
@@ -92,6 +96,8 @@ public partial class CabView : Node3D
         var layer = new CanvasLayer { Layer = 5 };
         AddChild(layer);
         _hint.AddThemeStyleboxOverride("normal", new StyleBoxFlat { BgColor = new Color(0.05f, 0.06f, 0.08f, 0.85f), ContentMarginLeft = 8, ContentMarginRight = 8, ContentMarginTop = 4, ContentMarginBottom = 4 });
+        // Like its back, whichever look the menus have.
+        _hint.AddThemeColorOverride("font_color", Colors.White);
         layer.AddChild(_hint);
     }
 
@@ -99,6 +105,9 @@ public partial class CabView : Node3D
     public Node3D? Eye { get; }
 
     public bool HasKey => _cab.Controls.Any(c => c.Definition.Variable == "cab.key");
+
+    /// <summary>Whether something lies over the whole picture, such as the map. Then nothing in the cab can be pointed at.</summary>
+    public bool IsCovered { get; set; }
 
     /// <summary>Whether the driver sits in it. Otherwise nothing moves and nothing can be used.</summary>
     public bool Active
@@ -112,6 +121,16 @@ public partial class CabView : Node3D
             _hint.Visible = false;
             Input.SetDefaultCursorShape();
         }
+    }
+
+    /// <summary>Puts a tablet with the timetable on the desk, if the cab has a place for it.</summary>
+    /// <param name="open">Called when the driver clicks or taps on it.</param>
+    public void PlaceTablet(Journey journey, string name, Action open)
+    {
+        if (_cab.Definition.Tablet is not { } place) return;
+        var tablet = new TabletView(place, journey);
+        _parts.AddChild(tablet);
+        _targets.Add(new(tablet.Screen, tablet.Screen.Mesh.GenerateTriangleMesh(), null, null, null, new(name, open)));
     }
 
     private static IEnumerable<MeshInstance3D> Meshes(Node node) =>
@@ -163,7 +182,7 @@ public partial class CabView : Node3D
     /// <summary>What a finger means. It is thicker than the small things in a cab, so what is close by counts as well.</summary>
     private Hit? Near(Vector2 finger)
     {
-        static bool CanUse(Hit? hit) => hit is { Target.Control: not null } || hit is { Target.Screen: { } screen } && PixelAt(hit) is { } pixel && screen.Screen.ButtonAt(pixel.X, pixel.Y) is not null;
+        static bool CanUse(Hit? hit) => hit is { Target.Control: not null } or { Target.Opening: not null } || hit is { Target.Screen: { } screen } && PixelAt(hit) is { } pixel && screen.Screen.ButtonAt(pixel.X, pixel.Y) is not null;
         if (At(finger) is var hit && CanUse(hit)) return hit;
         foreach (var distance in new[] { 10, 20 })
             for (var i = 0; i < 8; i++)
@@ -174,10 +193,10 @@ public partial class CabView : Node3D
     /// <summary>Takes hold of what is under a finger, or returns null if there is nothing to use.</summary>
     public IHeld? Take(Vector2 finger) => Active && Near(finger) is { } hit && _grips.All(g => g.Hit.Target != hit.Target) ? new Grip(this, hit, finger) : null;
 
-    /// <summary>Where a control is on the screen, for checking without playing.</summary>
+    /// <summary>Where a control is on the screen, for checking without playing. Also knows the name of what is opened.</summary>
     /// <param name="press">Looks for a button that sets the variable when it is pressed, not for a lever or switch that shows it.</param>
-    public Vector2? PlaceOf(string variable, bool press = false) => _targets.FirstOrDefault(t => press ? t.Control?.Definition.Press.Any(a => a.Set == variable) == true
-        : t.Control?.Definition.Variable == variable) is { } target
+    public Vector2? PlaceOf(string variable, bool press = false) => _targets.FirstOrDefault(t => t.Opening?.Name == variable || (press ? t.Control?.Definition.Press.Any(a => a.Set == variable) == true
+        : t.Control?.Definition.Variable == variable)) is { } target
         ? GetViewport().GetCamera3D().UnprojectPosition(target.Mesh.GlobalTransform * target.Mesh.Mesh.GetAabb().GetCenter()) : null;
 
     /// <summary>A control or a button on a screen that is pressed, or a lever that is moved.</summary>
@@ -196,6 +215,8 @@ public partial class CabView : Node3D
                 _wanted = control.Value;
                 control.Press();
             }
+            // What opens may cover the cab or stop the time, so the press ends first.
+            else if (hit.Target.Opening is { } opening) Callable.From(opening.Open).CallDeferred();
             else if (hit.Target.Screen is { } screen && PixelAt(hit) is { } pixel) screen.Screen.Press(pixel.X, pixel.Y);
         }
 
@@ -305,7 +326,7 @@ public partial class CabView : Node3D
     {
         var grip = _grips.LastOrDefault();
         var mouse = TouchMode.IsOn && grip is not null ? grip.Place : GetViewport().GetMousePosition();
-        var hit = grip?.Hit ?? (TouchMode.IsOn || Input.IsMouseButtonPressed(MouseButton.Right) ? null : At(mouse));
+        var hit = grip?.Hit ?? (IsCovered || TouchMode.IsOn || Input.IsMouseButtonPressed(MouseButton.Right) ? null : At(mouse));
         var text = "";
         if (hit?.Target.Control is { } control)
         {
@@ -313,7 +334,8 @@ public partial class CabView : Node3D
             if (control.Definition.Kind == ControlKind.Lever)
                 text += $": {control.Value.ToString(control.Maximum - control.Minimum > 10 ? "0" : "0.00", CultureInfo.InvariantCulture)}";
         }
-        var usable = !TouchMode.IsOn && hit is not null && (hit.Target.Control is not null || PixelAt(hit) is { } pixel && hit.Target.Screen!.Screen.ButtonAt(pixel.X, pixel.Y) is not null);
+        else if (hit?.Target.Opening is { } opening) text = opening.Name;
+        var usable = !TouchMode.IsOn && hit is not null && (hit.Target.Control is not null || hit.Target.Opening is not null || PixelAt(hit) is { } pixel && hit.Target.Screen!.Screen.ButtonAt(pixel.X, pixel.Y) is not null);
         Input.SetDefaultCursorShape(usable ? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
         (_hint.Visible, _hint.Text) = (text.Length > 0, text);
         _hint.ResetSize();

@@ -49,10 +49,15 @@ and `train.dynamic_brake_force` are the sums over all locomotives.
 `train.line` and `train.destination` are what the [signs on the train](train-format.md#signs) say. The destination is the last station of the route
 unless the player has written something else.
 
-`track.station.next.*` is the next station on the route, `track.stop.*` the destination (`name` and `distance`). Without a next
+`track.station.next.*` is the next station on the route, `track.stop.*` the next one where the train calls (`name` and `distance`); without a
+[timetable](timetable.md) that is the destination. Without a next
 station its name is empty and its distance -1.
 `world.time_of_day` is in seconds since midnight. The cab of the vehicle adds the page of each screen (`cab.screen.<id>.page`) and what
 only it has (`cab.own.*`), see [cab-format.md](cab-format.md).
+
+`timetable.next.*` is the stop ahead (`name`, `arrival`, `departure`), `timetable.here.*` the one at which the train stands (`name`,
+`departure`). Times are in seconds since midnight, -1 if there is none. `timetable.delay` is in seconds, `timetable.points` are the points left.
+`timetable.task`: 0 no timetable, 1 drive, 2 open the doors, 3 people get on and off, 4 wait for the time, 5 depart, 6 arrived at the last stop.
 
 `track.speed_limit_kmh` is 0 where the limit is unknown. Writing a track point number to `route.destination.point` moves the
 destination there if it can be reached without reversing.

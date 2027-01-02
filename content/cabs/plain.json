@@ -9,6 +9,8 @@
     { "part": "button_sand", "kind": "button", "name": "Sand", "press": [{ "set": "cab.sander" }], "release": [{ "set": "cab.sander", "to": "0" }], "slide": { "axis": "z", "points": [[0, 0], [1, -0.008]] } },
     { "part": "button_parking", "kind": "switch", "name": "Parking brake", "variable": "cab.parking_brake", "slide": { "axis": "z", "points": [[0, 0], [1, -0.008]] } }
   ],
+  // On the desk between the levers, below the screens.
+  "tablet": { "at": [0.55, -0.74, 2.5] },
   "lamps": [
     { "part": "lamp_slip", "on": "loco.wheel_slip", "colour": "#ffb020", "blink": true },
     { "part": "lamp_parking", "on": "cab.parking_brake", "colour": "#ff3020" }

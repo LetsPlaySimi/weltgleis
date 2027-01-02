@@ -23,6 +23,7 @@ internal static class KeyList
         (["W", "B", "J"], "wipers · main switch · compressor"),
         (["P", "G", "L", "N"], "parking brake · sand · rail condition · next signal"),
         (["M", "C", "H"], "map and destination · camera · these keys"),
+        (["Tab"], "timetable"),
         (["V", "Backspace", "Esc"], "change the train · start again · pause"),
     ];
 

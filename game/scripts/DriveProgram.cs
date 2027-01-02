@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using Godot;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Variables;
@@ -11,7 +12,8 @@ namespace Weltgleis.Game;
 /// <summary>
 /// Drives by itself, for films and for checking sounds: --program "SECONDS:VARIABLE=VALUE;..." sets variables of the simulation, such as
 /// "1:cab.combined_lever=1;20:cab.afb.speed_kmh=40". Instead of a variable, "view=cab[,YAW,PITCH,ANGLE]" and "view=chase[,YAW,PITCH,DISTANCE]" move
-/// the camera, "down=1" and "up=1" hold a key of the keyboard, and "quit" ends the game. It starts ready to go and says every second how fast the train is.
+/// the camera, "down=1" and "up=1" hold a key of the keyboard, "picture=FILE.png" saves what is on the screen, "print=VARIABLE" writes what it is,
+/// "click=VARIABLE" clicks on its control in the cab, or "click=Timetable" on the tablet, and "quit" ends the game. It starts ready to go and says every second how fast the train is.
 /// </summary>
 internal sealed class DriveProgram
 {
@@ -19,11 +21,12 @@ internal sealed class DriveProgram
     private readonly VariableRegistry _registry;
     private readonly TrainSimulation _train;
     private readonly CameraRig _cameras;
+    private readonly Func<string, Vector2?> _place;
     private double _time;
 
-    private DriveProgram(string text, VariableRegistry registry, TrainSimulation train, CameraRig cameras)
+    private DriveProgram(string text, VariableRegistry registry, TrainSimulation train, CameraRig cameras, Func<string, Vector2?> place)
     {
-        (_registry, _train, _cameras) = (registry, train, cameras);
+        (_registry, _train, _cameras, _place) = (registry, train, cameras, place);
         (train.Controls.Key, train.Controls.ParkingBrake, train.Controls.Reverser) = (DriverKey.On, false, 1);
         _steps = new(text.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(part =>
         {
@@ -33,8 +36,14 @@ internal sealed class DriveProgram
         }).OrderBy(s => s.Item1));
     }
 
-    public static DriveProgram? FromCommandLine(VariableRegistry registry, TrainSimulation train, CameraRig cameras) =>
-        Main.Option("--program") is { } text ? new(text, registry, train, cameras) : null;
+    public static DriveProgram? FromCommandLine(VariableRegistry registry, TrainSimulation train, CameraRig cameras, Func<string, Vector2?> place) =>
+        Main.Option("--program") is { } text ? new(text, registry, train, cameras, place) : null;
+
+    private async Task Save(string file)
+    {
+        await _cameras.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        _cameras.GetViewport().GetTexture().GetImage().SavePng(file);
+    }
 
     public void Update(double delta)
     {
@@ -46,6 +55,13 @@ internal sealed class DriveProgram
             _steps.Dequeue();
             float[] Numbers() => [.. step.Value.Split(',').Skip(1).Select(n => float.Parse(n, CultureInfo.InvariantCulture))];
             if (step.Name == "quit") _cameras.GetTree().Quit();
+            else if (step.Name == "print") GD.Print(_registry.TryGet(step.Value, out var shown) ? $"{step.Value}: {shown!.Text ?? shown.Value.ToString("0.##", CultureInfo.InvariantCulture)}" : $"There is no {step.Value}.");
+            else if (step.Name == "picture") _ = Save(step.Value);
+            else if (step.Name == "click")
+            {
+                if (_place(step.Value) is not { } at) GD.PushWarning($"There is no {step.Value} to click on in the cab.");
+                else foreach (var pressed in new[] { true, false }) _cameras.GetViewport().PushInput(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = pressed, Position = at, GlobalPosition = at }, inLocalCoords: true);
+            }
             else if (step.Name is "down" or "up")
             {
                 var key = OS.FindKeycodeFromString(step.Value);
