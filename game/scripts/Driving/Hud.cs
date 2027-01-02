@@ -25,6 +25,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     public sealed record Actions(Action Map, Action Camera, Action Pause, Func<bool> IsInCab, Func<bool> IsPaused);
 
     private const float Edge = 20;
+    private static readonly Color Faint = new(1, 1, 1, 0.3f);
     private const double ToolsStay = 3, HintStays = 10, RefusalStays = 4, Approaching = 1500; // s, s, s, m
 
     private readonly HBoxContainer _strip = new(), _tools = new(), _levers = new();
@@ -35,11 +36,11 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     private readonly LimitSign _limit = new(62), _next = new(46);
     private readonly SignalLamp _lamp = new();
     private HBoxContainer _nextPair = null!, _signalPair = null!;
+    private Label _signalUnit = null!;
     private readonly VBoxContainer _warnings = new();
     private readonly List<(PanelContainer Plate, StyleBoxFlat Style, Label Text)> _chips = [];
     private readonly LeverGauge _gauge = new();
     private readonly Label _leverValue = Small(), _pipe = Number(32), _cylinder = Number(32), _stopName = Text(20), _stopDistance = Number(28), _credit = Small(), _hint = Small();
-    private VBoxContainer _pipeBox = null!, _cylinderBox = null!;
     private ProtectionPlate? _protection;
     private readonly GridContainer _values = new() { Columns = 2 };
     private readonly Dictionary<string, Label> _rows = [];
@@ -58,16 +59,15 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         _speedBox.AddThemeStyleboxOverride("panel", _tooFast);
         var speed = new HBoxContainer();
         speed.AddThemeConstantOverride("separation", 8);
-        _speed.CustomMinimumSize = new Vector2(84, 0);
-        _speed.HorizontalAlignment = HorizontalAlignment.Right;
+        Hold(_speed, "888");
         _unit.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
         speed.AddChild(_speed);
         speed.AddChild(_unit);
         _speedBox.AddChild(speed);
         _strip.AddChild(_speedBox);
         _strip.AddChild(_limit);
-        _nextPair = Pair(_next, _nextDistance, "m");
-        _signalPair = Pair(_lamp, _signalDistance, "m");
+        (_nextPair, _) = Pair(_next, _nextDistance);
+        (_signalPair, _signalUnit) = Pair(_lamp, _signalDistance);
         _strip.AddChild(_nextPair);
         _strip.AddChild(_signalPair);
         _stripPlate.AddChild(_strip);
@@ -77,16 +77,15 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         var lever = new VBoxContainer();
         var head = new HBoxContainer();
         head.AddChild(Small("Lever"));
-        _leverValue.HorizontalAlignment = HorizontalAlignment.Right;
+        _leverValue.AddThemeFontOverride("font", Design.Figures);
+        Hold(_leverValue, "AFB 888   +8.88");
         _leverValue.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         head.AddChild(_leverValue);
         lever.AddChild(head);
         lever.AddChild(_gauge);
         _levers.AddChild(lever);
-        _pipeBox = Column("Pipe", _pipe, "bar");
-        _cylinderBox = Column("Cylinder", _cylinder, "bar");
-        _levers.AddChild(_pipeBox);
-        _levers.AddChild(_cylinderBox);
+        _levers.AddChild(Column("Pipe", _pipe, "bar"));
+        _levers.AddChild(Column("Cylinder", _cylinder, "bar"));
         _leverPlate.AddChild(_levers);
 
         // ---- Where the train stops
@@ -97,6 +96,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         flag.AddThemeFontOverride("font", Design.Icons);
         stop.AddChild(flag);
         _stopName.VerticalAlignment = VerticalAlignment.Center;
+        Hold(_stopDistance, "-888 m");
         stop.AddChild(_stopName);
         stop.AddChild(_stopDistance);
         _stopPlate.AddChild(stop);
@@ -180,19 +180,30 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         return label;
     }
 
-    private static HBoxContainer Pair(Control sign, Label number, string unit)
+    /// <summary>Gives a label the room for its longest text, so that what stands around it stays in its place.</summary>
+    private static void Hold(Label label, string longest)
+    {
+        label.CustomMinimumSize = new Vector2(Mathf.Ceil(label.GetThemeFont("font").GetStringSize(longest, fontSize: label.GetThemeFontSize("font_size")).X), 0);
+        label.HorizontalAlignment = HorizontalAlignment.Right;
+    }
+
+    /// <summary>A sign and how far away it is, always with the room for four digits.</summary>
+    private static (HBoxContainer Pair, Label Unit) Pair(Control sign, Label number)
     {
         var pair = new HBoxContainer();
         pair.AddThemeConstantOverride("separation", 12);
         pair.AddChild(sign);
         var value = new HBoxContainer();
         value.AddThemeConstantOverride("separation", 6);
+        Hold(number, "8888");
         value.AddChild(number);
-        var label = Small(unit);
-        label.VerticalAlignment = VerticalAlignment.Center;
-        value.AddChild(label);
+        var unit = Small("m");
+        unit.VerticalAlignment = VerticalAlignment.Center;
+        Hold(unit, "km");
+        unit.HorizontalAlignment = HorizontalAlignment.Left;
+        value.AddChild(unit);
         pair.AddChild(value);
-        return pair;
+        return (pair, unit);
     }
 
     private static VBoxContainer Column(string name, Label number, string unit)
@@ -202,7 +213,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         column.AddChild(Small(name));
         var value = new HBoxContainer();
         value.AddThemeConstantOverride("separation", 6);
-        number.CustomMinimumSize = new Vector2(46, 0);
+        Hold(number, "88.8");
         value.AddChild(number);
         var label = Small(unit);
         label.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
@@ -287,12 +298,15 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         _tooFast.BgColor = limit > 0 && speed > limit + 3 ? Design.Red : Colors.Transparent;
         _limit.Value = limit > 0 ? $"{limit:0}" : "–";
         var drop = route.NextSpeedDrop(train.Position) is var (at, then) && at - train.Position < Approaching ? (Distance: at - train.Position, Speed: then * 3.6) : default((double Distance, double Speed)?);
-        _nextPair.Visible = drop is not null;
-        if (drop is { } d) (_next.Value, _nextDistance.Text) = ($"{d.Speed:0}", $"{Math.Max(0, d.Distance):0}");
+        // What is not there is faint. If it went away, everything beside it would jump.
+        _nextPair.Modulate = drop is null ? Faint : Colors.White;
+        (_next.Value, _nextDistance.Text) = drop is { } d ? ($"{d.Speed:0}", $"{Math.Max(0, d.Distance):0}") : ("–", "–");
         var signal = signals.NextMain(train.Position);
-        _signalPair.Visible = signal is not null;
+        _signalPair.Modulate = signal is null ? Faint : Colors.White;
         _lamp.State = signal?.State;
-        if (signal is not null) _signalDistance.Text = $"{V("track.signal.next.distance"):0}";
+        var toSignal = V("track.signal.next.distance");
+        (_signalDistance.Text, _signalUnit.Text) = signal is null ? ("–", "m") : toSignal < 9999.5 ? ($"{toSignal:0}", "m") : ($"{toSignal / 1000:0.0}", "km");
+
 
         // ---- Warnings
         var chip = 0;
@@ -325,7 +339,6 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         var lever = controls.CombinedLever;
         // The levers of the cab and of the desk show it themselves.
         _leverPlate.Visible = values || !cab && !TouchMode.IsOn && (Math.Abs(lever) > 0.001 || braking || controls.AfbSpeed > 0);
-        _pipeBox.Visible = _cylinderBox.Visible = values || braking;
         _gauge.Value = (float)lever;
         _leverValue.Text = controls.AfbSpeed > 0 ? $"AFB {V("cab.afb.speed_kmh"):0}   {lever:+0.00;-0.00;0.00}" : $"{lever:+0.00;-0.00;0.00}";
         (_pipe.Text, _cylinder.Text) = ($"{pipe:0.0}", $"{cylinder:0.0}");
@@ -365,6 +378,8 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         _rows["Rail"].Text = train.RailCondition.ToString().ToLowerInvariant();
         _rows["Remote cab"].Text = Address;
         _rows["In the background"].Text = Job.IsBusy ? $"{Job.Current!.Progress.Fraction:P0}" : "nothing";
+        // It only grows, so that it does not tremble with every number.
+        _valuesPlate.CustomMinimumSize = new Vector2(Math.Max(_valuesPlate.CustomMinimumSize.X, _valuesPlate.GetCombinedMinimumSize().X), 0);
     }
 
     private void AddChip()
@@ -372,6 +387,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         var style = new StyleBoxFlat { ContentMarginLeft = 16, ContentMarginRight = 16, ContentMarginTop = 6, ContentMarginBottom = 6 };
         var (plate, label) = (new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore }, Text(20));
         plate.AddThemeStyleboxOverride("panel", style);
+        // Each as wide as its own words, so that none changes when another one comes or goes.
         plate.AddChild(label);
         _warnings.AddChild(plate);
         _chips.Add((plate, style, label));
@@ -391,6 +407,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         var below = top; // the next free place at the top left
         var credit = new Vector2(right - _credit.Size.X, bottom - _credit.Size.Y + 12);
         _warnings.Alignment = BoxContainer.AlignmentMode.Begin;
+        foreach (var (plate, _, _) in _chips) plate.SizeFlagsHorizontal = cab && !TouchMode.IsOn ? Control.SizeFlags.ShrinkEnd : Control.SizeFlags.ShrinkBegin;
         if (TouchMode.IsOn)
         {
             _stripPlate.Position = new Vector2(left, top);
