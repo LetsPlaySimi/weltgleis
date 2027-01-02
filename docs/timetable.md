@@ -31,6 +31,11 @@ It does not know the signals. Where they allow less than the line does, the spar
 The clock starts at the time of day of the computer and stands still while the game is paused. A new destination on the map makes a new
 plan for what is ahead; what has happened stays.
 
+## On the tablet
+
+In the cab a tablet on the desk shows the time, the delay and the next stops. A click on it opens the whole timetable, like the Tab key. Where it lies says
+`cab.json` of the vehicle, see [cab-format.md](cab-format.md#the-tablet).
+
 ## At a stop
 
 The train is at a stop when it stands within 60 m of the right place, marked by an "H" board. Then the doors on the side of the platform have to be

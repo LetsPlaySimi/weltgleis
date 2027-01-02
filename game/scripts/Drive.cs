@@ -124,7 +124,7 @@ public partial class Drive : Node3D
         AddChild(_cameras = new CameraRig(_trainView));
         // The map knows no joints in the rails. Where the blocks of the signals end there is an insulated one (estimate: at every main signal).
         if (SoundView.IsOn) AddChild(_sound = new SoundView(_train, _route, _carriages, _sounds, () => _signals.Signals.Where(s => s.IsMain).Select(s => s.RouteDistance).OfType<double>()));
-        _program = DriveProgram.FromCommandLine(_registry, _train, _cameras);
+        _program = DriveProgram.FromCommandLine(_registry, _train, _cameras, name => _trainView.PlaceOf(name, press: false));
         AddChild(_hud = new Hud(_registry, _train, _route, _signals, _journey, new Hud.Actions(
             Map: () => _map.Toggle(),
             Camera: () => _cameras.Toggle(),
@@ -157,7 +157,11 @@ public partial class Drive : Node3D
             Timetable: _journey is null ? null : ToggleTimetable,
             Edit: () => _actions.Edit(_trainView.LeadBody.Transform.TranslatedLocal(new Vector3(14, 12, 30))),
             Leave: _actions.Leave)));
-        if (_journey is not null) _hud.AddChild(_timetable = new TimetableScreen(_journey, new TimetableScreen.Actions(_actions.Restart, _actions.ChangeTrain, _actions.Leave)));
+        if (_journey is not null)
+        {
+            _hud.AddChild(_timetable = new TimetableScreen(_journey, new TimetableScreen.Actions(_actions.Restart, _actions.ChangeTrain, _actions.Leave)));
+            _trainView.PlaceTablet(_journey, "Timetable", ToggleTimetable);
+        }
         AddChild(_controls = new Controls(_registry, _cameras, _hud, new ProtectionKeys(protection, _registry), new Controls.Actions(
             ChangeTrain: _actions.ChangeTrain,
             Restart: _actions.Restart,
@@ -239,7 +243,7 @@ public partial class Drive : Node3D
         if (_journey is { IsFinished: true } && !IsPaused && _arrived < ResultAfter && (_arrived += delta) >= ResultAfter) ToggleTimetable();
         UpdateSignals();
         _api?.Pump();
-        _trainView.Update(delta);
+        _trainView.Update(delta, IsPaused || _map.Visible);
         // A puff must not be over before a stalled frame has ended.
         _particles?.Update(Math.Min(delta, 0.1), _cameras.InCab);
         _origin.Follow(_trainView.LeadBody.Position);
@@ -259,6 +263,7 @@ public partial class Drive : Node3D
     /// <summary>For <see cref="TouchTest"/>.</summary>
     internal VariableRegistry Registry => _registry;
     internal bool HasProtection => _train.Protection is { Controls.Count: > 0 };
+    internal bool IsTimetableOpen => _timetable is { Visible: true };
     internal Vector2? PlaceOf(string variable, bool press = false) => _trainView.PlaceOf(variable, press);
     internal bool IsInCab => _cameras.InCab;
 

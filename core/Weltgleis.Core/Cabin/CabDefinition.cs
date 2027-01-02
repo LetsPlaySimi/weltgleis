@@ -177,6 +177,12 @@ public sealed record ScreenPage
 }
 
 /// <summary>A part that is a screen. The page is a variable as well: cab.screen.ID.page, counted from 0.</summary>
+/// <summary>Where a tablet with the timetable may lie. The game brings the tablet itself.</summary>
+/// <param name="At">The middle of its lower edge, in metres from the origin of the cab, in the axes of Blender.</param>
+/// <param name="Lean">How far its upper edge is raised, in degrees. 0 is flat.</param>
+/// <param name="Turn">Degrees anticlockwise, seen from above.</param>
+public sealed record CabTablet(double[] At, double Lean = 0, double Turn = 0);
+
 public sealed record CabScreen
 {
     public required string Part { get; init; }
@@ -208,6 +214,7 @@ public sealed partial record CabDefinition
     public CabGauge[] Gauges { get; init; } = [];
     public CabLamp[] Lamps { get; init; } = [];
     public CabScreen[] Screens { get; init; } = [];
+    public CabTablet? Tablet { get; init; }
     /// <summary>
     /// The texts on the screens in other languages: for each language, such as "de", the text as it is above and what stands there instead.
     /// Which language a train speaks is up to its livery.
@@ -342,6 +349,8 @@ public sealed partial record CabDefinition
         }
         foreach (var lamp in Lamps) Colour(lamp.Part, lamp.Colour);
 
+        Need(Tablet is null || Tablet.At is { Length: 3 } at && at.All(a => Math.Abs(a) <= 50) && Tablet.Lean is >= 0 and <= 90 && Math.Abs(Tablet.Turn) <= 180,
+            "The tablet has an impossible place.");
         Need(Languages.Count <= 50 && Languages.Keys.All(IsLanguage), "Languages have to be called like de or cs.");
         var texts = Elements().Select(e => e is TextElement text ? text.Text : (e as ButtonElement)?.Text).ToHashSet();
         foreach (var (language, words) in Languages)

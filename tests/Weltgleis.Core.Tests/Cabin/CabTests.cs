@@ -246,8 +246,19 @@ public class CabTests
     [InlineData("""{"format":1,"lamps":[{"part":"a","on":"1","colour":"red"}]}""", "colours")]
     [InlineData("""{"format":1,"screens":[{"part":"a","id":"b","size":[9000,1],"pages":{"x":{}}}]}""", "between 16 and")]
     [InlineData("""{"format":1,"screens":[{"part":"a","id":"b","size":[90,90],"pages":{"x":{"elements":[{"type":"dial","at":[0,0],"radius":50,"value":"1","max":1000,"step":0.001}]}}}]}""", "too many lines")]
+    [InlineData("""{"format":1,"tablet":{"at":[0,1]}}""", "tablet")]
+    [InlineData("""{"format":1,"tablet":{"at":[0,-7,2.4],"lean":120}}""", "tablet")]
     public void ImpossibleCabsAreRefused(string json, string problem) =>
         Assert.Contains(problem, string.Join("\n", CabDefinition.FromJson(json, strict: true).Problems()));
+
+    [Fact]
+    public void ACabMaySayWhereATabletLies()
+    {
+        var cab = CabDefinition.FromJson("""{"format":1,"tablet":{"at":[-0.6,-7.9,2.49],"lean":14}}""", strict: true);
+        Assert.Empty(cab.Problems());
+        Assert.Equal((-7.9, 14, 0), (cab.Tablet!.At[1], cab.Tablet.Lean, cab.Tablet.Turn));
+        Assert.Null(CabDefinition.FromJson("""{"format":1}""").Tablet);
+    }
 
     [Fact]
     public void UnknownWordsAreOnlyRefusedByTheCheck()

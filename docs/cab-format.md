@@ -112,6 +112,15 @@ be chosen once the key is turned. A cab without one is ready from the beginning.
 `variables` are for things that the simulation knows nothing about, such as a fan or a reading light. They are called `cab.own.<name>`
 everywhere else and have `min` (0), `max` (1), `start` (0), `unit` and `whole` (true: only whole numbers).
 
+### The tablet
+
+`"tablet": { "at": [-0.62, -7.87, 2.493], "lean": 14 }` says where a tablet with the [timetable](timetable.md) lies. The game brings the tablet
+itself, 25 x 18 cm, so the model has nothing for it. A click on it opens the timetable in large. Without this line there is none.
+
+`at` is the middle of its lower edge on the desk, in metres from the origin of `cab_front`, as Blender shows it. `lean` raises the upper edge, in
+degrees, and `turn` turns it anticlockwise. Put it where the driver can see it, usually in the middle of the desk, and where it hides no gauge, lamp or
+switch. The same place is used in the second cab.
+
 ### Screens
 
 `size` is the size of the picture in pixels, at most 2048. Use the proportions of the part. `on` is a formula, and the screen is dark
