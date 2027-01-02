@@ -144,11 +144,9 @@ write(f"{TO}/compressor.ogg", run * loud, 7)
 write(f"{TO}/compressor-starts.wav", edges(soft_knocks(pump[int(1.84 * RATE):int(4.0 * RATE)], 5), end=0.7) * loud)
 write(f"{TO}/compressor-stops.wav", edges(pump[int(30.5 * RATE):int(35.0 * RATE)], 0.2, 2.5) * loud)
 
-# The wiper of a parked car without its motor, heard from inside. Nothing is taken out, only the knocks at both ends are softer. With pauses
-# between the wipes it is read 13 % slower, for a bigger wiper; without pauses it is as fast as in the recording.
-car = band(load(FROM, "wiper_parked-car"), 90, 6000)
-wipe = lambda at, length, factor, start, end: edges(pitched(soft_knocks(car[int(at * RATE):int((at + length) * RATE)], 8), factor), start, end)
-slow = [wipe(78.92 + 5.26 * i, 1.914, 0.87, 0.08, 0.25) for i in range(6)]
-fast = [wipe(24.93 + 1.815 * i, 1.85, 1, 0.03, 0.05) for i in range(8)]
-write(f"{TO}/wiper-slow.ogg", finish(np.concatenate(slow), 0.03), 7)
-write(f"{TO}/wiper-fast.ogg", finish(np.concatenate(fast), 0.03), 7)
+# The wiper of a car on dry glass. Nothing is taken out, only the knocks at both ends are softer. With pauses between the wipes it is read 13 %
+# slower, for a bigger wiper; without pauses it is as fast as in the recording.
+car = band(load(FROM, "wiper_audi-a4_dry"), 90, 6000)
+wipe = lambda i, factor, start, end: edges(pitched(soft_knocks(car[int((0.52 + 1.42 * i) * RATE):int((1.999 + 1.42 * i) * RATE)], 8), factor), start, end)
+write(f"{TO}/wiper-slow.ogg", finish(np.concatenate([wipe(i, 0.87, 0.08, 0.25) for i in range(6)]), 0.03), 7)
+write(f"{TO}/wiper-fast.ogg", finish(np.concatenate([wipe(i, 1, 0.03, 0.05) for i in range(6)]), 0.03), 7)

@@ -119,9 +119,9 @@ All vehicles share these. "Stand-in" means: a real recording, but of something e
 | Doors open | Stand-in: a Dutch train. Its slide is shortened to 2.5 s. The tone of 2.8 kHz in other recordings of Dutch doors is not in it |
 | Main switch | Stand-in: a breaker of a building on the roof, and a contactor in the cab |
 | Compressor | The one of an Australian tilting train, from beside it: its real start, its even hum and its real stop, where it lets go of its air |
-| Wipers | Stand-in: a parked car without its motor, from inside. With pauses and slow it is read 13 % slower, for a bigger wiper; fast is as recorded |
+| Wipers | Stand-in: a car on dry glass, from inside. With pauses and slow it is read 13 % slower, for a bigger wiper; fast is as recorded |
 
-No noise reduction is used for the wipers: the recording is 17 dB quieter between the wipes. The cabs of locomotives that were found are not, and
+No noise reduction is used for the wipers: the recording is quiet between the wipes. The cabs of locomotives that were found are not, and
 what noise reduction left of them sounded bad.
 
 Outside, both horns are filtered to sound like the two tones of one locomotive. The reference is a class 185 that sounds low at 7.2 s and high at

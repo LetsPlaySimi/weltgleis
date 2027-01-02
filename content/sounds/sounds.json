@@ -64,10 +64,10 @@
       "changes": "cut, mono, above 60 Hz, the jerk lowered, faded out" },
     "compressor-stops.wav": { "author": "Yoyodaman234", "source": "https://freesound.org/people/Yoyodaman234/sounds/349145/", "license": "CC0-1.0",
       "changes": "cut, mono, above 60 Hz, faded out" },
-    "wiper-slow.ogg": { "author": "minimumlabyrinth", "source": "https://freesound.org/people/minimumlabyrinth/sounds/620705/", "license": "CC-BY-4.0",
+    "wiper-slow.ogg": { "author": "Soundholder", "source": "https://freesound.org/people/Soundholder/sounds/425395/", "license": "CC-BY-3.0",
       "changes": "6 single wipes cut out, mono, from 90 Hz to 6 kHz, knocks at the ends lowered, 13 % slower" },
-    "wiper-fast.ogg": { "author": "minimumlabyrinth", "source": "https://freesound.org/people/minimumlabyrinth/sounds/620705/", "license": "CC-BY-4.0",
-      "changes": "8 single wipes cut out, mono, from 90 Hz to 6 kHz, knocks at the ends lowered" }
+    "wiper-fast.ogg": { "author": "Soundholder", "source": "https://freesound.org/people/Soundholder/sounds/425395/", "license": "CC-BY-3.0",
+      "changes": "6 single wipes cut out, mono, from 90 Hz to 6 kHz, knocks at the ends lowered" }
   },
   "layers": [
     // The speeds of the recordings are estimated from the rhythm of the wagons and the tone colour.
@@ -174,10 +174,10 @@
       "volume": [{ "input": "speed", "points": [[0, -12]] }] },
     { "name": "main switch off in the cab", "at": "cab", "once": ["cab-switch-off.wav"], "when": { "input": "mainSwitch", "above": 0.6, "below": 0.4, "falls": true },
       "volume": [{ "input": "speed", "points": [[0, -12]] }] },
-    { "name": "wiper, slow", "at": "cab", "once": ["wiper-slow.ogg"], "each": 2.2, "vary": 0.02, "when": { "input": "wiperSlow", "above": 0.6, "below": 0.4 },
-      "volume": [{ "input": "speed", "points": [[0, -8]] }] },
-    { "name": "wiper, fast", "at": "cab", "once": ["wiper-fast.ogg"], "each": 1.85, "vary": 0.01, "when": { "input": "wiperFast", "above": 0.6, "below": 0.4 },
-      "volume": [{ "input": "speed", "points": [[0, -8]] }] },
+    { "name": "wiper, slow", "at": "cab", "once": ["wiper-slow.ogg"], "each": 1.7, "vary": 0.02, "when": { "input": "wiperSlow", "above": 0.6, "below": 0.4 },
+      "volume": [{ "input": "speed", "points": [[0, -7]] }] },
+    { "name": "wiper, fast", "at": "cab", "once": ["wiper-fast.ogg"], "each": 1.479, "vary": 0.01, "when": { "input": "wiperFast", "above": 0.6, "below": 0.4 },
+      "volume": [{ "input": "speed", "points": [[0, -7]] }] },
     { "name": "rumble", "at": "cab",
       "runs": [{ "file": "cab-rumble.ogg", "shortest": 2, "longest": 5, "fade": 0.6 }],
       "volume": [{ "input": "speed", "points": [[0.2, -60], [1, -28], [2.8, -21], [5.6, -15], [11.1, -10], [22.2, -5], [33.3, -2], [66.7, 3]] }] },
