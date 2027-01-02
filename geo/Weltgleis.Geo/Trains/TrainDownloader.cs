@@ -49,6 +49,17 @@ public sealed class TrainDownloader(TrainStore store, ServiceAddresses addresses
         }
     }
 
+    /// <summary>Brings everything that is on this computer up to date.</summary>
+    /// <returns>The names of the vehicles that are newer now, or null if there is no connection.</returns>
+    public async Task<IReadOnlyList<string>?> UpdateAsync(IProgress<BuildProgress> progress, CancellationToken cancel)
+    {
+        progress.Report(new("Looking for vehicles", 0, 0));
+        if (!await RefreshAsync(cancel)) return null;
+        var outdated = Outdated();
+        if (outdated.Count > 0) await DownloadAsync(outdated, progress, cancel);
+        return outdated.Select(p => p.Vehicle.Name).Distinct().ToList();
+    }
+
     /// <summary>What is on this computer in an older version.</summary>
     public IReadOnlyList<(VehicleEntry Vehicle, LiveryEntry Livery)> Outdated() => store.Index.Vehicles.Where(v => v.IsKnownFormat)
         .SelectMany(v => v.Liveries.Where(l => store.Has(v.Id, l.Id)).Select(l => (v, l))).Where(p => Missing(p.v, p.l).Any()).ToList();

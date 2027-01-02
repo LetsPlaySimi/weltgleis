@@ -118,6 +118,37 @@ public sealed class TrainPackTests : IDisposable
     }
 
     [Fact]
+    public async Task EverythingIsBroughtUpToDateAtOnce()
+    {
+        Vehicle("loco", liveries: ["green", "red"]);
+        Vehicle("coach", "test-coach", "coach", "green");
+        TrainIndex.Build(Source, Output);
+        var server = new Release(Output);
+        var store = new TrainStore(Path.Combine(_folder, "player"), Path.Combine(_folder, "own"));
+        using var downloader = new TrainDownloader(store, new ServiceAddresses(), server);
+        Assert.True(store.IsEmpty);
+        Assert.Empty((await downloader.UpdateAsync(new Silent(), default))!);
+        var loco = store.Index.Vehicles.Single(v => v.Id == "loco");
+        await downloader.DownloadAsync([(loco, loco.Liveries.Single(l => l.Id == "red"))], new Silent(), default);
+        Assert.False(store.IsEmpty);
+        Assert.Empty((await downloader.UpdateAsync(new Silent(), default))!);
+
+        // The locomotive gets its sound, as the class 193 did.
+        Write("loco/sounds.json", Motor);
+        Write("loco/sounds/motor.wav", Sound.SoundFileTests.Wav(new short[1000]));
+        TrainIndex.Build(Source, Output);
+        server.Offline = true;
+        Assert.Null(await downloader.UpdateAsync(new Silent(), default));
+        Assert.Null(Assert.Single(store.Vehicles()).Sounds);
+
+        server.Offline = false;
+        Assert.Equal(["Vehicle loco"], await downloader.UpdateAsync(new Silent(), default));
+        // What the player did not choose does not come along.
+        Assert.Equal("red", Assert.Single(Assert.Single(store.Vehicles()).Liveries).Info.Id);
+        Assert.NotNull(Assert.Single(store.Vehicles()).Sounds);
+    }
+
+    [Fact]
     public async Task DamagedArchivesAreRefused()
     {
         Vehicle("loco", liveries: ["red"]);

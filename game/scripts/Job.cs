@@ -49,6 +49,13 @@ public sealed class Job : IProgress<BuildProgress>
 
     public void Cancel() => _cancel.Cancel();
 
+    /// <summary>Stops when the game ends, so that no file is left half replaced. Does not wait long for work that cannot stop.</summary>
+    public void Finish()
+    {
+        Cancel();
+        _task.Wait(TimeSpan.FromSeconds(3));
+    }
+
     void IProgress<BuildProgress>.Report(BuildProgress value)
     {
         lock (_lock) _progress = value;

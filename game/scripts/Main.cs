@@ -57,7 +57,11 @@ public partial class Main : Node
             if (_library.Contains(route)) _ = Open(route, route, args.Contains("--edit") ? Start(route) : null);
             else ShowMenu($"There is no route {route}.");
         }
-        else ShowMenu("");
+        else
+        {
+            _library.UpdateTrains();
+            ShowMenu("");
+        }
     }
 
     // Static fields would keep them until after the engine has gone.
@@ -65,6 +69,7 @@ public partial class Main : Node
     {
         // First of all: what still reads models holds on to them.
         Background.Finish();
+        _library.TrainUpdate?.Finish();
         _library.Models.Clear();
         Graphics.Forget();
         Design.Forget();
@@ -144,6 +149,7 @@ public partial class Main : Node
         var view = new NetworkView();
         try
         {
+            await FinishUpdate(screen);
             var network = await Task.Run(() => _library.LoadNetwork(id));
             screen.Stops = network.Stops;
             await FetchPacks(network, screen);
@@ -213,6 +219,26 @@ public partial class Main : Node
             screen.Skipped -= cancel.Cancel;
             screen.Say("", canSkip: false);
         }
+    }
+
+    /// <summary>Waits until the vehicles are up to date, because nothing may read them while they are replaced. Then takes the new ones.</summary>
+    private async Task FinishUpdate(LoadingScreen screen)
+    {
+        if (_library.TrainUpdate is { IsRunning: true } update)
+        {
+            screen.Skipped += update.Cancel;
+            while (update.IsRunning)
+            {
+                screen.Say($"Bringing your vehicles up to date: {update.Progress.Stage}", canSkip: true);
+                await NextFrame();
+            }
+            screen.Skipped -= update.Cancel;
+            screen.Say("", canSkip: false);
+        }
+        if (_train is not { } old) return;
+        // The train was put together from what was there before. One may even be gone from the list.
+        var renewed = await Background.Run(() => _library.Find(old.Select(c => c.Planned).ToArray()));
+        _train = new Consist(renewed.Select(c => c.Coupled).ToArray()).Problem is null ? renewed : null;
     }
 
     private sealed class Reporter(Action<BuildProgress> report) : IProgress<BuildProgress>

@@ -112,6 +112,23 @@ public sealed class Library
     /// <summary>Everything that a train can be made of: the downloaded vehicles, and the plain ones that come with the game.</summary>
     public IReadOnlyList<StockVehicle> Stock() => [.. Trains.Vehicles(problem => GD.PushWarning(problem)), .. TestVehicles.Value];
 
+    /// <summary>What brings the vehicles up to date since the game was started. Null if there was nothing to do, or once the player knows how it ended.</summary>
+    public Job? TrainUpdate { get; set; }
+
+    /// <summary>Brings the downloaded vehicles up to date in the background. Without a connection they stay as they are.</summary>
+    public void UpdateTrains()
+    {
+        if (Trains.IsEmpty) return;
+        TrainUpdate = Job.Start(async (progress, cancel) =>
+        {
+            using var downloader = new TrainDownloader(Trains, Addresses);
+            return NewsOf(await downloader.UpdateAsync(progress, cancel) ?? []);
+        });
+    }
+
+    /// <summary>What to tell the player about vehicles that are newer now.</summary>
+    internal static string NewsOf(IReadOnlyList<string> updated) => updated.Count == 0 ? "" : $"Brought up to date: {string.Join(", ", updated)}.";
+
     /// <summary>What the signs of the train say. "--line" and "--destination" replace it for one start.</summary>
     public TrainService Service => new TrainService(Main.Option("--line") ?? Trains.Service.Line, Main.Option("--destination") ?? Trains.Service.Destination).Tidy();
 

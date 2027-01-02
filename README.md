@@ -66,7 +66,7 @@ godot-mono --path game
 ```
 
 "Train Downloads" in the main menu downloads locomotives and coaches, livery by livery, from
-[weltgleis-trains](https://github.com/LetsPlaySimi/weltgleis-trains); "My Fleet" shows what you have. After choosing a route you put your
+[weltgleis-trains](https://github.com/LetsPlaySimi/weltgleis-trains); "My Fleet" shows what you have. When the game starts, it brings these up to date in the background. After choosing a route you put your
 train together on a track: click vehicles or drag them there, turn them around, change their livery. The front is on the left. V changes
 the train while driving. Without any downloads there are a few plain test vehicles. How to bring in your own 3D models is described
 in [docs/train-format.md](docs/train-format.md), and how to make levers, buttons and screens in a cab work in

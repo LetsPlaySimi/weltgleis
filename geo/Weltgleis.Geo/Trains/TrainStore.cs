@@ -114,6 +114,9 @@ public sealed class TrainStore(string folder, string own)
         }
     }
 
+    /// <summary>Whether nothing was downloaded yet.</summary>
+    public bool IsEmpty => Liveries().Count == 0;
+
     public bool Has(string vehicle) => HashOf(vehicle) is not null;
     public bool Has(string vehicle, string livery) => Has(vehicle) && HashOf(VehicleFiles.KeyOf(vehicle, livery)) is not null;
 
