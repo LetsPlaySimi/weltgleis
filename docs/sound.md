@@ -102,7 +102,19 @@ The cab version is the same recording, made duller by as much as the levels in t
 
 ## Numbers
 
-MEASURED
+Measured with a class 193 and five coaches on an RTX 2060, in a debug build. "Level" is the RMS in a film at the usual volume, in dB below full scale.
+
+| | |
+|-|-|
+| Work | 13 loudspeakers take 2.2 % of one processor core; 0 gaps in 150 s, also at 8 frames per second |
+| Frame rate, high graphics, without waiting for the screen | 103 with sound, 102 without, so no difference that can be measured |
+| Files | 6.4 MB for the game, 4.3 MB for the class 193; about 60 MB in memory |
+| Level outside, 18 m from the locomotive | pulling at 8 to 26 km/h -27 to -30, rolling at 56 km/h -35, at 120 km/h -24 |
+| Level in the cab | pulling at 8 to 26 km/h -24 to -28, rolling at 56 km/h -33, at 120 km/h -25 |
+| Loudest sample | -4.9, where the limiter takes the tips off blows at switches |
+
+Rolling gets 9 dB louder when the speed doubles. In the real cab ride, pulling is 7 to 12 dB(A) louder than rolling at 93 km/h; in the game it is 8 and 7 dB(A) louder than rolling at 95 and 120 km/h.
+The blows of a joint in such a film come 0, 90, 280 and 370 ms after the first wheelset. For axles 3.0 m and bogies 9.5 m apart it should be 0, 89, 282 and 371 ms at 121 km/h.
 
 ## What is missing
 

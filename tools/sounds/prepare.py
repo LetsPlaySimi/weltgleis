@@ -48,6 +48,7 @@ rumble = load(FROM, "cab_am66-verviers_belgium", 2)
 rumble = np.stack([noise_bed(cut(rumble[:, c], [(140, 200)]), 28, 260, 0.5) for c in (0, 1)], 1)
 write(f"{TO}/cab-rumble.ogg", finish(rumble), 6)
 coach = load(FROM, "coach_ride-modrice_czech", 2)
+coach = signal.sosfiltfilt(signal.tf2sos(*signal.iirnotch(4550, 30, RATE)), coach, axis=0)  # a faint whistle that comes and goes
 coach = np.stack([noise_bed(cut(coach[:, c], [(185.5, 221.5)]), 250, 8000) for c in (0, 1)], 1)
 write(f"{TO}/cab-air.ogg", finish(coach), 7)
 
