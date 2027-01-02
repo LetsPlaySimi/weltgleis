@@ -5,7 +5,7 @@ import numpy as np
 from scipy import signal
 from scipy.ndimage import gaussian_filter1d
 
-from kit import RATE, band, blows, cut, even, finish, less_ringing, less_noise, load, noise_bed, pitched, write
+from kit import RATE, band, blows, cut, even, finish, harmonics, less_noise, less_ringing, load, noise_bed, pitched, toned, write
 
 FROM, TO = sys.argv[1], sys.argv[2]
 
@@ -92,20 +92,34 @@ def edges(x, start=0.003, end=0.1):
     return x
 
 
-def horn(name, a, b, steady, pitch, to):
-    """From the first sound to where it is let go. Behind its beginning it stays equally loud."""
+def horn(name, a, b, recorded, pitch, to, like=None, less=0):
+    """From the first sound to where it is let go. Behind its beginning it stays equally loud. What lies between the harmonics gets quieter by
+    `less` dB: the train that the horn belongs to."""
     x = band(load(FROM, name), 250, 9000)[int(a * RATE):int(b * RATE)]
     flat = even(x, 0.1)
-    n, m = int(steady * RATE), int(0.1 * RATE)
+    n, m = RATE // 4, RATE // 10
     x = x / np.sqrt((x[n:n + m] ** 2).mean()) * np.sqrt((flat[n:n + m] ** 2).mean())
     u = np.clip((np.arange(len(x)) - n) / m, 0, 1)
-    write(f"{TO}/{to}.wav", finish(edges(pitched(x * (1 - u) + flat * u, pitch), end=0.01), 0.2))
+    x = pitched(x * (1 - u) + flat * u, pitch / recorded)
+    if like:
+        own, level = harmonics(x[int(0.4 * RATE):], pitch, len(like))
+        change = np.clip(np.array(like) - level, -18, 18)
+        raw, clean = toned(x, own, change), toned(x, own, change, less)
+        clean = even(clean, 0.04)
+        clean *= np.sqrt((raw[n:n + m] ** 2).mean() / (clean[n:n + m] ** 2).mean())
+        # Only once the pitch is steady, or the harmonics would be taken for what lies between them.
+        u = np.clip((np.arange(len(x)) / RATE - 0.05) / 0.15, 0, 1)
+        x = raw * (1 - u) + clean * u
+    write(f"{TO}/{to}.wav", finish(edges(x, end=0.01), 0.2))
 
 
-# Brought from 380 and 622 Hz to the 370 and 660 Hz of EN 15153-2.
-horn("horn_train-and-passby_leipzig", 4.98, 7.22, 0.25, 370 / 380, "horn-low")
-horn("horn_class-628", 0.3, 2.33, 0.25, 660 / 622, "horn-high")
-horn("horn_class-628", 4.5, 5.95, 0.25, 660 / 597, "horn-high-cab")  # recorded inside
+# How loud the harmonics of both tones of a class 185 are, in dB of all together, measured with harmonics.py. Nothing of that recording is
+# used (docs/sound.md). Its high tone is 1.690 times the low one.
+LOW = [-8, -1, -14, -27, -20, -26, -25, -25, -26, -40, -29, -36, -36, -38]
+HIGH = [0, -13, -22, -31, -21, -33, -36, -41, -37, -42, -43, -45, -44, -41]
+horn("horn_train-and-passby_leipzig", 5.01, 7.22, 380, 380, "horn-low", LOW, 20)
+horn("horn_class-628", 0.3, 2.33, 622, 380 * 1.690, "horn-high", HIGH, 12)
+horn("horn_class-628", 4.5, 5.95, 597, 380 * 1.690, "horn-high-cab")  # recorded inside
 
 # Doors: the clap is where the door of the game arrives, after 2.5 s when it opens and after 3 s when it closes.
 door = band(load(FROM, "door_open_netherlands"), 80)

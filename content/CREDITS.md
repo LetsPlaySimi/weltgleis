@@ -49,9 +49,9 @@ no manufacturer names and no logos.
 | ../game/assets/sounds/cab-air.ogg | byewokko (radio aporee) | https://archive.org/details/aporee_45997_52265 | CC BY-SA 3.0 | cut, only above 250 Hz, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
 | ../game/assets/sounds/birds.ogg | udo noll (radio aporee) | https://archive.org/details/aporee_44245_50316 | CC BY-SA 3.0 | 7 single phrases cut out, only above 1250 Hz, the noise behind them lowered, tools/sounds/prepare.sh |
 | ../game/assets/sounds/quiet.ogg | udo noll (radio aporee) | https://archive.org/details/aporee_44245_50316 | CC BY-SA 3.0 | cut, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
-| ../game/assets/sounds/horn-low.wav | Garuda1982 | https://freesound.org/people/Garuda1982/sounds/543432/ | CC BY 4.0 | cut, mono, only above 250 Hz, evened out, 3 % lower, tools/sounds/prepare.sh |
-| ../game/assets/sounds/horn-high.wav | MdE | https://commons.wikimedia.org/wiki/File:Makrofon_DB_Baureihe_628.ogg | CC BY-SA 3.0 | cut, mono, only above 250 Hz, evened out, 6 % higher, tools/sounds/prepare.sh |
-| ../game/assets/sounds/horn-high-cab.wav | MdE | https://commons.wikimedia.org/wiki/File:Makrofon_DB_Baureihe_628.ogg | CC BY-SA 3.0 | cut, mono, only above 250 Hz, evened out, 11 % higher, tools/sounds/prepare.sh |
+| ../game/assets/sounds/horn-low.wav | Garuda1982 | https://freesound.org/people/Garuda1982/sounds/543432/ | CC BY 4.0 | cut, mono, tone colour changed, noise between the harmonics lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/horn-high.wav | MdE | https://commons.wikimedia.org/wiki/File:Makrofon_DB_Baureihe_628.ogg | CC BY-SA 3.0 | cut, mono, pitch 3 % higher and tone colour changed, noise between the harmonics lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/horn-high-cab.wav | MdE | https://commons.wikimedia.org/wiki/File:Makrofon_DB_Baureihe_628.ogg | CC BY-SA 3.0 | cut, mono, only above 250 Hz, evened out, 8 % higher, tools/sounds/prepare.sh |
 | ../game/assets/sounds/door-opens.wav | Sandermotions | https://freesound.org/people/Sandermotions/sounds/232443/ | CC0 1.0 | cut and shortened, mono, noise lowered, tools/sounds/prepare.sh |
 | ../game/assets/sounds/door-closes.wav | Möve Zockt - Gaming, Trainspotting und mehr | https://www.youtube.com/watch?v=lXLQejBKc1g | CC BY 3.0 | cut, mono, noise lowered, tools/sounds/prepare.sh |
 | ../game/assets/sounds/main-switch-on.wav | kyles | https://freesound.org/people/kyles/sounds/451933/ | CC0 1.0 | cut, mono, tools/sounds/prepare.sh |

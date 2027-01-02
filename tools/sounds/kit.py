@@ -61,6 +61,26 @@ def pitched(x, factor):
     return signal.resample(np.concatenate([x, np.zeros(RATE)]), int((len(x) + RATE) / factor))[:n]
 
 
+def harmonics(x, pitch, count=14):
+    """How loud each harmonic of a steady tone is, in dB of all of them together, and the exact pitch near the given one."""
+    n = 1 << 18
+    size = np.abs(np.fft.rfft(x * np.hanning(len(x)), n))
+    near = lambda f, width: slice(int(f * (1 - width) * n / RATE), int(f * (1 + width) * n / RATE) + 1)
+    steps = np.arange(pitch * 0.97, pitch * 1.03, 0.1)
+    pitch = steps[np.argmax([sum(np.log(size[int(round(k * f * n / RATE))] + 1e-9) for k in range(1, 9)) for f in steps])]
+    level = np.array([20 * np.log10(size[near(k * pitch, 0.006)].max() + 1e-12) for k in range(1, count + 1)])
+    return pitch, level - 10 * np.log10((10 ** (level / 10)).sum())
+
+
+def toned(x, pitch, change, between=0):
+    """Makes each harmonic louder or quieter by some dB, and what lies between two of them by what lies between, less `between` dB."""
+    n = len(x) + RATE
+    f = np.fft.rfftfreq(n, 1 / RATE)
+    gain = np.interp(f, pitch * np.arange(1, len(change) + 1), change)
+    gain -= between * np.clip((np.abs((f / pitch + 0.5) % 1 - 0.5) * pitch - 8) / 25, 0, 1)
+    return np.fft.irfft(np.fft.rfft(x, n) * 10 ** (gain / 20), n)[:len(x)]
+
+
 def even(x, seconds):
     """Takes slow changes of the loudness out, such as coming nearer. The game sets the loudness."""
     hop = RATE // 100
