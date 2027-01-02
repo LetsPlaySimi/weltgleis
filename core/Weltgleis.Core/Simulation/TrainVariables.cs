@@ -31,6 +31,22 @@ public static class TrainVariables
             v => controls.DirectBrake = v, 0, 1));
         Flag("cab.parking_brake", () => controls.ParkingBrake, v => controls.ParkingBrake = v);
         Flag("cab.sander", () => controls.Sander, v => controls.Sander = v);
+        registry.Add(new Variable("cab.main_switch", VariableKind.Switch, "", () => controls.MainSwitch ? 1 : 0,
+            v => controls.MainSwitch = v != 0, 0, 1, () => train.HasMainSwitch));
+        Flag("cab.compressor", () => controls.Compressor, v => controls.Compressor = v);
+        Flag("cab.horn.low", () => controls.HornLow, v => controls.HornLow = v);
+        Flag("cab.horn.high", () => controls.HornHigh, v => controls.HornHigh = v);
+        registry.Add(new Variable("cab.wiper", VariableKind.Integer, "", () => (int)controls.Wiper,
+            v => controls.Wiper = (WiperMode)(int)v, 0, (int)WiperMode.Fast));
+        Read("cab.wiper.position", "", () => train.Wiper.Position);
+        // A release can always be taken back.
+        bool Stands() => train.HasDoors && Math.Abs(train.Speed) <= TrainSimulation.DoorSpeed;
+        registry.Add(new Variable("cab.doors.release_left", VariableKind.Switch, "", () => controls.ReleaseDoorsLeft ? 1 : 0,
+            v => controls.ReleaseDoorsLeft = v != 0, 0, 1, () => controls.ReleaseDoorsLeft || Stands()));
+        registry.Add(new Variable("cab.doors.release_right", VariableKind.Switch, "", () => controls.ReleaseDoorsRight ? 1 : 0,
+            v => controls.ReleaseDoorsRight = v != 0, 0, 1, () => controls.ReleaseDoorsRight || Stands()));
+        Flag("cab.doors.open", () => controls.OpenDoors, v => controls.OpenDoors = v);
+        Flag("cab.doors.close", () => controls.CloseDoors, v => controls.CloseDoors = v);
         bool IsSlow() => Math.Abs(train.Speed) <= DriverControls.LockSpeed;
         registry.Add(new Variable("cab.reverser", VariableKind.Integer, "", () => controls.Reverser,
             v => controls.Reverser = (int)v, -1, 1, () => IsSlow() && controls.Key == DriverKey.On));
@@ -52,6 +68,11 @@ public static class TrainVariables
         Read("train.traction_force_max", "N", () => train.MaxTractiveForce);
         Read("train.dynamic_brake_force_max", "N", () => train.MaxDynamicBrakeForce);
         Read("train.max_speed_kmh", "km/h", () => SpeedConversion.ToKilometresPerHour(train.MaxSpeed));
+        Read("train.main_reservoir_pressure", "bar", () => train.Air.Pressure);
+        Flag("train.compressor", () => train.Vehicles.Any(v => v.CompressorSpeed > 0));
+        Read("train.doors.left", "", () => train.Vehicles.Max(v => v.DoorsLeft?.Position ?? 0));
+        Read("train.doors.right", "", () => train.Vehicles.Max(v => v.DoorsRight?.Position ?? 0));
+        Flag("train.doors.locked", () => train.DoorsLocked);
         Read("loco.speed_kmh", "km/h", () => Math.Abs(SpeedConversion.ToKilometresPerHour(train.Speed)));
         Read("loco.wheel_speed_kmh", "km/h", () => Math.Abs(SpeedConversion.ToKilometresPerHour(loco.WheelSpeed)));
         Read("loco.traction_force", "N", () => Math.Abs(loco.TractiveForce));

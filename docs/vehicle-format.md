@@ -17,6 +17,7 @@ All values are SI units (kg, m, N, W, m/s).
 | `adhesionUtilisation` | Optional, default 1 |
 | `cabs` | Ends it can be driven from: `none` (usual), `front` for a driving trailer, `both` |
 | `maxSpeed` | Highest speed it may run at. Optional with a `drive`, which has its own |
+| `doors` | Doors for passengers: `openTime`, `closeTime` in s. A downloaded coach without it gets 2.5 and 3 s. Games before this field refuse the file |
 | `drive` | Only for powered vehicles: `maxTractiveForce`, `maxPower`, `maxDynamicBrakeForce`, `maxDynamicBrakePower`, `forceRampRate`, `maxSpeed`, and `needsCatenary` (optional, default true; false for a diesel) |
 
 See `test-locomotive.json` for a complete example and [physics.md](physics.md) for how the values act.

@@ -166,4 +166,4 @@ Czech for another. What has no translation stays in English.
 that do not exist and mistakes in formulas. The game itself leaves out what it does not understand and writes a warning, so that a cab
 made for a newer version still works.
 
-The values are only as many as the simulation has. There is nothing yet for pantographs, main switch, lights, horn, doors and train protection.
+The values are only as many as the simulation has. There is nothing yet for pantographs, lights and train protection.

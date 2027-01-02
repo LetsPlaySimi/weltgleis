@@ -7,7 +7,7 @@ public class VariableTests
 {
     private static (TrainSimulation Train, VariableRegistry Registry) Setup()
     {
-        var train = TestTrains.Train();
+        var train = TestTrains.Passenger(1);
         var registry = new VariableRegistry();
         TrainVariables.Register(registry, train);
         return (train, registry);
