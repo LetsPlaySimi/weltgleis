@@ -11,7 +11,7 @@ namespace Weltgleis.Game;
 /// <summary>
 /// Drives by itself, for films and for checking sounds: --program "SECONDS:VARIABLE=VALUE;..." sets variables of the simulation, such as
 /// "1:cab.combined_lever=1;20:cab.afb.speed_kmh=40". Instead of a variable, "view=cab[,YAW,PITCH,ANGLE]" and "view=chase[,YAW,PITCH,DISTANCE]" move
-/// the camera, and "quit" ends the game. It starts ready to go and says every second how fast the train is.
+/// the camera, "down=1" and "up=1" hold a key of the keyboard, and "quit" ends the game. It starts ready to go and says every second how fast the train is.
 /// </summary>
 internal sealed class DriveProgram
 {
@@ -46,6 +46,11 @@ internal sealed class DriveProgram
             _steps.Dequeue();
             float[] Numbers() => [.. step.Value.Split(',').Skip(1).Select(n => float.Parse(n, CultureInfo.InvariantCulture))];
             if (step.Name == "quit") _cameras.GetTree().Quit();
+            else if (step.Name is "down" or "up")
+            {
+                var key = OS.FindKeycodeFromString(step.Value);
+                Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Pressed = step.Name == "down" });
+            }
             else if (step.Name == "view") _cameras.Look(step.Value.StartsWith("cab", StringComparison.Ordinal), Numbers().ElementAtOrDefault(0), Numbers().ElementAtOrDefault(1), Numbers() is [_, _, var reach, ..] ? reach : null);
             else if (!_registry.TryGet(step.Name, out var variable) || !variable!.TryWrite(double.Parse(step.Value, CultureInfo.InvariantCulture))) GD.PushWarning($"The program cannot set {step.Name}.");
         }

@@ -222,6 +222,7 @@ public partial class Drive : Node3D
 
     /// <summary>For <see cref="TouchTest"/>.</summary>
     internal VariableRegistry Registry => _registry;
+    internal bool HasProtection => _train.Protection is { Controls.Count: > 0 };
     internal Vector2? PlaceOf(string variable, bool press = false) => _trainView.PlaceOf(variable, press);
     internal bool IsInCab => _cameras.InCab;
 

@@ -156,6 +156,15 @@ public partial class TouchTest(string directory) : Node
         await Seconds(1);
         await Save("09-driving");
         SayMemory("while driving");
+        if (drive.HasProtection)
+        {
+            Down(0, DeskPlace("Sifa"));
+            await Seconds(0.2);
+            var held = Value("cab.sifa.pedal");
+            Up(0, DeskPlace("Sifa"));
+            await Seconds(0.2);
+            Check("the button of the Sifa works as long as it is held", held == 1 && Value("cab.sifa.pedal") == 0);
+        }
 
         await Swipe(0, DeskPlace("Power"), DeskPlace("Power") + new Vector2(0, 260), 0.3);
         Check("the lever goes to the electric brake", Value("cab.combined_lever") < -0.5);

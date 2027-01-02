@@ -64,7 +64,8 @@ internal partial class ProtectionPlate : PanelContainer
         if (notice is null) return;
         _style.BgColor = notice.Urgent ? Design.Red : Colors.Transparent;
         var control = notice.Action is { } action ? _protection.Controls.First(c => c.Action == action) : null;
-        var press = control is null ? "" : $"{control.Name}{(TouchMode.IsOn ? "" : $" ({ProtectionKeys.NameOf(control.Action)})")}";
+        var verb = notice.Advice is "" || notice.Advice.EndsWith('.') ? "Press" : "press";
+        var press = control is null ? "" : $"{verb} {control.Name}{(TouchMode.IsOn ? "" : $" ({ProtectionKeys.NameOf(control.Action)})")}.";
         _notice.Text = string.Join(" ", new[] { notice.Text, notice.Advice, press }.Where(t => t.Length > 0));
     }
 
