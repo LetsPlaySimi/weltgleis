@@ -34,10 +34,17 @@ public enum SoundInput
     Tunnel,
     /// <summary>1 by day, 0 by night.</summary>
     Daylight,
+    /// <summary>1 while the train protection calls a sleepy driver.</summary>
+    VigilanceTone,
+    /// <summary>1 while its horn sounds.</summary>
+    ProtectionHorn,
 }
 
-/// <summary>Where a sound comes from. That of the cab is only heard inside, and that of the surroundings from everywhere.</summary>
-public enum SoundPlace { Vehicle, Bogies, Cab, Surroundings }
+/// <summary>
+/// Where a sound comes from. That of the cab is only heard inside, and that of the surroundings from everywhere. Warnings are heard in the
+/// cab, and quieter from outside: whoever drives must not miss them.
+/// </summary>
+public enum SoundPlace { Vehicle, Bogies, Cab, Surroundings, Warnings }
 
 /// <summary>What a wheel can hit: a joint between two rails, the tip of a switch blade, the gap where two rails cross.</summary>
 public enum KnockKind { Joint, Blade, Frog, Crossing }

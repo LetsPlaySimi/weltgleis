@@ -39,7 +39,11 @@
     "birds.ogg": { "author": "udo noll (radio aporee)", "source": "https://archive.org/details/aporee_44245_50316", "license": "CC-BY-SA-3.0",
       "changes": "7 single phrases cut out, only above 1250 Hz, the noise behind them lowered" },
     "quiet.ogg": { "author": "udo noll (radio aporee)", "source": "https://archive.org/details/aporee_44245_50316", "license": "CC-BY-SA-3.0",
-      "changes": "cut, knocks and tones lowered, evened out" }
+      "changes": "cut, knocks and tones lowered, evened out" },
+    "pzb-horn.wav": { "author": "RailroadRides", "source": "https://www.youtube.com/watch?v=l9ZwWYSdO3Q", "license": "CC-BY",
+      "changes": "one tone cut out, mono, low tones removed" },
+    "vigilance-buzzer.wav": { "author": "fotoralf (radio aporee)", "source": "https://archive.org/details/aporee_3531_4823", "license": "CC-BY-SA-3.0",
+      "changes": "four tones cut out and joined, mono, low tones removed, evened out" }
   },
   "layers": [
     // The speeds of the recordings are estimated from the rhythm of the wagons and the tone colour.
@@ -126,6 +130,14 @@
       "runs": [{ "file": "air.ogg", "shortest": 1, "longest": 3, "fade": 0.4 }],
       "volume": [{ "input": "pipeVenting", "points": [[0.02, -60], [0.1, -34], [1, -20], [10, -10]] }] },
 
+    // ---- Warnings of the train protection. A vehicle replaces one with a layer of the same name.
+    // The dead man's buzzer of a Belgian train, in the place of a Sifa.
+    { "name": "vigilance tone", "at": "warnings",
+      "runs": [{ "file": "vigilance-buzzer.wav", "shortest": 0.35, "longest": 0.8, "fade": 0.1 }],
+      "volume": [{ "input": "vigilanceTone", "points": [[0.3, -60], [0.5, -4]] }] },
+    { "name": "protection horn", "at": "warnings",
+      "runs": [{ "file": "pzb-horn.wav", "shortest": 0.5, "longest": 1.1, "fade": 0.15 }],
+      "volume": [{ "input": "protectionHorn", "points": [[0.3, -60], [0.5, -4]] }] },
     // ---- Around the line
     // A nightingale, one phrase now and then.
     { "name": "birds", "at": "surroundings", "once": ["birds.ogg"], "each": 5.5, "every": [7, 40],

@@ -49,6 +49,8 @@ no manufacturer names and no logos.
 | ../game/assets/sounds/cab-air.ogg | byewokko (radio aporee) | https://archive.org/details/aporee_45997_52265 | CC BY-SA 3.0 | cut, only above 250 Hz, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
 | ../game/assets/sounds/birds.ogg | udo noll (radio aporee) | https://archive.org/details/aporee_44245_50316 | CC BY-SA 3.0 | 7 single phrases cut out, only above 1250 Hz, the noise behind them lowered, tools/sounds/prepare.sh |
 | ../game/assets/sounds/quiet.ogg | udo noll (radio aporee) | https://archive.org/details/aporee_44245_50316 | CC BY-SA 3.0 | cut, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/pzb-horn.wav | RailroadRides | https://www.youtube.com/watch?v=l9ZwWYSdO3Q | CC BY | one tone cut out, mono, low tones removed, tools/sounds/prepare.sh |
+| ../game/assets/sounds/vigilance-buzzer.wav | fotoralf (radio aporee) | https://archive.org/details/aporee_3531_4823 | CC BY-SA 3.0 | four tones cut out and joined, mono, low tones removed, evened out, tools/sounds/prepare.sh |
 | ../game/assets/fonts/Barlow*.otf | The Barlow Project Authors (Jeremy Tribby) | https://github.com/jpt/barlow | SIL OFL 1.1, see game/assets/fonts/LICENSE.txt | none |
 | ../game/assets/fonts/FontAwesome7Free-Solid.otf | Fonticons, Inc. | https://fontawesome.com | icons CC BY 4.0, font file SIL OFL 1.1 | none |
 | ../game/assets/menu/background.jpg | Weltgleis contributors | own work, the scene game/scenes/MenuScene.tscn with the vehicles of https://github.com/LetsPlaySimi/weltgleis-trains, see docs/menu-picture.md | CC BY-SA 4.0 | |
