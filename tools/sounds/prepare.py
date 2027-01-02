@@ -5,7 +5,7 @@ import numpy as np
 from scipy import signal
 from scipy.ndimage import gaussian_filter1d
 
-from kit import RATE, band, blows, cut, finish, less_ringing, load, noise_bed, write
+from kit import LEVEL, RATE, band, blows, cut, even, finish, harmonics, less_noise, less_ringing, lines, load, noise_bed, pitched, soft_knocks, toned, write
 
 FROM, TO = sys.argv[1], sys.argv[2]
 
@@ -79,3 +79,74 @@ write(f"{TO}/birds.ogg", finish(np.concatenate(phrases), 0.05), 7)
 parts = [(26.8, 29.4), (39.3, 41.9), (50.9, 53.2), (56.5, 58.9)]
 quiet = np.stack([noise_bed(cut(night[:, c], parts, 0.3), 120, 9000, 0.4) for c in (0, 1)], 1)
 write(f"{TO}/quiet.ogg", finish(quiet), 6)
+
+# ---- Equipment
+
+
+def edges(x, start=0.003, end=0.1):
+    """Fades in and out, in seconds."""
+    x = x.copy()
+    a, b = int(start * RATE), int(end * RATE)
+    x[:a] *= np.linspace(0, 1, a)
+    x[-b:] *= np.linspace(1, 0, b) ** 2
+    return x
+
+
+def horn(name, a, b, recorded, pitch, to, like=None, less=0):
+    """From the first sound to where it is let go. Behind its beginning it stays equally loud. What lies between the harmonics gets quieter by
+    `less` dB: the train that the horn belongs to."""
+    x = band(load(FROM, name), 250, 9000)[int(a * RATE):int(b * RATE)]
+    flat = even(x, 0.1)
+    n, m = RATE // 4, RATE // 10
+    x = x / np.sqrt((x[n:n + m] ** 2).mean()) * np.sqrt((flat[n:n + m] ** 2).mean())
+    u = np.clip((np.arange(len(x)) - n) / m, 0, 1)
+    x = pitched(x * (1 - u) + flat * u, pitch / recorded)
+    if like:
+        own, level = harmonics(x[int(0.4 * RATE):], pitch, len(like))
+        change = np.clip(np.array(like) - level, -18, 18)
+        raw, clean = toned(x, own, change), toned(x, own, change, less)
+        clean = even(clean, 0.04)
+        clean *= np.sqrt((raw[n:n + m] ** 2).mean() / (clean[n:n + m] ** 2).mean())
+        # Only once the pitch is steady, or the harmonics would be taken for what lies between them.
+        u = np.clip((np.arange(len(x)) / RATE - 0.05) / 0.15, 0, 1)
+        x = raw * (1 - u) + clean * u
+    write(f"{TO}/{to}.wav", finish(edges(x, end=0.01), 0.2))
+
+
+# How loud the harmonics of both tones of a class 185 are, in dB of all together, measured with harmonics.py. Nothing of that recording is
+# used (docs/sound.md). Its high tone is 1.690 times the low one.
+LOW = [-8, -1, -14, -27, -20, -26, -25, -25, -26, -40, -29, -36, -36, -38]
+HIGH = [0, -13, -22, -31, -21, -33, -36, -41, -37, -42, -43, -45, -44, -41]
+horn("horn_train-and-passby_leipzig", 5.01, 7.22, 380, 380, "horn-low", LOW, 20)
+horn("horn_class-628", 0.3, 2.33, 622, 380 * 1.690, "horn-high", HIGH, 12)
+horn("horn_class-628", 4.5, 5.95, 597, 380 * 1.690, "horn-high-cab")  # recorded inside
+
+# Doors: the clap is where the door of the game arrives, after 2.5 s when it opens and after 3 s when it closes.
+door = band(load(FROM, "door_open_netherlands"), 80)
+door = cut(less_noise(door, door[int(6.4 * RATE):int(7.6 * RATE)]), [(1.4, 2.35), (3.75, 5.9)])
+write(f"{TO}/door-opens.wav", finish(edges(door, 0.01, 0.2)))
+door = band(load(FROM, "door_mix-3"), 150)
+door = less_noise(door, door[int(59 * RATE):int(60 * RATE)])[int(54.85 * RATE):int(58.6 * RATE)]
+write(f"{TO}/door-closes.wav", finish(edges(door, 0.05, 0.4)))
+
+# Two breakers of buildings, for the one on the roof and the relays in the cab.
+for name, parts in (("switch_breaker-big", [(0.17, 0.75, "main-switch-on"), (1.57, 2.6, "main-switch-off")]),
+                    ("switch_contactor-siemens", [(2.41, 2.8, "cab-switch-on"), (3.42, 3.9, "cab-switch-off")])):
+    x = band(load(FROM, name), 60)
+    for a, b, to in parts:
+        write(f"{TO}/{to}.wav", finish(edges(x[int(a * RATE):int(b * RATE)], end=0.15), 0.06))
+
+# The air compressor of a tilting train from beside it: how it starts, how it runs, and how it stops and lets go of its air. All equally loud.
+pump = band(load(FROM, "air_compressor_tilting-train"), 60, 14000)
+run = lines(pump[int(3.4 * RATE):int(30.6 * RATE)], 14)
+loud = LEVEL / np.sqrt((run ** 2).mean())
+write(f"{TO}/compressor.ogg", run * loud, 7)
+write(f"{TO}/compressor-starts.wav", edges(soft_knocks(pump[int(1.84 * RATE):int(4.0 * RATE)], 5), end=0.7) * loud)
+write(f"{TO}/compressor-stops.wav", edges(pump[int(30.5 * RATE):int(35.0 * RATE)], 0.2, 2.5) * loud)
+
+# The wiper of a car on dry glass. Nothing is taken out, only the knocks at both ends are softer. With pauses between the wipes it is read 13 %
+# slower, for a bigger wiper; without pauses it is as fast as in the recording.
+car = band(load(FROM, "wiper_audi-a4_dry"), 90, 6000)
+wipe = lambda i, factor, start, end: edges(pitched(soft_knocks(car[int((0.52 + 1.42 * i) * RATE):int((1.999 + 1.42 * i) * RATE)], 8), factor), start, end)
+write(f"{TO}/wiper-slow.ogg", finish(np.concatenate([wipe(i, 0.87, 0.08, 0.25) for i in range(6)]), 0.03), 7)
+write(f"{TO}/wiper-fast.ogg", finish(np.concatenate([wipe(i, 1, 0.03, 0.05) for i in range(6)]), 0.03), 7)

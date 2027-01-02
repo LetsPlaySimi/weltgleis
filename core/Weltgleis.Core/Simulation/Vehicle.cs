@@ -30,6 +30,12 @@ public sealed class Vehicle(VehicleDefinition definition, bool turned = false)
     public double WheelSpeed { get; internal set; }
     public bool IsSlipping { get; internal set; }
 
+    /// <summary>The doors on the left and right in the direction of the train, or null without doors for passengers.</summary>
+    public DoorSide? DoorsLeft { get; internal init; }
+    public DoorSide? DoorsRight { get; internal init; }
+    /// <summary>From 0, standing, to 1, at full speed.</summary>
+    public double CompressorSpeed { get; internal set; }
+
     public double FullBrakeForce => BrakeForcePerBrakedKilogram * (Mode switch
     {
         BrakeMode.G => Definition.BrakeWeight.G,

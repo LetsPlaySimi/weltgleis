@@ -16,6 +16,9 @@ internal static class KeyList
         (["R", "F"], "AFB target speed +/- 10 km/h (0 = off)"),
         (["K"], "key: insert, turn, take out (only in neutral)"),
         (["PgUp", "PgDn"], "direction (only at standstill)"),
+        (["I", "O", "U"], "doors left / right: release, close · U (hold) = open all"),
+        (["T", "Shift"], "horn (hold), with Shift the high one"),
+        (["W", "B", "J"], "wipers · main switch · compressor"),
         (["P", "G", "L", "N"], "parking brake · sand · rail condition · next signal"),
         (["M", "C", "H"], "map and destination · camera · these keys"),
         (["V", "Backspace", "Esc"], "change the train · start again · pause"),
@@ -33,6 +36,7 @@ internal static class KeyList
 
         To drive off: turn the key on, choose Forward, release the
         parking brake and the train brake, and give some power.
+        The doors have to be closed and the main switch on.
         The AFB keeps a speed by itself. Signal clears the next
         signal or puts it back to stop.
 

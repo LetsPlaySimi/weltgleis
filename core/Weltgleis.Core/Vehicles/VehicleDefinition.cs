@@ -25,6 +25,13 @@ public sealed record BrakeWeights(double G, double P, double R);
 /// <summary>Two bogies with two axles each. Lengths in metres.</summary>
 public sealed record RunningGear(double BogieSpacing, double AxleSpacing, double WheelDiameter);
 
+/// <summary>How long the passenger doors of a vehicle take, in seconds.</summary>
+public sealed record Doors(double OpenTime, double CloseTime)
+{
+    /// <summary>An electric sliding plug door of a metro: 2.5 and 3 s, each ± 0.5 s. For other vehicles this is an estimate (docs/physics.md).</summary>
+    public static Doors Usual { get; } = new(2.5, 3);
+}
+
 /// <summary>The ends of a vehicle that it can be driven from.</summary>
 public enum Cabs { None, Front, Both }
 
@@ -50,6 +57,8 @@ public sealed record VehicleDefinition
     public Cabs Cabs { get; init; }
     /// <summary>What the vehicle is allowed to run in m/s. Can be left out for vehicles with a drive, which has its own.</summary>
     public double? MaxSpeed { get; init; }
+    /// <summary>The doors for passengers, if it has any.</summary>
+    public Doors? Doors { get; init; }
 
     [JsonIgnore]
     public double? TopSpeed => MaxSpeed ?? Drive?.MaxSpeed;
@@ -76,6 +85,8 @@ public sealed record VehicleDefinition
             throw new JsonException($"{vehicle.Name}: the running gear does not fit the vehicle.");
         if (vehicle.MaxSpeed <= 0 || vehicle.Drive is { MaxSpeed: <= 0 } or { MaxPower: <= 0 } or { MaxTractiveForce: <= 0 })
             throw new JsonException($"{vehicle.Name}: speed, power and tractive force must be positive.");
+        if (vehicle.Doors is { OpenTime: <= 0 } or { CloseTime: <= 0 })
+            throw new JsonException($"{vehicle.Name}: doors take some time.");
         return vehicle;
     }
 }

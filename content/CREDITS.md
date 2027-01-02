@@ -49,6 +49,20 @@ no manufacturer names and no logos.
 | ../game/assets/sounds/cab-air.ogg | byewokko (radio aporee) | https://archive.org/details/aporee_45997_52265 | CC BY-SA 3.0 | cut, only above 250 Hz, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
 | ../game/assets/sounds/birds.ogg | udo noll (radio aporee) | https://archive.org/details/aporee_44245_50316 | CC BY-SA 3.0 | 7 single phrases cut out, only above 1250 Hz, the noise behind them lowered, tools/sounds/prepare.sh |
 | ../game/assets/sounds/quiet.ogg | udo noll (radio aporee) | https://archive.org/details/aporee_44245_50316 | CC BY-SA 3.0 | cut, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/horn-low.wav | Garuda1982 | https://freesound.org/people/Garuda1982/sounds/543432/ | CC BY 4.0 | cut, mono, tone colour changed, noise between the harmonics lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/horn-high.wav | MdE | https://commons.wikimedia.org/wiki/File:Makrofon_DB_Baureihe_628.ogg | CC BY-SA 3.0 | cut, mono, pitch 3 % higher and tone colour changed, noise between the harmonics lowered, evened out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/horn-high-cab.wav | MdE | https://commons.wikimedia.org/wiki/File:Makrofon_DB_Baureihe_628.ogg | CC BY-SA 3.0 | cut, mono, only above 250 Hz, evened out, 8 % higher, tools/sounds/prepare.sh |
+| ../game/assets/sounds/door-opens.wav | Sandermotions | https://freesound.org/people/Sandermotions/sounds/232443/ | CC0 1.0 | cut and shortened, mono, noise lowered, tools/sounds/prepare.sh |
+| ../game/assets/sounds/door-closes.wav | Möve Zockt - Gaming, Trainspotting und mehr | https://www.youtube.com/watch?v=lXLQejBKc1g | CC BY 3.0 | cut, mono, noise lowered, tools/sounds/prepare.sh |
+| ../game/assets/sounds/main-switch-on.wav | kyles | https://freesound.org/people/kyles/sounds/451933/ | CC0 1.0 | cut, mono, tools/sounds/prepare.sh |
+| ../game/assets/sounds/main-switch-off.wav | kyles | https://freesound.org/people/kyles/sounds/451933/ | CC0 1.0 | cut, mono, tools/sounds/prepare.sh |
+| ../game/assets/sounds/cab-switch-on.wav | tt_runscript | https://freesound.org/people/tt_runscript/sounds/807384/ | CC0 1.0 | cut, mono, tools/sounds/prepare.sh |
+| ../game/assets/sounds/cab-switch-off.wav | tt_runscript | https://freesound.org/people/tt_runscript/sounds/807384/ | CC0 1.0 | cut, mono, tools/sounds/prepare.sh |
+| ../game/assets/sounds/compressor.ogg | Yoyodaman234 | https://freesound.org/people/Yoyodaman234/sounds/349145/ | CC0 1.0 | cut, mono, above 60 Hz, single tones lowered, tools/sounds/prepare.sh |
+| ../game/assets/sounds/compressor-starts.wav | Yoyodaman234 | https://freesound.org/people/Yoyodaman234/sounds/349145/ | CC0 1.0 | cut, mono, above 60 Hz, the jerk lowered, faded out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/compressor-stops.wav | Yoyodaman234 | https://freesound.org/people/Yoyodaman234/sounds/349145/ | CC0 1.0 | cut, mono, above 60 Hz, faded out, tools/sounds/prepare.sh |
+| ../game/assets/sounds/wiper-slow.ogg | Soundholder | https://freesound.org/people/Soundholder/sounds/425395/ | CC BY 3.0 | 6 single wipes cut out, mono, from 90 Hz to 6 kHz, knocks at the ends lowered, 13 % slower, tools/sounds/prepare.sh |
+| ../game/assets/sounds/wiper-fast.ogg | Soundholder | https://freesound.org/people/Soundholder/sounds/425395/ | CC BY 3.0 | 6 single wipes cut out, mono, from 90 Hz to 6 kHz, knocks at the ends lowered, tools/sounds/prepare.sh |
 | ../game/assets/fonts/Barlow*.otf | The Barlow Project Authors (Jeremy Tribby) | https://github.com/jpt/barlow | SIL OFL 1.1, see game/assets/fonts/LICENSE.txt | none |
 | ../game/assets/fonts/FontAwesome7Free-Solid.otf | Fonticons, Inc. | https://fontawesome.com | icons CC BY 4.0, font file SIL OFL 1.1 | none |
 | ../game/assets/menu/background.jpg | Weltgleis contributors | own work, the scene game/scenes/MenuScene.tscn with the vehicles of https://github.com/LetsPlaySimi/weltgleis-trains, see docs/menu-picture.md | CC BY-SA 4.0 | |

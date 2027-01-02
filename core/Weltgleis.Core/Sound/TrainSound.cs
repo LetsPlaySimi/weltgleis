@@ -51,13 +51,12 @@ public sealed class TrainSound
     private const int MostShots = 16, MostMotors = 4;
     private static readonly int Inputs = Enum.GetValues<SoundInput>().Length;
 
-    private sealed class Bogie(int vehicle, double behind, double[] axles, LayerPlayer[] layers, string kind)
+    private sealed class Bogie(int vehicle, double behind, double[] axles, LayerPlayer[] layers)
     {
         public readonly int Vehicle = vehicle;
         public readonly double Behind = behind;
         public readonly double[] Axles = axles;       // metres behind the front of the train
         public readonly LayerPlayer[] Layers = layers;
-        public readonly string Kind = kind;
     }
 
     /// <summary>What fills an emitter.</summary>
@@ -75,7 +74,7 @@ public sealed class TrainSound
     private readonly IReadOnlyList<SoundingVehicle> _vehicles;
     private readonly Bogie[] _bogies;
     private readonly Voice[] _near, _far, _motors;
-    private readonly Voice _cab, _around;
+    private readonly Voice _horns, _cab, _around;
     private readonly SoundEmitter[] _emitters;
     private readonly (Layer Layer, LayerPlayer Player)[][] _farLayers;
     private readonly LayerPlayer[][] _farPlayers;
@@ -104,14 +103,19 @@ public sealed class TrainSound
     public TrainSound(SoundSet general, IReadOnlyList<SoundingVehicle> vehicles, int rate, int seed, int near = 8)
     {
         (_vehicles, _rate, _scratch) = (vehicles, rate, new Scratch(rate));
-        LayerPlayer[] Make(SoundPlace place, int vehicle, int salt) => [.. general.Layers.Concat(vehicles[vehicle].Own?.Layers ?? [])
-            .Where(l => l.Source.At == place && l.IsFor(vehicles[vehicle].Kind)).Select((l, i) => new LayerPlayer(l, rate, seed * 7919 + salt * 101 + i))];
+        LayerPlayer[] Make(SoundPlace place, int vehicle, int salt)
+        {
+            // What a vehicle has of its own takes the place of a general sound with the same name.
+            var own = vehicles[vehicle].Own?.Layers ?? [];
+            return [.. general.Layers.Where(l => own.All(o => o.Source.Name != l.Source.Name)).Concat(own)
+                .Where(l => l.Source.At == place && l.IsFor(vehicles[vehicle])).Select((l, i) => new LayerPlayer(l, rate, seed * 7919 + salt * 101 + i))];
+        }
 
         _bogies = [.. vehicles.SelectMany((v, i) => new[] { -1, 1 }.Select(end =>
         {
             var gear = v.Vehicle.Definition.RunningGear;
             var middle = v.Vehicle.Offset + end * gear.BogieSpacing / 2;
-            return new Bogie(i, middle, [middle - gear.AxleSpacing / 2, middle + gear.AxleSpacing / 2], Make(SoundPlace.Bogies, i, 1000 + 2 * i + (end + 1) / 2), v.Kind);
+            return new Bogie(i, middle, [middle - gear.AxleSpacing / 2, middle + gear.AxleSpacing / 2], Make(SoundPlace.Bogies, i, 1000 + 2 * i + (end + 1) / 2));
         }))];
         Voice Voice(SoundPlace place, bool stereo = false) => new(new SoundEmitter(place, MostFrames, stereo), rate);
 
@@ -125,12 +129,14 @@ public sealed class TrainSound
             (voice.Layers, voice.Bogie, voice.Emitter.Behind) = (v.Layers, 2 * v.Index, vehicles[v.Index].Vehicle.Offset);
             return voice;
         })];
+        _horns = Voice(SoundPlace.Front);
+        _horns.Layers = Make(SoundPlace.Front, 0, 5000);
         _cab = Voice(SoundPlace.Cab, stereo: true);
         _cab.Layers = Make(SoundPlace.Cab, 0, 3000);
         _around = Voice(SoundPlace.Surroundings, stereo: true);
         _around.Layers = Make(SoundPlace.Surroundings, 0, 4000);
 
-        _emitters = [.. _near.Concat(_far).Concat(_motors).Append(_cab).Append(_around).Select(v => v.Emitter)];
+        _emitters = [.. _near.Concat(_far).Concat(_motors).Append(_horns).Append(_cab).Append(_around).Select(v => v.Emitter)];
         (_told, _wanted, _values) = (new float[_bogies.Length * Inputs], new float[_bogies.Length * Inputs], new float[_bogies.Length * Inputs]);
         (_pressures, _rises) = (new double[vehicles.Count], new double[vehicles.Count]);
         for (var i = 0; i < _near.Length; i++) Place(_near[i], i);
@@ -165,6 +171,8 @@ public sealed class TrainSound
                 if (step > 0 || isFirst) _pressures[v] = vehicle.CylinderPressure;
                 var drive = vehicle.Definition.Drive;
                 var traction = drive is null ? 0 : Math.Abs(vehicle.TractiveForce) / drive.MaxTractiveForce;
+                bool Moves(int way) => vehicle.DoorsLeft?.Motion == way || vehicle.DoorsRight?.Motion == way;
+                var (opens, closes) = (Moves(1) ? 1 : 0, Moves(-1) ? 1 : 0);
                 var electric = drive is { MaxDynamicBrakeForce: > 0 } ? vehicle.DynamicBrakeForce / drive.MaxDynamicBrakeForce : 0;
                 for (var b = 2 * v; b < 2 * v + 2; b++)
                 {
@@ -179,6 +187,14 @@ public sealed class TrainSound
                     told[(int)SoundInput.BrakeReleasing] = (float)Math.Max(0, -_rises[v]);
                     told[(int)SoundInput.PipeVenting] = v == 0 ? (float)_venting : 0;
                     told[(int)SoundInput.Daylight] = (float)daylight;
+                    told[(int)SoundInput.HornLow] = train.HornLowSounds ? 1 : 0;
+                    told[(int)SoundInput.HornHigh] = train.HornHighSounds ? 1 : 0;
+                    told[(int)SoundInput.MainSwitch] = train.HasMainSwitch && train.Controls.MainSwitch ? 1 : 0;
+                    told[(int)SoundInput.Compressor] = (float)vehicle.CompressorSpeed;
+                    (told[(int)SoundInput.DoorsOpening], told[(int)SoundInput.DoorsClosing]) = (opens, closes);
+                    var wipes = train.Wiper.Phase is > 0 and < 0.5;
+                    told[(int)SoundInput.WiperFast] = wipes && train.Controls.Wiper == WiperMode.Fast ? 1 : 0;
+                    told[(int)SoundInput.WiperSlow] = wipes && train.Controls.Wiper != WiperMode.Fast ? 1 : 0;
                 }
             }
             for (var i = 0; i < Math.Min(LooksPerFrame, _bogies.Length); i++)
@@ -243,7 +259,8 @@ public sealed class TrainSound
         if (!news.Paused && (news.Speed != 0 || Math.Abs(away) is > 0.05 and <= Jump)) _front += (news.Speed + Math.Clamp(away * 2, -most, most)) * step;
 
         var (quick, slow) = ((float)(1 - Math.Exp(-step / Smoothing)), (float)(1 - Math.Exp(-step / CurveSmoothing)));
-        for (var i = 0; i < _values.Length; i++) _values[i] += (_wanted[i] - _values[i]) * (i % Inputs == (int)SoundInput.Curvature ? slow : quick);
+        for (var i = 0; i < _values.Length; i++)
+            _values[i] += (_wanted[i] - _values[i]) * ((SoundInput)(i % Inputs) switch { SoundInput.Curvature => slow, >= SoundInput.HornLow => 1, _ => quick });
 
         var listener = news.Listener;
         var window = WindowFor(listener);
@@ -262,12 +279,8 @@ public sealed class TrainSound
             Ramp(voice, left, default, voice.Gain);
         }
         for (var side = 0; side < _far.Length; side++) PlayFar(side, start, count, listener, news.Speed, before, knocks);
-        foreach (var voice in _motors)
-        {
-            var left = voice.Emitter.Left.AsSpan(start, count);
-            Play(voice, voice.Layers, ValuesOf(voice.Bogie), DopplerOf(voice.Emitter.Behind, listener, news.Speed), left, default);
-            Ramp(voice, left, default, 1);
-        }
+        foreach (var voice in _motors) PlayFixed(voice, start, count, listener, news.Speed);
+        PlayFixed(_horns, start, count, listener, news.Speed);
 
         _inside = Math.Clamp(_inside + (float)((listener.InCab ? step : -step) / CabFade), 0, 1);
         if (_inside > 0 || _cab.Level > 0)
@@ -294,6 +307,14 @@ public sealed class TrainSound
     {
         foreach (var layer in layers) layer.Play(values, 1, doppler, voice.Shots, left, right, _scratch);
         voice.Shots.Add(left, right);
+    }
+
+    /// <summary>An emitter that always stays at the same place of the train.</summary>
+    private void PlayFixed(Voice voice, int start, int count, Listener listener, double speed)
+    {
+        var left = voice.Emitter.Left.AsSpan(start, count);
+        Play(voice, voice.Layers, ValuesOf(voice.Bogie), DopplerOf(voice.Emitter.Behind, listener, speed), left, default);
+        Ramp(voice, left, default, 1);
     }
 
     /// <summary>Brings a block to its loudness, evenly from that of the one before.</summary>
@@ -395,8 +416,8 @@ public sealed class TrainSound
             gain = (float)Math.Sqrt(power * SquareOfDistance(place, listener));
         }
         var values = ValuesOf(voice.Bogie);
-        var (doppler, kind) = (DopplerOf(voice.Emitter.Behind, listener, speed), _bogies[voice.Bogie].Kind);
-        foreach (var (layer, player) in _farLayers[side]) player.Play(values, layer.IsFor(kind) ? 1 : 0, doppler, voice.Shots, left, default, _scratch);
+        var (doppler, vehicle) = (DopplerOf(voice.Emitter.Behind, listener, speed), _vehicles[_bogies[voice.Bogie].Vehicle]);
+        foreach (var (layer, player) in _farLayers[side]) player.Play(values, layer.IsFor(vehicle) ? 1 : 0, doppler, voice.Shots, left, default, _scratch);
         for (var b = from; b < to; b++)
         {
             var share = (float)Math.Sqrt(SquareOfDistance(voice.Emitter.Behind, listener) / SquareOfDistance(_bogies[b].Behind, listener)) / Math.Max(gain, 1e-3f);
