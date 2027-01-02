@@ -14,8 +14,10 @@ using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
 using Weltgleis.Game.Driving;
 using Weltgleis.Game.Sound;
+using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 using Weltgleis.Game.Trains;
+using Weltgleis.Protection.Germany;
 
 namespace Weltgleis.Game;
 
@@ -82,6 +84,10 @@ public partial class Drive : Node3D
         var rules = Library.LoadSignalRules();
         _signals = new Interlocking(_route, rules);
         SignalVariables.Register(_registry, _signals, _train);
+        // Signals are German too. Another country would bring its own module.
+        var protection = new GermanProtection(_train, _signals.Signals, Design.Settings.Protection);
+        _train.Protection = protection;
+        protection.Register(_registry);
         UpdateSignals();
         AddChild(new SignalView(_signals, rules, _graph, _platforms, Library.LoadStationStyles()));
         AddStopBoard(_route);
@@ -117,7 +123,7 @@ public partial class Drive : Node3D
         }
         if (TouchMode.IsOn)
         {
-            var desk = new DrivingDesk(_registry, new DrivingDesk.Actions(
+            var desk = new DrivingDesk(_registry, protection, new DrivingDesk.Actions(
                 Menu: () => _pause.Visible = true,
                 Map: () => _map.Toggle(),
                 Camera: () => _cameras.Toggle(),
@@ -129,12 +135,12 @@ public partial class Drive : Node3D
             AddChild(new Fingers(desk.Take, _trainView.Take, _cameras.Take));
         }
         _hud.AddChild(_map = new MapView(_route, _train, _registry, _signals));
-        _hud.AddChild(_pause = new PauseScreen(_graph.Data.Name, new PauseScreen.Actions(
+        _hud.AddChild(_pause = new PauseScreen(_graph.Data.Name, protection, new PauseScreen.Actions(
             Restart: _actions.Restart,
             ChangeTrain: _actions.ChangeTrain,
             Edit: () => _actions.Edit(_trainView.LeadBody.Transform.TranslatedLocal(new Vector3(14, 12, 30))),
             Leave: _actions.Leave)));
-        AddChild(_controls = new Controls(_registry, _cameras, _hud, new Controls.Actions(
+        AddChild(_controls = new Controls(_registry, _cameras, _hud, new ProtectionKeys(protection, _registry), new Controls.Actions(
             ChangeTrain: _actions.ChangeTrain,
             Restart: _actions.Restart,
             ToggleMap: () => _map.Toggle(),

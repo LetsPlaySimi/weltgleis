@@ -318,7 +318,7 @@ public sealed class Pzb
     public ProtectionNotice? Notice => Braking != PzbBraking.None ? BrakingNotice : !_active ? null
         : _approaches.Exists(a => !a.Acknowledged) ? new("A signal announces a stop or a low speed.", "", ProtectionAction.Acknowledge, true)
         : TooFastWarning ? new($"Too fast: this train may run at most {_top - 5:0} km/h.", "Slow down.", null, true)
-        : Watched is { } limit && _speed > limit - 5 && _speed > Slow ? new($"The PZB allows at most {limit:0} km/h here.", "Slow down.", null, true)
+        : Watched is { } limit && _speed > limit - 3 && _speed > Slow ? new($"The PZB allows at most {limit:0} km/h here.", "Slow down.", null, true)
         : !CanLetGo ? null
         : StartCounts ? new($"Start of the journey: at most {Restricted:0} km/h for the first {StartLength:0} m.", "If the signal allows more:", ProtectionAction.Release)
         : new($"Still at most {Watched:0} km/h because of the last signal.", "If the next one allows more than 30 km/h:", ProtectionAction.Release);

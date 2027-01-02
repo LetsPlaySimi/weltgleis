@@ -7,7 +7,7 @@ using Weltgleis.Game.Driving;
 namespace Weltgleis.Game;
 
 /// <summary>Keyboard and gamepad. Like every input, it operates the train only through the registry.</summary>
-public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, Controls.Actions actions) : Node
+internal partial class Controls(VariableRegistry registry, CameraRig cameras, Hud hud, ProtectionKeys protection, Controls.Actions actions) : Node
 {
     /// <summary>Things outside the train that keys can do.</summary>
     public sealed record Actions(Action ChangeTrain, Action Restart, Action ToggleMap,
@@ -38,6 +38,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
         }
         var direct = (Input.IsKeyPressed(Key.E) ? 1 : 0) - (Input.IsKeyPressed(Key.Q) ? 1 : 0);
         if (direct != 0) Add("cab.direct_brake", direct * LeverRate * delta);
+        protection.Update();
     }
 
     private void TrainBrake(double change)
@@ -50,6 +51,7 @@ public partial class Controls(VariableRegistry registry, CameraRig cameras, Hud 
 
     public override void _UnhandledInput(InputEvent input)
     {
+        protection.Press(input);
         switch (input)
         {
             case InputEventKey { Keycode: Key.S, Echo: false } fill:
