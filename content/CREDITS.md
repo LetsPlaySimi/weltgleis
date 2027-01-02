@@ -43,8 +43,8 @@ no manufacturer names and no logos.
 | ../game/assets/sounds/air.ogg | benba.croak382 (radio aporee) | https://archive.org/details/aporee_72853_85052 | CC BY 3.0 | cut, mono, low tones removed, evened out, tools/sounds/prepare.sh |
 | ../game/assets/sounds/air-release.wav | totalcult | https://freesound.org/people/totalcult/sounds/388568/ | CC0 1.0 | cut, mono, faded out, tools/sounds/prepare.sh |
 | ../game/assets/sounds/hit-joint.wav | WeenyBeany | https://freesound.org/people/WeenyBeany/sounds/769890/ | CC BY 4.0 | 24 single blows cut out, mono, tools/sounds/prepare.sh |
-| ../game/assets/sounds/hit-switch.wav | klankbeeld | https://freesound.org/people/klankbeeld/sounds/174036/ | CC BY 4.0 | 16 single blows cut out, mono, tools/sounds/prepare.sh |
-| ../game/assets/sounds/hit-cab.wav | fotoralf (radio aporee) | https://archive.org/details/aporee_3530_4822 | CC BY-SA 3.0 | 20 single blows cut out, mono, tools/sounds/prepare.sh |
+| ../game/assets/sounds/hit-switch.wav | klankbeeld | https://freesound.org/people/klankbeeld/sounds/174036/ | CC BY 4.0 | 16 single blows cut out, mono, ringing tones lowered, tools/sounds/prepare.sh |
+| ../game/assets/sounds/hit-cab.wav | fotoralf (radio aporee) | https://archive.org/details/aporee_3530_4822 | CC BY-SA 3.0 | 20 single blows cut out, mono, ringing tones lowered, tools/sounds/prepare.sh |
 | ../game/assets/sounds/cab-rumble.ogg | fotoralf (radio aporee) | https://archive.org/details/aporee_3531_4823 | CC BY-SA 3.0 | cut, only below 260 Hz, evened out, tools/sounds/prepare.sh |
 | ../game/assets/sounds/cab-air.ogg | byewokko (radio aporee) | https://archive.org/details/aporee_45997_52265 | CC BY-SA 3.0 | cut, only above 250 Hz, knocks and tones lowered, evened out, tools/sounds/prepare.sh |
 | ../game/assets/sounds/birds.ogg | udo noll (radio aporee) | https://archive.org/details/aporee_44245_50316 | CC BY-SA 3.0 | 7 single phrases cut out, only above 1250 Hz, the noise behind them lowered, tools/sounds/prepare.sh |

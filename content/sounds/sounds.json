@@ -29,9 +29,9 @@
     "hit-joint.wav": { "author": "WeenyBeany", "source": "https://freesound.org/people/WeenyBeany/sounds/769890/", "license": "CC-BY-4.0",
       "changes": "24 single blows cut out, mono" },
     "hit-switch.wav": { "author": "klankbeeld", "source": "https://freesound.org/people/klankbeeld/sounds/174036/", "license": "CC-BY-4.0",
-      "changes": "16 single blows cut out, mono" },
+      "changes": "16 single blows cut out, mono, ringing tones lowered" },
     "hit-cab.wav": { "author": "fotoralf (radio aporee)", "source": "https://archive.org/details/aporee_3530_4822", "license": "CC-BY-SA-3.0",
-      "changes": "20 single blows cut out, mono" },
+      "changes": "20 single blows cut out, mono, ringing tones lowered" },
     "cab-rumble.ogg": { "author": "fotoralf (radio aporee)", "source": "https://archive.org/details/aporee_3531_4823", "license": "CC-BY-SA-3.0",
       "changes": "cut, only below 260 Hz, evened out" },
     "cab-air.ogg": { "author": "byewokko (radio aporee)", "source": "https://archive.org/details/aporee_45997_52265", "license": "CC-BY-SA-3.0",
@@ -117,7 +117,7 @@
     { "name": "air and wheels", "at": "cab",
       "runs": [{ "file": "cab-air.ogg", "shortest": 1.5, "longest": 4, "fade": 0.6 }],
       "volume": [
-        { "input": "speed", "points": [[1, -60], [5.6, -32], [11.1, -23], [22.2, -14], [33.3, -8], [44.4, -4], [66.7, 1]] },
+        { "input": "speed", "points": [[1, -60], [5.6, -36], [11.1, -27], [22.2, -18], [33.3, -12], [44.4, -8], [66.7, -3]] },
         { "input": "tunnel", "points": [[0, 0], [1, 4]] }
       ] },
     { "name": "joints in the cab", "at": "cab", "hits": ["hit-cab.wav"], "each": 0.35, "on": ["joint", "frog", "crossing"],

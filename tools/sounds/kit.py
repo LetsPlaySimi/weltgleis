@@ -93,6 +93,22 @@ def lines(x, most=6.0):
     return signal.istft(z * gain[:, None], RATE, nperseg=4096, noverlap=3072)[1][:len(x)]
 
 
+def less_ringing(x, most=5.0):
+    """Lowers the tones of one particular rail, which would otherwise be heard at every switch of the world."""
+    for _ in range(12):
+        f, power = signal.welch(x, RATE, nperseg=4096)
+        level = 10 * np.log10(power + 1e-15)
+        over = (level - median_filter(level, 61)) * ((f > 200) & (f < 9000))
+        at = over.argmax()
+        if over[at] <= most:
+            break
+        # A bell filter, https://www.w3.org/TR/audio-eq-cookbook/
+        gain, w = 10 ** ((most - 1 - over[at]) / 40), 2 * np.pi * f[at] / RATE
+        alpha = np.sin(w) / (2 * f[at] / max(90, f[at] * 0.035))
+        x = signal.lfilter([1 + alpha * gain, -2 * np.cos(w), 1 - alpha * gain], [1 + alpha / gain, -2 * np.cos(w), 1 - alpha / gain], x)
+    return x
+
+
 def noise_bed(x, low, high, seconds=0.25):
     """A noise that stays the same from beginning to end, for rolling, air and the like."""
     x = band(x, low, high)
@@ -108,7 +124,7 @@ def finish(x, level=LEVEL, peak=0.89):
     return x / over if over > 1 else x
 
 
-def blows(x, search, after, length, count, low=400, high=9000, loud=8, quiet=None, tail=0.06, seed=3):
+def blows(x, search, after, length, count, low=400, high=9000, loud=8, quiet=None, tail=0.06, tone=None):
     """Single blows of wheels with quiet time behind them, each of them `length` seconds long, one after the other."""
     y = signal.sosfiltfilt(signal.butter(4, [low, high], "band", fs=RATE, output="sos"), x)
     hop = RATE // 500
@@ -124,6 +140,10 @@ def blows(x, search, after, length, count, low=400, high=9000, loud=8, quiet=Non
         s = x[a:a + n].copy()
         if len(s) < n:
             continue
+        if tone:  # a motor or a horn sounds in it
+            level = 10 * np.log10(np.abs(np.fft.rfft(s * np.hanning(n))) ** 2 + 1e-12)[int(200 * length):int(4000 * length)]
+            if np.percentile(level - median_filter(level, 61), 99) > tone:
+                continue
         s[:144] *= np.linspace(0, 1, 144)
         s *= np.exp(-np.maximum(0, np.arange(n) / RATE - 0.06) / tail)
         s[-960:] *= np.linspace(1, 0, 960)

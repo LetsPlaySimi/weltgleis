@@ -5,7 +5,7 @@ import numpy as np
 from scipy import signal
 from scipy.ndimage import gaussian_filter1d
 
-from kit import RATE, band, blows, cut, finish, load, noise_bed, write
+from kit import RATE, band, blows, cut, finish, less_ringing, load, noise_bed, write
 
 FROM, TO = sys.argv[1], sys.argv[2]
 
@@ -39,9 +39,9 @@ write(f"{TO}/air-release.wav", finish(air))
 joint = band(load(FROM, "track_joint-freight-90kmh_australia"), 90)
 write(f"{TO}/hit-joint.wav", finish(blows(joint, [(7.5, 24)], 0.19, 0.3, 24), 0.08))
 switch = band(load(FROM, "track_junction_netherlands"), 90)
-write(f"{TO}/hit-switch.wav", finish(blows(switch, [(3.5, 22)], 0.13, 0.3, 16), 0.08))
+write(f"{TO}/hit-switch.wav", finish(less_ringing(blows(switch, [(3.5, 22)], 0.13, 0.3, 16)), 0.08))
 inside = band(load(FROM, "cab_am62-mons-nimy_belgium"), 40)
-write(f"{TO}/hit-cab.wav", finish(blows(inside, [(20, 176)], 0.2, 0.35, 20, 60, 1500, 7, tail=0.09), 0.08))
+write(f"{TO}/hit-cab.wav", finish(less_ringing(blows(inside, [(20, 176)], 0.2, 0.35, 20, 60, 1500, 7, tail=0.09, tone=10)), 0.08))
 
 # Inside: real rumble from a cab, and the air and the wheels as they are heard in a coach.
 rumble = load(FROM, "cab_am66-verviers_belgium", 2)
