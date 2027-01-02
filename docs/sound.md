@@ -61,7 +61,7 @@ And these as needed:
 
 | | |
 |-|-|
-| `at` | `bogies`, `vehicle` and `front`, which is that of the train (one channel), `cab` and `surroundings` (two channels are possible) |
+| `at` | `bogies`, `vehicle` and `front`, which is that of the train (one channel), `cab`, `warnings` and `surroundings` (two channels are possible) |
 | `volume` | Curves from an input to dB. Several are added. -60 is silent. |
 | `pitch` | A curve to Hz for recordings with a track, otherwise to a factor |
 | `each` | Length of one blow in seconds, when a file has many of them one after the other |
@@ -70,7 +70,7 @@ And these as needed:
 | `share` | The share of bogies that have the sound, such as 0.35 of them squealing |
 
 Inputs: `speed` and `wheelSpeed` (m/s), `traction`, `electricBrake` and `effort`, the larger of both (share of the highest force), `cylinderPressure`
-(bar), `brakeApplying`, `brakeReleasing` and `pipeVenting` (bar/s), `curvature` (1/m), `bridge`, `tunnel` and `daylight` (0 to 1).
+(bar), `brakeApplying`, `brakeReleasing` and `pipeVenting` (bar/s), `curvature` (1/m), `bridge`, `tunnel` and `daylight` (0 to 1), `vigilanceTone` and `protectionHorn` (0 or 1).
 For the equipment: `hornLow`, `hornHigh`, `mainSwitch`, `doorsOpening`, `doorsClosing` (0 or 1), `compressor` (its speed, 0 to 1), `wiperSlow` and
 `wiperFast` (1 on the way out, 0 on the way back).
 
@@ -88,6 +88,7 @@ and `low horn in the cab`.
 All files here were made with
 
     tools/sounds/prepare.sh RECORDINGS game
+    tools/sounds/prepare.sh RECORDINGS protection
     tools/sounds/prepare.sh RECORDINGS class-193 ../weltgleis-trains/vehicles/class-193
 
 where `RECORDINGS` is a folder with the originals.
@@ -143,6 +144,18 @@ at once. The high tone in the cab is not filtered, as there is no reference from
 How often a wiper moves is from two cab rides of that channel: every 7.65 s with pauses, each 2.5 s long (Moers), and without pauses every
 1.79 s (<https://www.youtube.com/watch?v=gf07x0HCfLs>, Wunstorf to Lehrte).
 
+## Sifa and PZB
+
+`warnings` is the place for tones that the driver must not miss. They go past the train and the cab straight to the volume "Messages", and are
+8 dB quieter from outside. Their names are `vigilance tone` and `protection horn`.
+
+| | |
+|-|-|
+| PZB horn | The real one, 349 Hz, from a cab ride with a Talent. It sounds there after distant signals at caution, as often as the rules say |
+| Sifa | **Stand-in**: the buzzer of the dead man's device in a Belgian AM66, 430 Hz. No free recording of a German one was found |
+
+Neither was changed in pitch. They were chosen by measuring, and then listened to.
+
 ## Numbers
 
 Measured with a class 193 and five coaches on an RTX 2060, in a debug build. "Level" is the RMS in a film at the usual volume, in dB below full scale.
@@ -155,7 +168,7 @@ Measured with a class 193 and five coaches on an RTX 2060, in a debug build. "Le
 | Level outside, 18 m from the locomotive | pulling at 8 to 26 km/h -27 to -30, rolling at 56 km/h -35, at 120 km/h -24 |
 | Level in the cab | pulling at 8 to 26 km/h -24 to -28, rolling at 56 km/h -33, at 120 km/h -25 |
 | Horn, low / high | -19 / -20 outside, 14 m from the locomotive, -22 / -21 in the cab. Strongest tones 762 Hz, the second of 380 Hz, and 642 Hz |
-| Doors, wiper | -28 when doors close, 20 m from the locomotive; -40 for the slow and -38 for the fast wiper in the cab, where it is otherwise -60 |
+| Doors, wiper | -28 when doors close, 20 m from the locomotive; -45 for the slow and -42 for the fast wiper in the cab, where it is otherwise -60 |
 | Compressor | -32 outside, 14 m from the locomotive |
 | Loudest sample | -4.9, where the limiter takes the tips off blows at switches |
 
@@ -165,5 +178,5 @@ The blows of a joint in such a film come 0, 90, 280 and 370 ms after the first w
 ## What is missing
 
 Motors above 45 km/h, fans and the hum at a standstill, the motors of all other locomotives, diesel engines, a
-real main switch of a locomotive, a wiper of a locomotive without noise, a low horn from the inside, and the tones of Sifa and PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
+real main switch of a locomotive, a wiper of a locomotive without noise, a low horn from the inside, a German Sifa, and the spoken words and the rattle of some PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
 all sound a little like steel, because the map does not say which are.

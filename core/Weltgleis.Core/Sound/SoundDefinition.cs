@@ -34,6 +34,10 @@ public enum SoundInput
     Tunnel,
     /// <summary>1 by day, 0 by night.</summary>
     Daylight,
+    /// <summary>1 while the train protection calls a sleepy driver.</summary>
+    VigilanceTone,
+    /// <summary>1 while its horn sounds.</summary>
+    ProtectionHorn,
     /// <summary>1 while the horn is held and has air.</summary>
     HornLow,
     HornHigh,
@@ -51,8 +55,9 @@ public enum SoundInput
 
 /// <summary>
 /// Where a sound comes from. The front is that of the train. That of the cab is only heard inside, and that of the surroundings from everywhere.
+/// Warnings are heard in the cab, and quieter from outside: whoever drives must not miss them.
 /// </summary>
-public enum SoundPlace { Vehicle, Bogies, Cab, Surroundings, Front }
+public enum SoundPlace { Vehicle, Bogies, Cab, Surroundings, Front, Warnings }
 
 /// <summary>What a wheel can hit: a joint between two rails, the tip of a switch blade, the gap where two rails cross.</summary>
 public enum KnockKind { Joint, Blade, Frog, Crossing }

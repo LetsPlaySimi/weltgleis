@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using Weltgleis.Core.Protection;
 using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 
@@ -11,12 +12,13 @@ internal partial class PauseScreen : ColorRect
     public sealed record Actions(Action Restart, Action ChangeTrain, Action Edit, Action Leave);
 
     private readonly string _route;
+    private readonly ITrainProtection _protection;
     private readonly Actions _actions;
     private readonly Label _address = new() { HorizontalAlignment = HorizontalAlignment.Right, SizeFlagsHorizontal = SizeFlags.ExpandFill, ThemeTypeVariation = DesignTheme.Strong };
 
-    public PauseScreen(string route, Actions actions)
+    public PauseScreen(string route, ITrainProtection protection, Actions actions)
     {
-        (_route, _actions) = (route, actions);
+        (_route, _protection, _actions) = (route, protection, actions);
         (Color, Visible) = (new Color(0, 0, 0, 0.65f), false);
     }
 
@@ -80,7 +82,7 @@ internal partial class PauseScreen : ColorRect
         // ---- How to drive
         var help = new PanelContainer { ThemeTypeVariation = DesignTheme.Card, SizeFlagsVertical = SizeFlags.ShrinkBegin, CustomMinimumSize = new Vector2(860, 0) };
         row.AddChild(help);
-        var list = KeyList.Make();
+        var list = KeyList.Make(_protection);
         help.AddChild(list);
         var rule = new HSeparator();
         rule.AddThemeConstantOverride("separation", 24);

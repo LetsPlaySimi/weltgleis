@@ -1,6 +1,8 @@
 using Weltgleis.Core.Network;
+using Weltgleis.Core.Protection;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Sound;
+using Weltgleis.Core.Variables;
 using Weltgleis.Core.Vehicles;
 
 namespace Weltgleis.Core.Tests.Sound;
@@ -146,8 +148,8 @@ public class TrainSoundTests
         train.SetSpeed(30);
         var layer = new SoundLayer { Name = "rolling", At = SoundPlace.Bogies, Runs = [new() { File = "a.wav" }], Volume = [new() { Input = SoundInput.Speed, Points = [[0, -60], [30, 0]] }] };
         var sound = Sound(train, Set(layer, Noise(10)), near: 6);
-        // Six bogies, one for all ahead of them and one for all behind, the front of the train, the cab and the surroundings.
-        Assert.Equal(11, sound.Emitters.Count);
+        // Six bogies, one for all ahead of them and one for all behind, the front of the train, the cab, the warnings and the surroundings.
+        Assert.Equal(12, sound.Emitters.Count);
         sound.SetKnocks([.. Enumerable.Range(0, 200).Select(i => new Knock(i * 20, KnockKind.Joint))]);
         Run(sound, train, Straight, 2, [0.016], _ => new(200, 10, true, false));
         // The near ones are around the listener, and the others where the most of their sound comes from.
@@ -227,6 +229,49 @@ public class TrainSoundTests
         Assert.Equal(0, Level(1, 2));
         Assert.InRange(Level(2.4, 4), 0.1, 0.2);
         Assert.Equal(0, Level(4.4, 6));
+    }
+
+    /// <summary>A system that sounds its horn whenever the test says so.</summary>
+    private sealed class Warning : ITrainProtection
+    {
+        public IReadOnlyList<ProtectionLamp> Lamps => [];
+        public IReadOnlyList<ProtectionControl> Controls => [];
+        public bool Brakes => false;
+        public double? SupervisedSpeed => null;
+        public ProtectionNotice? Notice => null;
+        public bool VigilanceTone => false;
+        public bool Horn { get; set; }
+        public void Register(VariableRegistry registry) { }
+        public void Step(double seconds, double from) { }
+    }
+
+    [Fact]
+    public void AWarningIsHeardInTheCabAndQuieterFromOutside()
+    {
+        var warning = new Warning();
+        var train = TestTrains.Train(Straight);
+        train.Protection = warning;
+        var layer = new SoundLayer { Name = "horn", At = SoundPlace.Warnings, Runs = [new() { File = "a.wav" }], Volume = [new() { Input = SoundInput.ProtectionHorn, Points = [[0.3, -60], [0.5, 0]] }] };
+        var sound = Sound(train, Set(layer, Noise(10)));
+        var heard = Run(sound, train, Straight, 6, [0.016], t =>
+        {
+            warning.Horn = t is > 1 and < 5;
+            return new(3, 1, true, InCab: t < 3);
+        })[sound.Emitters.ToList().FindIndex(e => e.Place == SoundPlace.Warnings)];
+        double Level(double from, double to) => Math.Sqrt(heard.Skip((int)(from * Rate)).Take((int)((to - from) * Rate)).Average(x => (double)x * x));
+        Assert.Equal(0, Level(0, 1));
+        Assert.InRange(Level(1.15, 3), 0.1, 0.2); // it has to be there at once
+        Assert.InRange(20 * Math.Log10(Level(3.5, 5) / Level(1.15, 3)), -9, -7);
+        Assert.InRange(Level(5.9, 6) / Level(3.5, 5), 0, 0.01);
+    }
+
+    [Fact]
+    public void AVehicleReplacesAWarningWithItsOwn()
+    {
+        var train = TestTrains.Train(Straight);
+        static SoundLayer Layer(string name) => new() { Name = name, At = SoundPlace.Warnings, Runs = [new() { File = "a.wav" }] };
+        static int Players(TrainSimulation train, string own) => new TrainSound(Set(Layer("horn"), Noise(10)), [new(train.Leader, "locomotive", Set(Layer(own), Noise(10)))], Rate, 7).Warnings;
+        Assert.Equal((1, 2), (Players(train, "horn"), Players(train, "another")));
     }
 
     // ---- Horn, doors, switches

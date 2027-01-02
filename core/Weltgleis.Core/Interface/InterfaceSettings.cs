@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Weltgleis.Core.Protection;
 
 namespace Weltgleis.Core.Interface;
 
@@ -9,6 +10,8 @@ public enum Appearance { Light, Dark }
 public sealed record InterfaceSettings
 {
     public Appearance Appearance { get; init; }
+    /// <summary>What watches the driver, from the next drive on.</summary>
+    public ProtectionLevel Protection { get; init; }
     /// <summary>The route of the last drive, which the menu offers to go on with. Empty before the first one.</summary>
     public string LastRoute { get; init; } = "";
 
@@ -17,7 +20,7 @@ public sealed record InterfaceSettings
         TypeInfoResolver = CoreJson.Default,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true,
-        Converters = { CoreJson.Named<Appearance>() },
+        Converters = { CoreJson.Named<Appearance>(), CoreJson.Named<ProtectionLevel>() },
     };
 
     public string ToJson() => JsonSerializer.Serialize(this, Options.Of<InterfaceSettings>());

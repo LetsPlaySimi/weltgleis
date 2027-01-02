@@ -47,6 +47,7 @@ public sealed class TrainSound
     private const double CurveSmoothing = 0.7;  // s, because the points of the map are 5 m apart
     private const double RateSmoothing = 0.15;  // s, for how fast a pressure changes
     private const double PauseFade = 0.15, StartFade = 0.8, CabFade = 0.25, HandOver = 0.08, Hush = 0.25; // s
+    private const float WarningsOutside = 0.4f; // 8 dB less than in the cab (estimate)
     private const int LooksPerFrame = 6;        // bogies whose piece of track is looked at again in one frame
     private const int MostShots = 16, MostMotors = 4;
     private static readonly int Inputs = Enum.GetValues<SoundInput>().Length;
@@ -74,7 +75,7 @@ public sealed class TrainSound
     private readonly IReadOnlyList<SoundingVehicle> _vehicles;
     private readonly Bogie[] _bogies;
     private readonly Voice[] _near, _far, _motors;
-    private readonly Voice _horns, _cab, _around;
+    private readonly Voice _horns, _cab, _around, _warnings;
     private readonly SoundEmitter[] _emitters;
     private readonly (Layer Layer, LayerPlayer Player)[][] _farLayers;
     private readonly LayerPlayer[][] _farPlayers;
@@ -135,14 +136,18 @@ public sealed class TrainSound
         _cab.Layers = Make(SoundPlace.Cab, 0, 3000);
         _around = Voice(SoundPlace.Surroundings, stereo: true);
         _around.Layers = Make(SoundPlace.Surroundings, 0, 4000);
+        _warnings = Voice(SoundPlace.Warnings);
+        _warnings.Layers = Make(SoundPlace.Warnings, 0, 6000);
 
-        _emitters = [.. _near.Concat(_far).Concat(_motors).Append(_horns).Append(_cab).Append(_around).Select(v => v.Emitter)];
+        _emitters = [.. _near.Concat(_far).Concat(_motors).Append(_horns).Append(_cab).Append(_warnings).Append(_around).Select(v => v.Emitter)];
         (_told, _wanted, _values) = (new float[_bogies.Length * Inputs], new float[_bogies.Length * Inputs], new float[_bogies.Length * Inputs]);
         (_pressures, _rises) = (new double[vehicles.Count], new double[vehicles.Count]);
         for (var i = 0; i < _near.Length; i++) Place(_near[i], i);
     }
 
     public IReadOnlyList<SoundEmitter> Emitters => _emitters;
+    /// <summary>How many warnings there can be. For tests.</summary>
+    internal int Warnings => _warnings.Layers.Length;
 
     /// <summary>Where the wheels hit something, sorted by distance.</summary>
     public void SetKnocks(Knock[] knocks) => Volatile.Write(ref _knocks, knocks);
@@ -187,6 +192,8 @@ public sealed class TrainSound
                     told[(int)SoundInput.BrakeReleasing] = (float)Math.Max(0, -_rises[v]);
                     told[(int)SoundInput.PipeVenting] = v == 0 ? (float)_venting : 0;
                     told[(int)SoundInput.Daylight] = (float)daylight;
+                    told[(int)SoundInput.VigilanceTone] = train.Protection?.VigilanceTone == true ? 1 : 0;
+                    told[(int)SoundInput.ProtectionHorn] = train.Protection?.Horn == true ? 1 : 0;
                     told[(int)SoundInput.HornLow] = train.HornLowSounds ? 1 : 0;
                     told[(int)SoundInput.HornHigh] = train.HornHighSounds ? 1 : 0;
                     told[(int)SoundInput.MainSwitch] = train.HasMainSwitch && train.Controls.MainSwitch ? 1 : 0;
@@ -299,6 +306,10 @@ public sealed class TrainSound
         var aroundRight = _around.Emitter.Right.AsSpan(start, count);
         Play(_around, _around.Layers, ValuesOf(0), 1, aroundLeft, aroundRight);
         Ramp(_around, aroundLeft, aroundRight, 1);
+
+        var warning = _warnings.Emitter.Left.AsSpan(start, count);
+        Play(_warnings, _warnings.Layers, ValuesOf(0), 1, warning, default);
+        Ramp(_warnings, warning, default, float.Lerp(WarningsOutside, 1, _inside));
     }
 
     private ReadOnlySpan<float> ValuesOf(int bogie) => _values.AsSpan(bogie * Inputs, Inputs);

@@ -78,9 +78,9 @@ internal sealed partial class SoundView : Node3D
         foreach (var emitter in sound.Emitters)
         {
             var stream = new AudioStreamGenerator { MixRate = _rate, BufferLength = 2 * Ahead };
-            if (emitter.Place is SoundPlace.Cab or SoundPlace.Surroundings)
+            if (emitter.Place is SoundPlace.Cab or SoundPlace.Surroundings or SoundPlace.Warnings)
             {
-                var player = new AudioStreamPlayer { Stream = stream, Bus = emitter.Place == SoundPlace.Cab ? Volumes.Inside : Volumes.Surroundings };
+                var player = new AudioStreamPlayer { Stream = stream, Bus = emitter.Place switch { SoundPlace.Cab => Volumes.Inside, SoundPlace.Warnings => Volumes.Interface, _ => Volumes.Surroundings } };
                 AddChild(player);
                 if (emitter.Place == SoundPlace.Surroundings) _around = player;
                 player.Play();

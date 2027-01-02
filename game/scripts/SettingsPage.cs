@@ -4,8 +4,10 @@ using System.Linq;
 using Godot;
 using Weltgleis.Core.Interface;
 using Weltgleis.Core.Looks;
+using Weltgleis.Core.Protection;
 using Weltgleis.Game.Sound;
 using Weltgleis.Game.Style;
+using Weltgleis.Game.Touch;
 
 namespace Weltgleis.Game;
 
@@ -43,6 +45,7 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         room.AddChild(all);
         list.AddChild(room);
 
+        AddDriving(all);
         AddSound(all);
         all.AddChild(new Label { Text = "Graphics", ThemeTypeVariation = DesignTheme.Heading });
         _level.Chosen += i => Change(_ => GraphicsSettings.Of((GraphicsPreset)i) with { VSync = Graphics.Current.VSync, Realism = Graphics.Current.Realism });
@@ -116,6 +119,34 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
             "Neutral leaves the picture as it is. Costs nothing that can be measured.");
     }
 
+    private void AddDriving(VBoxContainer all)
+    {
+        all.AddChild(new Label { Text = "Driving", ThemeTypeVariation = DesignTheme.Heading });
+        var rows = Group(Side(all), "");
+        var about = Note("");
+        void Show() => about.Text = Describe(Design.Settings.Protection);
+        var levels = Enum.GetValues<ProtectionLevel>();
+        Row(rows, LineOf("Train protection", levels, l => l switch { ProtectionLevel.Off => "Off", ProtectionLevel.Vigilance => "Sifa", _ => "Sifa and PZB" }, i =>
+        {
+            Design.Change(Design.Settings with { Protection = levels[i] });
+            Show();
+        }, select => select(Array.IndexOf(levels, Design.Settings.Protection))), "");
+        Show();
+        rows.AddChild(about);
+        rows.AddChild(new Control { CustomMinimumSize = new Vector2(0, 12) });
+    }
+
+    // A tablet has buttons with names instead.
+    private static string WithKey(int number) => TouchMode.IsOn ? "" : $" (key {number})";
+
+    private static string Describe(ProtectionLevel level) => level switch
+    {
+        ProtectionLevel.Off => "Nobody watches you, and a signal at stop does not stop the train. With the Sifa you show that you are awake, with the PZB also that you obey the signals, as in Germany. Holds from the next drive on.",
+        ProtectionLevel.Vigilance => $"Every 30 seconds a lamp asks whether you are awake, then a buzzer, and 5 seconds after the lamp the train brakes. Press the pedal{WithKey(1)}. Holds from the next drive on.",
+        _ => $"Every 30 seconds a lamp asks whether you are awake: Sifa{WithKey(1)}. A signal that announces a stop or a low speed wants to be acknowledged within 4 seconds: Wachsam{WithKey(2)}. Then the train has to slow down. "
+            + $"Frei{WithKey(3)} releases you, if the next signal is clear, and after a forced braking. Befehl{WithKey(4)} is held to pass a signal at stop. Lamps and words in the game say what is going on. Holds from the next drive on.",
+    };
+
     private readonly List<Action<SoundSettings>> _updateSound = [];
 
     private void AddSound(VBoxContainer all)
@@ -130,7 +161,7 @@ public partial class SettingsPage(Library library, Action back, Action restyle) 
         Volume(first, "Everything", s => s.All, (s, v) => s with { All = v });
         Volume(second, "Train", s => s.Train, (s, v) => s with { Train = v });
         Volume(second, "Surroundings", s => s.Surroundings, (s, v) => s with { Surroundings = v }, "Birds by day, while the train is slow.");
-        Volume(first, "Messages", s => s.Interface, (s, v) => s with { Interface = v }, "For tones of the game itself. There are none yet.");
+        Volume(first, "Messages", s => s.Interface, (s, v) => s with { Interface = v }, "Warnings of the train protection.");
     }
 
     private void Volume(VBoxContainer rows, string text, Func<SoundSettings, int> get, Func<SoundSettings, int, SoundSettings> set, string about = "")

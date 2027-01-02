@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using Weltgleis.Core.Physics;
+using Weltgleis.Core.Protection;
 using Weltgleis.Core.Simulation;
 using Weltgleis.Core.Variables;
 using Weltgleis.Game.Style;
@@ -23,11 +24,11 @@ public partial class DrivingDesk : Control
 
     private readonly VariableRegistry _registry;
     private readonly Actions _actions;
-    private readonly List<Part> _views = [], _keys = [], _levers = [];
+    private readonly List<Part> _views = [], _keys = [], _levers = [], _protection = [];
     // For the view from outside and for the cab.
     private bool _shownOutside = true, _shownInside;
 
-    public DrivingDesk(VariableRegistry registry, Actions actions)
+    public DrivingDesk(VariableRegistry registry, ITrainProtection protection, Actions actions)
     {
         (_registry, _actions) = (registry, actions);
         // The fingers find their way without the mouse, see Fingers.
@@ -75,8 +76,17 @@ public partial class DrivingDesk : Control
         { SpringsUpTo = 0 });
         _levers.Add(new Lever("Power", registry["cab.combined_lever"], -1, 1, [0], v => v < 0 ? $"brake {-v * 100:0} %" : $"{v * 100:0} %"));
 
-        foreach (var part in _views.Concat(_keys).Concat(_levers)) AddChild(part);
+        foreach (var control in protection.Controls)
+            _protection.Add(new Key(control.Name, () => Set(control.Variable, 1))
+            {
+                Release = () => Set(control.Variable, 0),
+                IsLit = () => protection.Notice?.Action == control.Action || Get(control.Variable) != 0,
+            });
+
+        foreach (var part in Parts) AddChild(part);
     }
+
+    private IEnumerable<Part> Parts => _views.Concat(_keys).Concat(_levers).Concat(_protection);
 
     private double Get(string name) => _registry[name].Value;
     private void Set(string name, double value) => _registry[name].TryWrite(value);
@@ -99,10 +109,10 @@ public partial class DrivingDesk : Control
 
     /// <summary>What a finger takes hold of at a place, if there is something.</summary>
     public IHeld? Take(Vector2 place) =>
-        IsVisibleInTree() ? _views.Concat(_keys).Concat(_levers).FirstOrDefault(p => p.Visible && p.GetRect().Grow(Gap / 2).HasPoint(place))?.Take(place) : null;
+        IsVisibleInTree() ? Parts.FirstOrDefault(p => p.Visible && p.GetRect().Grow(Gap / 2).HasPoint(place))?.Take(place) : null;
 
     /// <summary>The middle of a part, for <see cref="TouchTest"/>.</summary>
-    public Vector2 PlaceOf(string name) => _views.Concat(_keys).Concat(_levers).First(p => p.Label == name).GetRect().GetCenter();
+    public Vector2 PlaceOf(string name) => Parts.First(p => p.Label == name).GetRect().GetCenter();
 
     public override void _Process(double delta)
     {
@@ -125,6 +135,9 @@ public partial class DrivingDesk : Control
             Place(key, left + place % columns * (KeyWidth + Gap), bottom - (rows - place / columns) * (KeyHeight + Gap) + Gap, wide ? 2 * KeyWidth + Gap : KeyWidth, KeyHeight);
             place += wide ? 2 : 1;
         }
+        // Always there: a driver who cannot answer is stopped. Above the other buttons, or alone in the corner.
+        for (var i = 0; i < _protection.Count; i++)
+            Place(_protection[i], left + i * (KeyWidth + Gap), bottom - (shown ? rows + 1 : 1) * (KeyHeight + Gap) + Gap, KeyWidth, KeyHeight);
         for (var i = 0; i < _levers.Count; i++)
             Place(_levers[i], right - (_levers.Count - i) * (LeverWidth + Gap) + Gap, bottom - LeverHeight, LeverWidth, LeverHeight);
     }
@@ -166,6 +179,7 @@ public partial class DrivingDesk : Control
         public Func<bool> CanUse { get; init; } = () => true;
         public Color Colour { get; init; } = Usual;
         public bool IsWide { get; init; }
+        /// <summary>When the finger goes up again.</summary>
         public Action? Release { get; init; }
         /// <summary>A sign of the icon font that stands for the text.</summary>
         public string Sign { get; init; } = "";

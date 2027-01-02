@@ -1,4 +1,6 @@
+using System.Linq;
 using Godot;
+using Weltgleis.Core.Protection;
 using Weltgleis.Game.Style;
 using Weltgleis.Game.Touch;
 
@@ -24,6 +26,9 @@ internal static class KeyList
         (["V", "Backspace", "Esc"], "change the train · start again · pause"),
     ];
 
+    private static readonly (string[] Keys, string What)[] SifaKeys = [(["1"], "Sifa: awake, every 30 seconds · after its braking: lever to zero first")];
+    private static readonly (string[] Keys, string What)[] PzbKeys = [(["2", "3", "4"], "PZB: Wachsam = signal seen · Frei = release · Befehl = pass at stop")];
+
     private const string Camera = "Right mouse button looks around, wheel zooms. In the cab the mouse works the levers.";
 
     private const string Fingers = """
@@ -44,17 +49,31 @@ internal static class KeyList
         Menu stops the time. Another train and a new start are there.
         """;
 
-    public static VBoxContainer Make()
+    private const string SifaFingers = "\n\nSifa asks every 30 seconds whether you are awake: tap it.\nAfter a forced braking put the power to zero first.";
+
+    private const string PzbFingers = """
+
+
+        Wachsam says that you have seen a signal that announces a stop
+        or a low speed: within 4 seconds after it. Frei releases you
+        from its limit and from a forced braking. Befehl is held to
+        pass a signal at stop.
+        """;
+
+    /// <param name="protection">Its keys are only in the list if there are any.</param>
+    public static VBoxContainer Make(ITrainProtection? protection)
     {
         var list = new VBoxContainer();
         list.AddThemeConstantOverride("separation", 0);
+        bool Has(ProtectionAction action) => protection?.Controls.Any(c => c.Action == action) == true;
+        var (sifa, pzb) = (Has(ProtectionAction.Alive), Has(ProtectionAction.Acknowledge));
         list.AddChild(new Label { Text = TouchMode.IsOn ? "Fingers" : "Keys", ThemeTypeVariation = DesignTheme.Heading });
         if (TouchMode.IsOn)
         {
-            list.AddChild(new Label { Text = Fingers });
+            list.AddChild(new Label { Text = Fingers + (sifa ? SifaFingers : "") + (pzb ? PzbFingers : "") });
             return list;
         }
-        foreach (var (keys, what) in Keys)
+        foreach (var (keys, what) in Keys.Concat(sifa ? SifaKeys : []).Concat(pzb ? PzbKeys : []))
         {
             list.AddChild(Rule());
             var row = new HBoxContainer();

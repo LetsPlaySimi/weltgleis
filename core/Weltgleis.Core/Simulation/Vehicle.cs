@@ -36,10 +36,13 @@ public sealed class Vehicle(VehicleDefinition definition, bool turned = false)
     /// <summary>From 0, standing, to 1, at full speed.</summary>
     public double CompressorSpeed { get; internal set; }
 
-    public double FullBrakeForce => BrakeForcePerBrakedKilogram * (Mode switch
+    /// <summary>In kg, for the present brake position.</summary>
+    public double BrakedWeight => Mode switch
     {
         BrakeMode.G => Definition.BrakeWeight.G,
         BrakeMode.R => Definition.BrakeWeight.R,
         _ => Definition.BrakeWeight.P,
-    });
+    };
+
+    public double FullBrakeForce => BrakeForcePerBrakedKilogram * BrakedWeight;
 }

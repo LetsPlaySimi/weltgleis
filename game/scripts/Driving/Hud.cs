@@ -40,6 +40,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
     private readonly LeverGauge _gauge = new();
     private readonly Label _leverValue = Small(), _pipe = Number(32), _cylinder = Number(32), _stopName = Text(20), _stopDistance = Number(28), _credit = Small(), _hint = Small();
     private VBoxContainer _pipeBox = null!, _cylinderBox = null!;
+    private ProtectionPlate? _protection;
     private readonly GridContainer _values = new() { Columns = 2 };
     private readonly Dictionary<string, Label> _rows = [];
     private Button _valuesButton = null!;
@@ -132,7 +133,8 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
             label.AddThemeColorOverride("font_outline_color", Colors.Black);
             label.AddThemeConstantOverride("outline_size", 4);
         }
-        _help.AddChild(KeyList.Make());
+        _help.AddChild(KeyList.Make(train.Protection));
+        if (train.Protection is { Lamps.Count: > 0 } protection) AddChild(_protection = new ProtectionPlate(protection, registry) { MouseFilter = Control.MouseFilterEnum.Ignore });
 
         foreach (var control in new Control[] { _credit, _hint, _stripPlate, _warnings, _leverPlate, _stopPlate, _valuesPlate, _tools, _help })
         {
@@ -315,6 +317,8 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         if (train.RailCondition != RailCondition.Dry) Warn($"Rails {train.RailCondition.ToString().ToLowerInvariant()}", Design.Plate);
         for (var i = chip; i < _chips.Count; i++) _chips[i].Plate.Visible = false;
 
+        _protection?.Update();
+
         // ---- Lever and brake
         var (pipe, cylinder) = (V("loco.brake.pipe_pressure"), V("loco.brake.cylinder_pressure"));
         var braking = pipe < 4.85 || cylinder > 0.05;
@@ -381,6 +385,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         var (left, top) = (safe.Left + Edge, safe.Top + Edge);
         var (right, bottom) = (size.X - safe.Right - Edge, size.Y - safe.Bottom - Edge);
         foreach (var control in new Control[] { _credit, _hint, _stripPlate, _warnings, _leverPlate, _stopPlate, _valuesPlate, _tools, _help }) control.ResetSize();
+        _protection?.ResetSize();
 
         _tools.Position = new Vector2(right - _tools.Size.X, top);
         var below = top; // the next free place at the top left
@@ -401,6 +406,15 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         else _stripPlate.Position = new Vector2(left, bottom - _stripPlate.Size.Y);
         _credit.Position = credit;
 
+        // Next to the speed, and the warnings on its other side.
+        var (strip, protection) = (_stripPlate.GetRect(), _protection?.Size ?? Vector2.Zero);
+        if (_protection is not null)
+        {
+            _protection.Position = TouchMode.IsOn ? new Vector2(left, below) : cab ? new Vector2(right - protection.X, strip.End.Y + 8) : new Vector2(left, strip.Position.Y - protection.Y - 8);
+            if (TouchMode.IsOn) below += protection.Y + 8;
+            strip = strip.Merge(_protection.GetRect());
+        }
+
         if (_stopPlate.Visible)
         {
             _stopPlate.Position = new Vector2(left, below);
@@ -409,9 +423,9 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         if (_valuesPlate.Visible) _valuesPlate.Position = new Vector2(left, below);
 
         var warnings = cab && !TouchMode.IsOn
-            ? new Vector2(right - _warnings.Size.X, _stripPlate.Position.Y + _stripPlate.Size.Y + 8)
-            : TouchMode.IsOn ? new Vector2(Math.Max(left, _stripPlate.Position.X + _stripPlate.Size.X + 8), top)
-            : new Vector2(left, _stripPlate.Position.Y - _warnings.Size.Y - 8);
+            ? new Vector2(right - _warnings.Size.X, strip.End.Y + 8)
+            : TouchMode.IsOn ? new Vector2(Math.Max(left, strip.End.X + 8), top)
+            : new Vector2(left, strip.Position.Y - _warnings.Size.Y - 8);
         _warnings.Position = warnings;
         _leverPlate.Position = new Vector2(right - _leverPlate.Size.X, TouchMode.IsOn ? top + 72 + Edge : credit.Y - _leverPlate.Size.Y - 6);
         _hint.Position = new Vector2((size.X - _hint.Size.X) / 2, top);

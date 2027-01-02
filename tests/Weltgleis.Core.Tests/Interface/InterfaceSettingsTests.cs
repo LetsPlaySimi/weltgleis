@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Weltgleis.Core.Interface;
+using Weltgleis.Core.Protection;
 
 namespace Weltgleis.Core.Tests.Interface;
 
@@ -8,7 +9,7 @@ public class InterfaceSettingsTests
     [Fact]
     public void WhatIsStoredComesBack()
     {
-        var settings = new InterfaceSettings { Appearance = Appearance.Dark, LastRoute = "moenchengladbach-duesseldorf" };
+        var settings = new InterfaceSettings { Appearance = Appearance.Dark, LastRoute = "moenchengladbach-duesseldorf", Protection = ProtectionLevel.Vigilance };
         var json = settings.ToJson();
         Assert.Contains("\"dark\"", json);
         Assert.Equal(settings, InterfaceSettings.FromJson(json));
