@@ -20,7 +20,7 @@ a **rule set**, one data file per country in `content/signals/`.
   the limit is unknown it is the lowest figure, and without a display it is `slowSpeedKmh`.
 - A shunting signal clears together with the main signal whose route it lies in. It does not end a block and distant
   signals do not announce it.
-- Passing a signal at stop is counted and shown. Nothing brakes the train yet.
+- Passing a signal at stop is counted and shown. With the PZB switched on the train is stopped, see [train-protection.md](train-protection.md).
 
 This is a simplified block system. It has no overlaps, no flank protection, no routes through stations that are
 set one by one, and no timetable. There are no other trains yet.

@@ -55,6 +55,7 @@ While driving, M opens the map, where a click sets another destination, and Esc 
 
 The signals (German H/V and Ks) work with a simple [block system](docs/signals.md): they clear for your route, go
 back to stop behind you and announce each other. N holds the next one at stop.
+With the [Sifa and the PZB](docs/train-protection.md) switched on in the settings, the train stops if you do not obey them.
 
 Build once (and after changes), then start. On NixOS prefix both commands with `nix develop -c`.
 After a fresh clone, run `godot-mono --headless --path game --import` first.

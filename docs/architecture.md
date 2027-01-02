@@ -8,6 +8,7 @@
 | `tests/` | Automated tests. | started |
 | `game/` | Godot project: rendering, sound, input, menus, editor. | test drive |
 | `content/` | Vehicles, routes, corrections and assets. | started |
+| `protection/` | Train protection of a country, so far Sifa and PZB 90. Plain C#, see [train-protection.md](train-protection.md). | started |
 | `geo/` | Import of map, elevation and land cover data; scenery packs, vehicles. | OSM, heights, land use, making routes, packs, vehicles |
 | `api/` | Local HTTP and WebSocket server. | version 1 |
 | `tools/` | Command line tools. | importer, pack checker |

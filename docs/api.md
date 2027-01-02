@@ -26,7 +26,7 @@ Switches are 0 or 1. The kind `text` has a string as its value and cannot be wri
 `cab.brake_lever` is the same valve as one lever: -1 release, 0 running, up to 1 service, 2 emergency.
 `world.rail_condition`: 0 dry, 1 wet, 2 leaves.
 `loco.traction_lock`: why the motors would not pull, 0 nothing, 1 direction neutral, 2 no overhead line, 3 parking brake,
-4 train brake applied, 5 no vehicle with a drive, 6 key not turned.
+4 train brake applied, 5 no vehicle with a drive, 6 key not turned, 8 the train protection brakes.
 `cab.key`: 0 out, 1 inserted, 2 turned. Only a turned key lets `cab.reverser` leave neutral, and it can only be moved in
 neutral. Both can only be moved up to 5 km/h.
 
@@ -48,6 +48,11 @@ destination there if it can be reached without reversing.
 
 Signals: `track.signal.next.*` and, for every main signal, `world.signal.<id>.state` and the
 writable `world.signal.<id>.hold`. See [signals.md](signals.md#variables).
+
+[Train protection](train-protection.md): `cab.sifa.pedal`, `cab.pzb.acknowledge`, `cab.pzb.release` and `cab.pzb.override` are 1 while
+they are pressed. Lamps are `cab.sifa.lamp`, `cab.pzb.lamp_55`, `_70`, `_85`, `_40` (Befehl), `_500` and `_1000`, flashing ones change by
+themselves. `cab.sifa.tone` and `cab.pzb.horn` are 1 while they sound, `cab.pzb.too_fast` and `cab.pzb.brakes` while the PZB warns of
+the top limit or brakes, and `cab.pzb.limit_kmh` is the limit of now, 0 without one. All stay 0 when the protection is off.
 
 Level crossings: `track.crossing.next.distance` is the distance to the next one on the route in metres (-1 if there is
 none), `world.crossing.<id>.closed` goes from 0 (barriers open) to 1 (down).

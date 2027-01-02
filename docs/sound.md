@@ -60,7 +60,7 @@ And these as needed:
 
 | | |
 |-|-|
-| `at` | `bogies` and `vehicle` (one channel), `cab` and `surroundings` (two channels are possible) |
+| `at` | `bogies` and `vehicle` (one channel), `cab`, `warnings` and `surroundings` (two channels are possible) |
 | `volume` | Curves from an input to dB. Several are added. -60 is silent. |
 | `pitch` | A curve to Hz for recordings with a track, otherwise to a factor |
 | `each` | Length of one blow in seconds, when a file has many of them one after the other |
@@ -68,7 +68,7 @@ And these as needed:
 | `share` | The share of bogies that have the sound, such as 0.35 of them squealing |
 
 Inputs: `speed` and `wheelSpeed` (m/s), `traction`, `electricBrake` and `effort`, the larger of both (share of the highest force), `cylinderPressure`
-(bar), `brakeApplying`, `brakeReleasing` and `pipeVenting` (bar/s), `curvature` (1/m), `bridge`, `tunnel` and `daylight` (0 to 1).
+(bar), `brakeApplying`, `brakeReleasing` and `pipeVenting` (bar/s), `curvature` (1/m), `bridge`, `tunnel` and `daylight` (0 to 1), `vigilanceTone` and `protectionHorn` (0 or 1).
 
 ## Adding a sound
 
@@ -81,6 +81,7 @@ Inputs: `speed` and `wheelSpeed` (m/s), `traction`, `electricBrake` and `effort`
 All files here were made with
 
     tools/sounds/prepare.sh RECORDINGS game
+    tools/sounds/prepare.sh RECORDINGS protection
     tools/sounds/prepare.sh RECORDINGS class-193 ../weltgleis-trains/vehicles/class-193
 
 where `RECORDINGS` is a folder with the originals.
@@ -99,6 +100,19 @@ a cab ride of another class 193: 480 Hz at 6.4 km/h, 618 Hz at 14 km/h and 800 H
 line disappears. So does the sound in the game. Above 540 Hz the recording is read up to 1.5 times faster.
 
 The cab version is the same recording, made duller by as much as the levels in the cab ride differ, with a short echo of a small room.
+
+## Sifa and PZB
+
+`warnings` is the place for tones that the driver must not miss. They go past the train and the cab straight to the volume "Messages", and are
+8 dB quieter from outside. A layer of a vehicle at `warnings` replaces the general one with the same name, `vigilance tone` or
+`protection horn`.
+
+| | |
+|-|-|
+| PZB horn | The real one, 349 Hz, from a cab ride with a Talent. It sounds there after distant signals at caution, as often as the rules say |
+| Sifa | **Stand-in**: the buzzer of the dead man's device in a Belgian AM66, 430 Hz. No free recording of a German one was found |
+
+Neither was changed in pitch. Both were chosen by measuring and by watching the film, nobody has compared them by ear.
 
 ## Numbers
 
@@ -119,5 +133,5 @@ The blows of a joint in such a film come 0, 90, 280 and 370 ms after the first w
 ## What is missing
 
 Motors above 45 km/h, fans and the hum at a standstill, the motors of all other locomotives, diesel engines, horn, wipers, doors, main switch,
-compressor, and the tones of Sifa and PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
+compressor, a German Sifa, and the spoken words and the rattle of some PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
 all sound a little like steel, because the map does not say which are.
