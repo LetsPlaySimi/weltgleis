@@ -10,6 +10,7 @@ using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Terrain;
 using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Timetables;
 using Weltgleis.Core.Track;
 using Weltgleis.Core.Variables;
 using Weltgleis.Game.Driving;
@@ -57,6 +58,15 @@ public partial class Drive : Node3D
     private SoundView? _sound;
     private DriveProgram? _program;
     private readonly WorldOrigin _origin;
+    private readonly List<Node3D> _stopBoards = [];
+    private Journey? _journey;
+    private TimetableScreen? _timetable;
+    private double _now = DateTime.Now.TimeOfDay.TotalSeconds; // s since midnight, runs only while driving
+    private double _arrived;
+
+    private const double ResultAfter = 4; // s after the doors have opened at the last stop
+
+    private bool IsPaused => _pause.Visible || _timetable is { Visible: true };
 
     /// <param name="view">The network to drive on, as it is shown.</param>
     /// <param name="service">What the signs of the train say.</param>
@@ -79,7 +89,6 @@ public partial class Drive : Node3D
         _train.Controls.Reverser = 1;
 
         TrainVariables.Register(_registry, _train);
-        RouteVariables.Register(_registry, _route, _train);
         _service.Register(_registry, () => _route.StationNear(_route.Destination));
         var rules = Library.LoadSignalRules();
         _signals = new Interlocking(_route, rules);
@@ -88,13 +97,20 @@ public partial class Drive : Node3D
         var protection = new GermanProtection(_train, _signals.Signals, Design.Settings.Protection);
         _train.Protection = protection;
         protection.Register(_registry);
+        var pattern = Enum.TryParse<StopPattern>(Main.Option("--timetable"), true, out var asked) ? asked : Design.Settings.Stops;
+        // Before the boards, which ask it where to stand when the destination changes.
+        if (pattern != StopPattern.Free) _journey = new Journey(_train, _route, new Timetable(_route, _train, _platforms, pattern), () => _signals.PassedAtStop, _now);
+        if (_journey is not null) GD.Print($"Timetable: {string.Join(", ", _journey.Calls.Select(c => $"{c.Plan.Name} {TimetableScreen.Clock(c.Plan.Arrival ?? c.Plan.Departure)} ({c.Plan.Sides.ToString().ToLowerInvariant()}, {c.Plan.Place:0} m)"))}");
+        TimetableVariables.Register(_registry, () => _journey);
+        RouteVariables.Register(_registry, _route, _train, () => (_journey?.Next ?? _journey?.Here)?.Plan is { } plan ? (plan.Name, plan.Place) : null);
         UpdateSignals();
         AddChild(new SignalView(_signals, rules, _graph, _platforms, Library.LoadStationStyles()));
-        AddStopBoard(_route);
+        PlaceStopBoards();
+        _route.Changed += PlaceStopBoards;
         _crossings = new LevelCrossings(_route);
         CrossingVariables.Register(_registry, _crossings, _train);
         AddChild(new CrossingView(_crossings, _graph));
-        WorldVariables.Register(_registry, () => DateTime.Now.TimeOfDay.TotalSeconds, () => Job.IsBusy, () => Job.Current?.Progress.Fraction ?? 0);
+        WorldVariables.Register(_registry, () => _now % (24 * 3600), () => Job.IsBusy, () => Job.Current?.Progress.Fraction ?? 0);
 
         AddChild(_trainView = new TrainView(_train, _route, _carriages, _models, _registry));
         if (_trainView.HasKey)
@@ -109,12 +125,12 @@ public partial class Drive : Node3D
         // The map knows no joints in the rails. Where the blocks of the signals end there is an insulated one (estimate: at every main signal).
         if (SoundView.IsOn) AddChild(_sound = new SoundView(_train, _route, _carriages, _sounds, () => _signals.Signals.Where(s => s.IsMain).Select(s => s.RouteDistance).OfType<double>()));
         _program = DriveProgram.FromCommandLine(_registry, _train, _cameras);
-        AddChild(_hud = new Hud(_registry, _train, _route, _signals, new Hud.Actions(
+        AddChild(_hud = new Hud(_registry, _train, _route, _signals, _journey, new Hud.Actions(
             Map: () => _map.Toggle(),
             Camera: () => _cameras.Toggle(),
             Pause: () => _pause.Visible = true,
             IsInCab: () => _cameras.InCab,
-            IsPaused: () => _pause.Visible)));
+            IsPaused: () => IsPaused)));
         void HoldNextSignal()
         {
             if (_signals.NextMain(_train.Position) is not { } signal) return;
@@ -138,16 +154,20 @@ public partial class Drive : Node3D
         _hud.AddChild(_pause = new PauseScreen(_graph.Data.Name, protection, new PauseScreen.Actions(
             Restart: _actions.Restart,
             ChangeTrain: _actions.ChangeTrain,
+            Timetable: _journey is null ? null : ToggleTimetable,
             Edit: () => _actions.Edit(_trainView.LeadBody.Transform.TranslatedLocal(new Vector3(14, 12, 30))),
             Leave: _actions.Leave)));
+        if (_journey is not null) _hud.AddChild(_timetable = new TimetableScreen(_journey, new TimetableScreen.Actions(_actions.Restart, _actions.ChangeTrain, _actions.Leave)));
         AddChild(_controls = new Controls(_registry, _cameras, _hud, new ProtectionKeys(protection, _registry), new Controls.Actions(
             ChangeTrain: _actions.ChangeTrain,
             Restart: _actions.Restart,
             ToggleMap: () => _map.Toggle(),
+            ToggleTimetable: ToggleTimetable,
             HoldNextSignal: HoldNextSignal,
             Escape: () =>
             {
-                if (_map.Visible) _map.Toggle();
+                if (_timetable is { Visible: true }) _timetable.Toggle();
+                else if (_map.Visible) _map.Toggle();
                 else _pause.Visible = !_pause.Visible;
             })));
 
@@ -178,17 +198,30 @@ public partial class Drive : Node3D
         }
     }
 
-    private void AddStopBoard(RouteLine route)
+    /// <summary>One where the front of the train stops at each station.</summary>
+    private void PlaceStopBoards()
     {
-        var board = TrackMesh.StopBoard(this);
-        void Place() => board.Transform = Draw.ToTransform(route.PoseAt(route.Destination + _train.Length / 2));
-        Place();
-        route.Changed += Place;
+        double[] places = _journey is null ? [_route.Destination + _train.Length / 2] : [.. _journey.Calls.Skip(1).Select(c => c.Plan.Place)];
+        while (_stopBoards.Count < places.Length) _stopBoards.Add(TrackMesh.StopBoard(this));
+        for (var i = 0; i < _stopBoards.Count; i++)
+        {
+            _stopBoards[i].Visible = i < places.Length;
+            if (i < places.Length) _stopBoards[i].Transform = Draw.ToTransform(_route.PoseAt(places[i]));
+        }
+    }
+
+    private void ToggleTimetable()
+    {
+        if (_timetable is null) return;
+        _pause.Visible = false;
+        _timetable.Toggle();
     }
 
     public override void _Process(double delta)
     {
-        if (!_pause.Visible)
+        // Also while the time stands still, so that it can look at the screens that stop it.
+        _program?.Update(Math.Min(delta, 0.1));
+        if (!IsPaused)
         {
             _controls.Update(delta);
             // A stalled frame must not make the train jump.
@@ -196,11 +229,14 @@ public partial class Drive : Node3D
             if (ViewTour.Ride.Speed is { } speed) _train.SetSpeed(speed);
             if (ViewTour.Ride.Lever is { } lever) (_train.Controls.Key, _train.Controls.ParkingBrake, _train.Controls.Reverser, _train.Controls.CombinedLever) = (DriverKey.On, false, 1, lever);
             if (ViewTour.Ride.Brake is { } brake) _train.Controls.BrakeLever = brake;
-            _program?.Update(step);
             _train.Advance(step);
+            _now += step;
+            _journey?.Update(step);
             _crossings.Update(_train.Position, _train.Length, _train.Speed, step);
         }
 
+        // The doors open first, then comes how it was.
+        if (_journey is { IsFinished: true } && !IsPaused && _arrived < ResultAfter && (_arrived += delta) >= ResultAfter) ToggleTimetable();
         UpdateSignals();
         _api?.Pump();
         _trainView.Update(delta);
@@ -208,7 +244,7 @@ public partial class Drive : Node3D
         _particles?.Update(Math.Min(delta, 0.1), _cameras.InCab);
         _origin.Follow(_trainView.LeadBody.Position);
         _cameras.Update(delta);
-        _sound?.Update(delta, _trainView.LeadBody, _cameras.IsShown, _cameras.InCab, _pause.Visible);
+        _sound?.Update(delta, _trainView.LeadBody, _cameras.IsShown, _cameras.InCab, IsPaused);
         _hud.Update();
     }
 

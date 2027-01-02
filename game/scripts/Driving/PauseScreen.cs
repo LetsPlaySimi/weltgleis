@@ -9,7 +9,7 @@ namespace Weltgleis.Game.Driving;
 /// <summary>Escape stops the time and offers what to do next. Beside it is how to drive.</summary>
 internal partial class PauseScreen : ColorRect
 {
-    public sealed record Actions(Action Restart, Action ChangeTrain, Action Edit, Action Leave);
+    public sealed record Actions(Action Restart, Action ChangeTrain, Action? Timetable, Action Edit, Action Leave);
 
     private readonly string _route;
     private readonly ITrainProtection _protection;
@@ -70,6 +70,7 @@ internal partial class PauseScreen : ColorRect
             button.Pressed += action;
             buttons.AddChild(button);
         }
+        if (_actions.Timetable is { } timetable) Add(Glyph.List, "Timetable", timetable);
         Add(Glyph.Again, "Start again", _actions.Restart);
         Add(Glyph.Train, "Change the train", _actions.ChangeTrain);
         // The editor needs a mouse and a keyboard.

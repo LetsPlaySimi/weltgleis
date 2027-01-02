@@ -8,6 +8,7 @@ using Weltgleis.Core.Physics;
 using Weltgleis.Core.Network;
 using Weltgleis.Core.Signalling;
 using Weltgleis.Core.Simulation;
+using Weltgleis.Core.Timetables;
 using Weltgleis.Core.Units;
 using Weltgleis.Core.Variables;
 using Weltgleis.Game.Style;
@@ -20,7 +21,7 @@ namespace Weltgleis.Game.Driving;
 /// matters, or with the button "Values". It looks the same in both appearances.
 /// </summary>
 public partial class Hud(VariableRegistry registry, TrainSimulation train, RouteLine route,
-    Interlocking signals, Hud.Actions actions) : CanvasLayer
+    Interlocking signals, Journey? journey, Hud.Actions actions) : CanvasLayer
 {
     /// <summary>What the buttons at the top do, and what the display needs to know.</summary>
     public sealed record Actions(Action Map, Action Camera, Action Pause, Func<bool> IsInCab, Func<bool> IsPaused);
@@ -162,6 +163,24 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         return !train.HasDoors ? "none" : left || right ? $"released {(left && right ? "on both sides" : left ? "left" : "right")}" : train.DoorsLocked ? "closed" : "closing";
     }
 
+    /// <summary>What the timetable asks for at a stop. On the way it is beside the line of the track ahead.</summary>
+    private string Task() => journey?.Here is not { } here ? "" : journey.Task switch
+    {
+        JourneyTask.OpenDoors => here.Plan.Sides switch
+        {
+            PlatformSides.Left => $"Open the doors on the left{Hint("I")}",
+            PlatformSides.Right => $"Open the doors on the right{Hint("O")}",
+            _ => $"Open the doors{Hint("I or O")}",
+        },
+        JourneyTask.Board => "Passengers get on and off",
+        JourneyTask.Wait or JourneyTask.Depart when here.Plan.Departure is not null => $"Departure {TimetableScreen.Clock(here.Plan.Departure)}",
+        _ => "",
+    };
+
+    /// <summary>The clock, and when the train should be at the next stop.</summary>
+    private TrackPlate.Times? Times() => journey is null ? null
+        : new(TimetableScreen.Clock(journey.Now), TimetableScreen.Clock((journey.Next ?? journey.Here)?.Plan.Arrival), Journey.Minutes(journey.Delay));
+
     /// <summary>What the levers do, in a word or two.</summary>
     private string Levers(Func<string, double> value)
     {
@@ -188,7 +207,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         // Behind the pause menu nothing is left standing.
         var paused = actions.IsPaused();
         foreach (var piece in GetChildren().OfType<Control>())
-            if (piece is not (PauseScreen or MapView or DrivingDesk)) piece.Modulate = new Color(1, 1, 1, paused ? 0 : 1);
+            if (piece is not (PauseScreen or TimetableScreen or MapView or DrivingDesk)) piece.Modulate = new Color(1, 1, 1, paused ? 0 : 1);
         if (paused) return;
         double V(string name) => registry[name].Value;
         var controls = train.Controls;
@@ -203,7 +222,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
         _track.Show(new TrackPlate.Ahead(
             drop is { Distance: < DisplayLayout.Reach } ? drop : null,
             signal is null ? default((Indication?, double)?) : (signal.State, V("track.signal.next.distance")),
-            route.StationNear(route.Destination), V("track.stop.distance")));
+            registry["track.stop.name"].Text ?? "", V("track.stop.distance"), Times()));
 
         // ---- Warnings
         var chip = 0;
@@ -217,6 +236,7 @@ public partial class Hud(VariableRegistry registry, TrainSimulation train, Route
             label.AddThemeColorOverride("font_color", colour == HudPaint.Amber ? Colors.Black : Colors.White);
         }
         if (V("track.signal.passed_at_stop") is > 0 and var passed) Warn($"Signal passed at stop: {passed:0}", HudPaint.Red);
+        if (Task() is { Length: > 0 } task) Warn(task, journey!.Task == JourneyTask.Depart ? HudPaint.Amber : HudPaint.Back);
         if (_refused?.CanWrite == true) _refused = null;
         if (Refused() is { Length: > 0 } locked) Warn(locked, HudPaint.Amber);
         if (NoTraction() is { Length: > 0 } why) Warn(why, HudPaint.Amber);

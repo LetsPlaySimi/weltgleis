@@ -7,6 +7,8 @@ What a driver needs while driving, drawn over the world (`game/scripts/Driving`)
 - **`TrackPlate`**: the track ahead as a line, with the next lower limit, the next main signal and the stop. Near things get more room: a place
   on the line is the square root of the distance, and 4 km are its end (`DisplayLayout` in the core, with tests). What is farther away waits at
   the end. Below the line are the lamps of the train protection and the speed it supervises. A red frame marks what matters now.
+  With a [timetable](timetable.md) the time now stands above the train, and above the stop when it should be there. An amber figure behind it is the
+  delay in full minutes.
 - **`Hud`** puts them in their places, adds warnings and holds the table with all values.
 
 Rules that keep it calm:
