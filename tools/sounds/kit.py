@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from scipy import signal
 from scipy.io import wavfile
-from scipy.ndimage import gaussian_filter1d, median_filter
+from scipy.ndimage import gaussian_filter1d, median_filter, minimum_filter1d
 
 RATE = 48000
 LEVEL = 0.1  # RMS of everything that goes on for long: -20 dB below full scale
@@ -97,6 +97,17 @@ def knocks(x, above, most=2.2, span=61):
     gain = np.minimum(1, most * usual / (size + 1e-12))
     gain[f < above] = 1
     return signal.istft(z * gain, RATE, nperseg=1024, noverlap=768)[1][:len(x)]
+
+
+def soft_knocks(x, most, edges=(300, 1200)):
+    """Lowers what is louder than usual by more than `most` dB. Three bands by themselves, so that a deep knock does not hide a swish."""
+    low = [band(x, high=f) for f in edges]
+    hop, out = RATE // 200, 0
+    for part in (low[0], low[1] - low[0], x - low[1]):
+        rms = np.sqrt((part[:len(x) // hop * hop].reshape(-1, hop) ** 2).mean(1) + 1e-12)
+        gain = gaussian_filter1d(minimum_filter1d(np.minimum(1, np.median(rms) * 10 ** (most / 20) / rms), 5), 1)
+        out = out + part * np.interp(np.arange(len(x)), np.arange(len(gain)) * hop + hop / 2, gain)
+    return out
 
 
 def colour(x, pitch, good, low, smooth=0.45, width=0.10):

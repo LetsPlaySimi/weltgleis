@@ -118,9 +118,11 @@ All vehicles share these. "Stand-in" means: a real recording, but of something e
 | Doors close | The driving trailer of an Intercity 2 with its warning tone of 1.9 kHz. The clap comes after 3 s, when the door of the simulation is closed |
 | Doors open | Stand-in: a Dutch train. Its slide is shortened to 2.5 s. The tone of 2.8 kHz in other recordings of Dutch doors is not in it |
 | Main switch | Stand-in: a breaker of a building on the roof, and a contactor in the cab |
-| Compressor | The old Berlin multiple unit ET 167. The recording has neither start nor stop, so it gets faster by 16 % in the first 1.5 s and slower again at the end |
-| Compressor stops | Stand-in: the air of a compressor in a workshop |
-| Wipers | Two wipes from the cab of a freight locomotive in Moers. At the fast pace they are read 15 % faster |
+| Compressor | The one of an Australian tilting train, from beside it: its real start, its even hum and its real stop, where it lets go of its air |
+| Wipers | Stand-in: a parked car without its motor, from inside. With pauses and slow it is read 13 % slower, for a bigger wiper; fast is as recorded |
+
+No noise reduction is used for the wipers: the recording is 17 dB quieter between the wipes. The cabs of locomotives that were found are not, and
+what noise reduction left of them sounded bad.
 
 Outside, both horns are filtered to sound like the two tones of one locomotive. The reference is a class 185 that sounds low at 7.2 s and high at
 8.1 s (<https://www.youtube.com/watch?v=MRTMHKDa39Q>). It is not free, so it was only measured, with `tools/sounds/harmonics.py`, and nothing of it is
@@ -149,12 +151,12 @@ Measured with a class 193 and five coaches on an RTX 2060, in a debug build. "Le
 |-|-|
 | Work | 14 loudspeakers take 1.4 to 1.8 % of one processor core; 0 gaps in 110 s. With 13 it was 2.2 % in another drive; 0 gaps in 150 s, also at 8 frames per second |
 | Frame rate, high graphics, without waiting for the screen | 103 with sound, 102 without, so no difference that can be measured |
-| Files | 9.0 MB for the game, 4.3 MB for the class 193; about 60 MB in memory |
+| Files | 9.2 MB for the game, 4.3 MB for the class 193; about 60 MB in memory |
 | Level outside, 18 m from the locomotive | pulling at 8 to 26 km/h -27 to -30, rolling at 56 km/h -35, at 120 km/h -24 |
 | Level in the cab | pulling at 8 to 26 km/h -24 to -28, rolling at 56 km/h -33, at 120 km/h -25 |
 | Horn, low / high | -19 / -20 outside, 14 m from the locomotive, -22 / -21 in the cab. Strongest tones 762 Hz, the second of 380 Hz, and 642 Hz |
-| Doors, wiper | -28 when doors close, 20 m from the locomotive; -33 for the wiper in the cab |
-| Compressor | -27 to -29 outside, -44 in the cab at a standstill, where it is otherwise -62 |
+| Doors, wiper | -28 when doors close, 20 m from the locomotive; -40 for the slow and -38 for the fast wiper in the cab, where it is otherwise -60 |
+| Compressor | -32 outside, 14 m from the locomotive |
 | Loudest sample | -4.9, where the limiter takes the tips off blows at switches |
 
 Rolling gets 9 dB louder when the speed doubles. In the real cab ride, pulling is 7 to 12 dB(A) louder than rolling at 93 km/h; in the game it is 8 and 7 dB(A) louder than rolling at 95 and 120 km/h.
@@ -163,5 +165,5 @@ The blows of a joint in such a film come 0, 90, 280 and 370 ms after the first w
 ## What is missing
 
 Motors above 45 km/h, fans and the hum at a standstill, the motors of all other locomotives, diesel engines, a
-real main switch of a locomotive, a low horn from the inside, a modern compressor, and the tones of Sifa and PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
+real main switch of a locomotive, a wiper of a locomotive without noise, a low horn from the inside, and the tones of Sifa and PZB. The speeds of the rolling recordings are estimates, from the rhythm of the wagons. Bridges
 all sound a little like steel, because the map does not say which are.

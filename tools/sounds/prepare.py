@@ -5,7 +5,7 @@ import numpy as np
 from scipy import signal
 from scipy.ndimage import gaussian_filter1d
 
-from kit import RATE, band, blows, cut, even, finish, harmonics, less_noise, less_ringing, load, noise_bed, pitched, toned, write
+from kit import LEVEL, RATE, band, blows, cut, even, finish, harmonics, less_noise, less_ringing, lines, load, noise_bed, pitched, soft_knocks, toned, write
 
 FROM, TO = sys.argv[1], sys.argv[2]
 
@@ -136,17 +136,19 @@ for name, parts in (("switch_breaker-big", [(0.17, 0.75, "main-switch-on"), (1.5
     for a, b, to in parts:
         write(f"{TO}/{to}.wav", finish(edges(x[int(a * RATE):int(b * RATE)], end=0.15), 0.06))
 
-# The air compressor of an old multiple unit, and the air that it lets go of when it stops, from one in a workshop.
-pump = band(load(FROM, "air_compressor_et167"), 60, 14000)
-write(f"{TO}/compressor.ogg", finish(even(cut(pump, [(10.4, 18.4), (24.2, 29.3)], 0.3), 0.3)), 7)
-air = band(load(FROM, "air_compressor_workshop"), 300)[int(47.8 * RATE):int(49.8 * RATE)]
-write(f"{TO}/compressor-stops.wav", finish(edges(air, end=0.8)))
+# The air compressor of a tilting train from beside it: how it starts, how it runs, and how it stops and lets go of its air. All equally loud.
+pump = band(load(FROM, "air_compressor_tilting-train"), 60, 14000)
+run = lines(pump[int(3.4 * RATE):int(30.6 * RATE)], 14)
+loud = LEVEL / np.sqrt((run ** 2).mean())
+write(f"{TO}/compressor.ogg", run * loud, 7)
+write(f"{TO}/compressor-starts.wav", edges(soft_knocks(pump[int(1.84 * RATE):int(4.0 * RATE)], 5), end=0.7) * loud)
+write(f"{TO}/compressor-stops.wav", edges(pump[int(30.5 * RATE):int(35.0 * RATE)], 0.2, 2.5) * loud)
 
-# Two wipes in the cab of a locomotive that stands or creeps. At the fast pace they are read 15 % faster.
-cab = band(load(FROM, "cab_freight_moers"), 250, 9000)
-wipes = []
-for begin, quiet in ((311.45, (313.7, 315.0)), (503.4, (501.3, 502.3))):
-    x = less_noise(cab, cab[int(quiet[0] * RATE):int(quiet[1] * RATE)], 0.06, begin - 1, begin + 3)[RATE:]
-    wipes.append(finish(edges(x[:int(1.75 * RATE)], 0.1, 0.35), 0.06))
-write(f"{TO}/wiper-slow.wav", np.concatenate(wipes))
-write(f"{TO}/wiper-fast.wav", np.concatenate([edges(pitched(x, 1.15), end=0.05) for x in wipes]))
+# The wiper of a parked car without its motor, heard from inside. Nothing is taken out, only the knocks at both ends are softer. With pauses
+# between the wipes it is read 13 % slower, for a bigger wiper; without pauses it is as fast as in the recording.
+car = band(load(FROM, "wiper_parked-car"), 90, 6000)
+wipe = lambda at, length, factor, start, end: edges(pitched(soft_knocks(car[int(at * RATE):int((at + length) * RATE)], 8), factor), start, end)
+slow = [wipe(78.92 + 5.26 * i, 1.914, 0.87, 0.08, 0.25) for i in range(6)]
+fast = [wipe(24.93 + 1.815 * i, 1.85, 1, 0.03, 0.05) for i in range(8)]
+write(f"{TO}/wiper-slow.ogg", finish(np.concatenate(slow), 0.03), 7)
+write(f"{TO}/wiper-fast.ogg", finish(np.concatenate(fast), 0.03), 7)
